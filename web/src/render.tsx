@@ -152,10 +152,6 @@ export type Ui = {
   now: number;
   /// The phone layout is shown (viewport 700 px wide or less, M4.0 handoff).
   phone: boolean;
-  /// The phone tab a drilled tag level belongs to; the core's mode decides the others.
-  phoneTab: "tree" | "search";
-  /// The search tab shows query results as a list or as the filtered tree.
-  searchAs: "list" | "tree" | "keywords";
   /// The keyword row the cursor is on (the keyword list keeps its own cursor, since a keyword
   /// joins the query only on Enter or a click).
   keyword: string | null;
@@ -169,11 +165,10 @@ export type Ui = {
   suggest: { rows: Completion[]; at: number | null } | null;
   /// The chips that found no room are open.
   moreChips: boolean;
-  /// What the search tab held when another tab took over, and the tree tab's level.
-  searchQuery: string;
-  /** That query does not parse, so it cannot be saved. */
-  searchBad: boolean;
-  treeTag: string | null;
+  /// The phone's place and filters, put aside while 收件匣 or 健康 shows (D134).
+  aside: { tag: string | null; pivot: { keyword: string; path: string[] } | null; query: string; text: string } | null;
+  /// The phone's keyword sheet is open (page 13).
+  keywordSheet: boolean;
   /// Bookmark rows a phone list shows (one page more per 再顯示).
   shown: number;
   /// The order of every bookmark list, kept per device (D79).
@@ -626,12 +621,18 @@ export function pivotNames(pivot: NonNullable<Snapshot["pivot"]>): string[] {
   });
 }
 
+/// How many more bookmarks match below, when 只列這層 lists fewer (D134), else null.
+export function below(snap: Snapshot): number | null {
+  const more = snap.view.mode === "tree" && !snap.view.subtree && filtered(snap) && snap.matches > snap.list.length;
+  return more ? snap.matches : null;
+}
+
 /// The line over the list. In the pivot: where its keyword sits, each opening the real tag. In the
 /// one view: how many more bookmarks match below than 只列這層 lists (D134).
 export function contexts(snap: Snapshot): Markup | "" {
   if (snap.pivot === null) {
-    const more = snap.view.mode === "tree" && !snap.view.subtree && filtered(snap) && snap.matches > snap.list.length;
-    return more ? <BelowLine count={snap.matches} /> : "";
+    const more = below(snap);
+    return more === null ? "" : <BelowLine count={more} />;
   }
   return (
     <div class="flex min-h-9 shrink-0 flex-wrap items-center gap-2 border-b border-border bg-pane px-3 py-0.5 text-caption">

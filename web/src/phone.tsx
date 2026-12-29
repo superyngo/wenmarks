@@ -1,5 +1,5 @@
 // deno-lint-ignore-file jsx-key
-// The phone screens (MVP plan M4.1, pages 11, 30–34, 43): the same snapshot and `Ui` as the
+// The phone screens (MVP plan M4.1, pages 11, 13, 31–34, 43): the same snapshot and `Ui` as the
 // desktop, drawn as iOS screens. Pure functions, one region each, as in render.tsx.
 import type { Markup } from "@app/jsx/jsx-runtime";
 import * as synclog from "./synclog.ts";
@@ -15,6 +15,9 @@ import {
   PhoneGroup,
   PhoneInsetGroup,
   PhoneItem,
+  PhoneKeywordChip,
+  PhoneKeywordSheet,
+  PhoneListLine,
   PhoneMenu,
   type PhoneMenuItem,
   PhoneNavBar,
@@ -24,6 +27,7 @@ import {
   PhoneSegments,
   PhoneSheet,
   PhoneSheetButton,
+  PhoneSuggestions,
   type PhoneTab,
   PhoneTabBar,
   PhoneTagRow,
@@ -31,40 +35,23 @@ import {
 } from "./ui/phone.tsx";
 import * as R from "./render.tsx";
 import { APP_NAME, num, PHONE, S } from "./strings.ts";
-import type { Bookmark, ConfirmEffect, SavedFilter, Snapshot, TreeRow } from "./types.ts";
+import type { Bookmark, ConfirmEffect, Snapshot } from "./types.ts";
 
-export type PhoneTabKey = "tree" | "inbox" | "search" | "health" | "settings";
+export type PhoneTabKey = "tree" | "inbox" | "health" | "settings";
 
 /// Rows a phone list shows before 再顯示 (rows vary in height, so the list is not windowed).
 export const PHONE_PAGE = 100;
 
-/// The tab shown: settings and the core's mode decide, except a drilled tag level, which belongs to
-/// the tab it was opened from.
+/// The tab shown: settings and the core's mode decide; the one view and the pivot are 書籤 (D134).
 export function tab(snap: Snapshot, ui: R.Ui): PhoneTabKey {
   if (ui.screen === "settings") return "settings";
   const m = snap.view.mode;
-  if (m === "inbox" || m === "health") return m;
-  if (m === "keywords" || m === "pivot") return "search";
-  return ui.phoneTab;
+  return m === "inbox" || m === "health" ? m : "tree";
 }
 
 /// The list's identity on the phone: a new one starts at the top with one page shown.
 export function listKey(snap: Snapshot, ui: R.Ui): string {
-  return JSON.stringify([R.listKey(snap, ui), tab(snap, ui), ui.searchAs, ui.finding?.check, ui.finding?.label]);
-}
-
-/// A level's child tags: the tree rows one deeper directly under `tag` (it is kept open), or the
-/// top-level tags.
-export function children(snap: Snapshot, tag: string | null): TreeRow[] {
-  if (tag === null) return snap.tree.filter((r) => r.depth === 0);
-  const at = snap.tree.findIndex((r) => r.path === tag);
-  if (at < 0) return [];
-  const depth = snap.tree[at].depth;
-  const out: TreeRow[] = [];
-  for (let i = at + 1; i < snap.tree.length && snap.tree[i].depth > depth; i++) {
-    if (snap.tree[i].depth === depth + 1) out.push(snap.tree[i]);
-  }
-  return out;
+  return JSON.stringify([R.listKey(snap, ui), tab(snap, ui), ui.finding?.check, ui.finding?.label]);
 }
 
 /// The tag shown as a drill-down level, if any.
@@ -77,9 +64,9 @@ function last(tag: string): string {
   return segments[segments.length - 1];
 }
 
-function parentName(tag: string, root: string): string {
+function parentName(tag: string): string {
   const segments = tagSegments(tag);
-  return segments.length > 1 ? segments[segments.length - 2] : root;
+  return segments.length > 1 ? segments[segments.length - 2] : "root";
 }
 
 // ---- Regions ------------------------------------------------------------------------------------
@@ -88,30 +75,26 @@ export function nav(snap: Snapshot, ui: R.Ui): Markup {
   const kind = R.bodyKind(snap, ui);
   if (kind === "connect") return <PhoneNavBar title={APP_NAME} />;
   const t = tab(snap, ui);
-  const tag = level(snap);
-  if (snap.pivot !== null && t === "search") {
+  if (snap.pivot !== null) {
     const names = R.pivotNames(snap.pivot);
     return names.length === 1
-      ? <PhoneNavBar title={S.pivotTitle(names[0])} back={PHONE.tabs.search} />
+      ? <PhoneNavBar title={S.pivotTitle(names[0])} back="root" />
       : <PhoneNavBar title={names.join(" / ")} back={names[names.length - 2]} />;
   }
-  if (t === "tree" || t === "search") {
-    const root = PHONE.tabs[t];
-    if (tag !== null) return <PhoneNavBar title={last(tag)} back={parentName(tag, root)} />;
-    if (t === "search") {
-      const save = R.canSaveQuery(snap)
-        ? <button type="button" class="flex h-11 items-center px-2" data-act="save_query">{S.saveQueryTitle}</button>
-        : undefined;
-      return <PhoneNavBar title={root} trailing={save} large={!searching(snap)} />;
-    }
-    const add = snap.can_edit
+  if (t === "tree") {
+    const tag = level(snap);
+    const trailing = R.canSaveQuery(snap)
+      ? <button type="button" class="flex h-11 items-center whitespace-nowrap px-2" data-act="save_query">{S.saveQueryTitle}</button>
+      : tag === null && snap.can_edit
       ? (
         <button type="button" class="flex size-11 items-center justify-center" data-act="open_add" aria-label={S.add}>
           <Icon name="plus" size="size-6" />
         </button>
       )
-      : "";
-    return <PhoneNavBar title={root} trailing={add} large />;
+      : undefined;
+    return tag === null
+      ? <PhoneNavBar title={PHONE.tabs.tree} trailing={trailing} large={snap.chips.length === 0 && snap.view.text.trim() === ""} />
+      : <PhoneNavBar title={last(tag)} back={parentName(tag)} trailing={trailing} />;
   }
   if (t === "settings" && ui.settingsPage !== null) {
     return <PhoneNavBar title={ui.settingsPage === "lang" ? S.language : ui.settingsPage === "theme" ? S.theme : PHONE.syncLog} back={PHONE.tabs.settings} />;
@@ -138,63 +121,80 @@ function sortButton(snap: Snapshot, ui: R.Ui): Markup | "" {
   return snap.list.length > 0 ? <SortButton sort={ui.sort} phone /> : "";
 }
 
-/// The search field; it never redraws while the search tab shows, so typing is never interrupted.
+/// The search field and the row of chips, on every level (page 13). It never redraws while it shows, so
+/// typing is never interrupted; `p-exact` and `chips` are regions of their own.
 export function search(snap: Snapshot, ui: R.Ui): Markup | "" {
-  if (R.bodyKind(snap, ui) === "connect" || tab(snap, ui) !== "search" || snap.pivot !== null) return "";
+  if (R.bodyKind(snap, ui) === "connect" || tab(snap, ui) !== "tree") return "";
   return (
-    <div class="flex shrink-0 flex-col gap-2 border-b border-border bg-pane px-4 pb-3 pt-1">
-      <label class="flex h-10 items-center gap-2 rounded-panel border border-border bg-canvas px-2.5 text-phone-body">
-        <span class="text-muted">
-          <Icon name="search" size="size-5" />
-        </span>
-        <input
-          id="query"
-          type="text"
-          enterkeyhint="search"
-          autocomplete="off"
-          autocapitalize="off"
-          spellcheck="false"
-          class="min-w-0 flex-1 bg-transparent outline-none placeholder:text-dim"
-          placeholder={S.queryPlaceholder}
-        />
-        <button
-          id="query-clear"
-          type="button"
-          class="hidden text-muted"
-          data-act="query_clear"
-          title={S.clearQuery}
-          aria-label={S.clearQuery}
-        >
+    <div class="flex shrink-0 flex-col gap-2 border-b border-border bg-pane pb-2.5 pt-1">
+      <div class="mx-4 flex h-10 items-center gap-2 rounded-panel border border-border bg-canvas pl-2.5 pr-1.5 text-phone-body focus-within:border-focus focus-within:ring-2 focus-within:ring-accent-soft">
+        <label class="flex h-full min-w-0 flex-1 items-center gap-2">
+          <span class="text-muted">
+            <Icon name="search" size="size-5" />
+          </span>
+          <input
+            id="query"
+            type="text"
+            enterkeyhint="search"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+            class="min-w-0 flex-1 bg-transparent outline-none placeholder:text-dim"
+            placeholder={S.textPlaceholder}
+          />
+        </label>
+        <span id="p-exact" class="hidden" />
+        <button id="query-clear" type="button" class="hidden px-1 py-2 text-muted" data-act="clear_text" title={PHONE.clearText} aria-label={PHONE.clearText}>
           <Icon name="close" size="size-5" />
         </button>
-      </label>
-      <div id="p-seg" class="empty:hidden" />
-    </div>
-  );
-}
-
-/// The list / tree / keyword switch, shown at the search root while a query is typed (page 35).
-export function segments(snap: Snapshot, ui: R.Ui): Markup | "" {
-  if (tab(snap, ui) !== "search" || snap.pivot !== null || level(snap) !== null || !searching(snap)) return "";
-  return (
-    <div class="flex h-8 items-center">
-      <div class="flex-1">
-        <PhoneSegments
-          options={[
-            { key: "list", label: PHONE.asList(snap.list.length) },
-            { key: "tree", label: PHONE.asTree },
-            { key: "keywords", label: PHONE.asKeywords },
-          ]}
-          active={ui.searchAs}
-        />
       </div>
-      {ui.searchAs === "list" ? sortButton(snap, ui) : ""}
+      <div class="flex items-center gap-2 pl-4">
+        <button
+          type="button"
+          class="relative inline-flex h-8 shrink-0 items-center gap-1 rounded-control border border-border bg-canvas px-2.5 text-phone-caption font-medium text-accent before:absolute before:inset-x-0 before:-inset-y-1.5"
+          data-act="keyword_sheet"
+          aria-haspopup="dialog"
+        >
+          <Icon name="plus" size="size-4" />
+          {S.keywords}
+        </button>
+        <div id="chips" class="-my-1.5 flex min-w-0 flex-1 gap-2 overflow-x-auto py-1.5 pr-4 [scrollbar-width:none]" />
+      </div>
     </div>
   );
 }
 
-/// Saved queries: after the tags on the tag tab, after the keywords on the 搜尋 tab (D76). A second
-/// line names the missing tags of one (D115).
+/// 模糊 / 精確, in the field while it holds a text.
+export function exact(snap: Snapshot): Markup {
+  return (
+    <PhoneSegments
+      options={[{ key: "off", label: S.fuzzy }, { key: "on", label: S.exact }]}
+      active={snap.view.exact ? "on" : "off"}
+      act="exact"
+    />
+  );
+}
+
+export function chips(snap: Snapshot): Markup {
+  return <>{snap.chips.map((c) => <PhoneKeywordChip chip={c} />)}</>;
+}
+
+/// Every keyword under its level, over the page it filters.
+export function keywordSheet(snap: Snapshot, ui: R.Ui): Markup | "" {
+  if (!ui.keywordSheet || tab(snap, ui) !== "tree") return "";
+  return (
+    <PhoneKeywordSheet chips={snap.chips} matches={snap.matches}>
+      {snap.keywords.map((k, i) => (
+        <>
+          {i === 0 || snap.keywords[i - 1].tier !== k.tier ? <PhoneGroup label={S.tier(k.tier)} /> : ""}
+          <PhonePlainRow icon="tag" name={k.name} count={k.count} mark={k.mark} level={k.level} act="keyword" arg={k.name} />
+        </>
+      ))}
+    </PhoneKeywordSheet>
+  );
+}
+
+/// Saved queries, at the root after the list. A second line names the missing tags of one (D115).
 function savedRows(snap: Snapshot): Markup {
   if (snap.saved.length === 0) return <></>;
   return (
@@ -229,92 +229,50 @@ export function body(snap: Snapshot, ui: R.Ui): Markup {
   if (kind === "connect") return connect(ui);
   if (kind === "settings") return settings(snap, ui);
   if (kind === "health") return health(snap, ui);
-  return snap.view.text === "" ? list(snap, ui) : <>{textRow(snap)}{list(snap, ui)}</>;
-}
-
-/// The text search, which the phone's box does not show (D134).
-function textRow(snap: Snapshot): Markup {
+  if (tab(snap, ui) === "inbox") return bookmarks(snap, ui);
   return (
-    <div class="flex min-h-11 items-center gap-2 border-b border-border bg-pane pl-4 text-phone-caption text-muted">
-      <span class="min-w-0 flex-1 truncate">{S.textRow(snap.view.text)}</span>
-      <button type="button" class="flex size-11 shrink-0 items-center justify-center" data-act="clear_text" aria-label={S.clearFilters}>
-        <Icon name="close" size="size-5" />
-      </button>
-    </div>
+    <>
+      {ui.suggest === null ? "" : <PhoneSuggestions rows={ui.suggest.rows} />}
+      {snap.query_error === null ? "" : <span class="block px-4 pt-2 text-phone-caption text-danger">{snap.query_error}</span>}
+      {snap.pivot === null ? place(snap, ui) : pivot(snap, ui, snap.pivot)}
+    </>
   );
 }
 
-function list(snap: Snapshot, ui: R.Ui): Markup {
-  const t = tab(snap, ui);
-  const error = snap.query_error === null
-    ? ""
-    : <span class="block px-4 pt-2 text-phone-caption text-danger">{snap.query_error}</span>;
-  if (t === "inbox") return <>{error}{bookmarks(snap, ui)}</>;
+/// A place in the tree (D134): the line, its child tags under 只列這層, then its bookmarks. The root has
+/// the saved queries and the collections after them.
+function place(snap: Snapshot, ui: R.Ui): Markup {
   const tag = level(snap);
-  if (t === "search" && snap.pivot !== null) return <>{error}{pivot(snap, ui, snap.pivot)}</>;
-  if (t === "search" && tag === null) {
-    if (!searching(snap) || ui.searchAs === "keywords") {
-      return (
-        <>
-          {error}
-          {snap.keywords.map((k, i) => (
-            <>
-              {i === 0 || snap.keywords[i - 1].tier !== k.tier ? <PhoneGroup label={S.tier(k.tier)} /> : ""}
-              <PhonePlainRow
-                icon="tag"
-                name={k.name}
-                count={k.count}
-                mark={k.mark}
-                level={k.level}
-                act="keyword"
-                arg={k.name}
-              />
-            </>
-          ))}
-          {savedRows(snap)}
-        </>
-      );
-    }
-    if (ui.searchAs === "list") return <>{error}{bookmarks(snap, ui)}</>;
-    return <>{error}{tagRows(children(snap, null))}</>;
-  }
-  if (tag === null) {
-    return (
-      <>
-        {error}
-        {tagRows(children(snap, null))}
-        {savedRows(snap)}
-        <PhoneGroup label={S.collections} />
-        {snap.collections.map((c) => (
-          <PhonePlainRow
-            icon="folder"
-            name={c.title}
-            count={c.count}
-            selected={snap.view.collection === c.id}
-            act="collection"
-            arg={String(c.id)}
-          />
-        ))}
-      </>
-    );
-  }
-  const kids = children(snap, tag);
-  if (kids.length === 0 && snap.list.length === 0) return <>{error}{empty(snap)}</>;
+  const { subtree } = snap.view;
   return (
     <>
-      {error}
-      {kids.length > 0 ? <PhoneGroup label={PHONE.childTags} /> : ""}
-      {tagRows(kids)}
-      <div id="p-books" class="flex min-h-11 items-center justify-end gap-1 pr-1">
+      <PhoneListLine count={tag !== null || subtree ? snap.list.length : undefined} below={R.below(snap)}>
         <PhoneSegments
           options={[{ key: "off", label: S.subtreeOff }, { key: "on", label: S.subtreeOn }]}
-          active={snap.view.subtree ? "on" : "off"}
+          active={subtree ? "on" : "off"}
           act="subtree"
         />
         {/* Always there, so the switch does not move. */}
         <SortButton sort={ui.sort} phone disabled={snap.list.length === 0} />
-      </div>
-      {snap.list.length > 0 ? bookmarks(snap, ui) : ""}
+      </PhoneListLine>
+      {snap.folders.map((r) => <PhoneTagRow path={r.path} name={r.name} count={r.count} leaf={!r.has_children} />)}
+      {snap.list.length > 0 || snap.folders.length === 0 ? bookmarks(snap, ui) : ""}
+      {tag !== null ? "" : (
+        <>
+          {savedRows(snap)}
+          <PhoneGroup label={S.collections} />
+          {snap.collections.map((c) => (
+            <PhonePlainRow
+              icon="folder"
+              name={c.title}
+              count={c.count}
+              selected={snap.view.collection === c.id}
+              act="collection"
+              arg={String(c.id)}
+            />
+          ))}
+        </>
+      )}
     </>
   );
 }
@@ -339,33 +297,13 @@ function pivot(snap: Snapshot, ui: R.Ui, shown: NonNullable<Snapshot["pivot"]>):
           </div>
         )
         : ""}
-      {kids.length > 0 ? <PhoneGroup label={PHONE.childTags} /> : ""}
+      <PhoneListLine count={snap.list.length} below={null}>
+        <SortButton sort={ui.sort} phone disabled={snap.list.length === 0} />
+      </PhoneListLine>
       {kids.map((r) => <PhoneTagRow path={JSON.stringify(r.path)} name={r.name} count={r.count} leaf={!r.has_children} act="pivot" />)}
-      {snap.list.length > 0
-        ? (
-          <div id="p-books" class="flex items-center justify-between pr-1">
-            <PhoneGroup label={PHONE.tagBookmarks} />
-            {sortButton(snap, ui)}
-          </div>
-        )
-        : ""}
       {snap.list.length > 0 || kids.length === 0 ? bookmarks(snap, ui) : ""}
     </>
   );
-}
-
-/// The search tab shows results: keywords are on, or the text of a saved query (D134).
-function searching(snap: Snapshot): boolean {
-  return snap.view.query.trim() !== "" || snap.view.text.trim() !== "";
-}
-
-/// What a saved query is updated to, or null when there is nothing to keep: the view's filters,
-/// with the search tab's query while on another tab (D70).
-export function currentFilter(snap: Snapshot, ui: R.Ui): SavedFilter | null {
-  const aside = tab(snap, ui) !== "search";
-  const now = { ...R.shownFilter(snap), ...(aside ? { q: ui.searchQuery } : {}) };
-  const bad = aside ? ui.searchBad : snap.query_error !== null;
-  return bad || (now.q?.trim() === "" && now.text?.trim() === "") ? null : now;
 }
 
 /// The drilled finding's place in this snapshot's health list, or -1 once it is gone.
@@ -526,9 +464,9 @@ export function banner(snap: Snapshot, ui: R.Ui): Markup | "" {
   );
 }
 
-/// Why a list is empty, centred in the body.
+/// Why a list is empty, in the middle of what is left of the screen.
 function empty(snap: Snapshot): Markup {
-  return <div class="flex min-h-full flex-col">{R.empty(snap, "phone")}</div>;
+  return <div class={`flex flex-col ${snap.view.mode === "inbox" ? "min-h-full" : "min-h-80"}`}>{R.empty(snap, "phone")}</div>;
 }
 
 /// Settings (page 33): an iOS grouped list. The token only shows masked.
@@ -637,10 +575,6 @@ function settings(snap: Snapshot, ui: R.Ui): Markup {
   );
 }
 
-function tagRows(rows: TreeRow[]): Markup {
-  return <>{rows.map((r) => <PhoneTagRow path={r.path} name={r.name} count={r.count} leaf={!r.has_children} />)}</>;
-}
-
 export function row(b: Bookmark, now: number) {
   return {
     id: b._id,
@@ -690,19 +624,20 @@ export function menuItems(snap: Snapshot, ui: R.Ui): PhoneMenuItem[] {
   if (m.kind === "sort") return R.sortItems(ui);
   const off = !snap.can_edit;
   if (m.kind === "keyword") {
-    const mark = snap.keywords.find((k) => k.name === m.name)?.mark ?? "none";
+    const mark = R.keywordMark(snap, m.name);
     return [
-      { key: "include", label: PHONE.include, disabled: mark === "include" },
-      { key: "exclude", label: PHONE.exclude, disabled: mark === "exclude" },
-      { key: "none", label: PHONE.takeOut, disabled: mark === "none" },
+      { key: "include", label: S.groupItems.include, checked: mark === "include" },
+      { key: "any", label: S.groupItems.any, checked: mark === "any" },
+      { key: "exclude", label: S.groupItems.exclude, checked: mark === "exclude" },
       "separator",
       { key: "pivot", label: S.pivotMenu(m.name) },
+      { key: "none", label: PHONE.takeOut, tone: "danger", disabled: mark === "none" },
     ];
   }
   if (m.kind === "saved") {
     return [
       { key: "rename", label: S.menuRename, disabled: off },
-      { key: "update", label: S.updateQuery, disabled: off || currentFilter(snap, ui) === null },
+      { key: "update", label: S.updateQuery, disabled: off || !R.canSaveQuery(snap) },
       "separator",
       { key: "delete", label: S.deleteQuery, tone: "danger", disabled: off },
     ];
@@ -742,7 +677,7 @@ function menuTitle(snap: Snapshot, ui: R.Ui): string {
   if (m === null) return "";
   if (m.kind === "sort") return S.sort;
   if (m.kind === "keyword" || m.kind === "saved") return m.name;
-  if (m.kind === "tag") return S.menuTitle(m.tag, snap.tree.find((r) => r.path === m.tag)?.count ?? 0);
+  if (m.kind === "tag") return S.menuTitle(m.tag, [...snap.tree, ...snap.folders].find((r) => r.path === m.tag)?.count ?? 0);
   const b = snap.list.find((x) => x._id === m.id);
   return b === undefined ? "" : b.title || b.link;
 }
@@ -772,7 +707,7 @@ export function popup(snap: Snapshot, ui: R.Ui): Markup | "" {
   }
   const m = ui.phoneMenu;
   if (m === null) return "";
-  return <PhoneMenu items={menuItems(snap, ui)} title={menuTitle(snap, ui)} top={m.top} dim={m.dim} width={m.kind === "sort" ? "w-48" : undefined} />;
+  return <PhoneMenu items={menuItems(snap, ui)} title={menuTitle(snap, ui)} top={m.top} dim={m.dim} width={m.kind === "sort" ? "w-48" : m.kind === "keyword" ? "w-68" : undefined} />;
 }
 
 export function pickerOptions(ui: R.Ui): Markup | "" {
@@ -947,7 +882,6 @@ export function addConfirm(ui: R.Ui): Markup | "" {
 const TABS: { key: PhoneTabKey; icon: PhoneTab["icon"] }[] = [
   { key: "tree", icon: "tree" },
   { key: "inbox", icon: "inbox" },
-  { key: "search", icon: "search" },
   { key: "health", icon: "health" },
   { key: "settings", icon: "settings" },
 ];

@@ -476,7 +476,7 @@ Writes (M3):
   what the intents in `UNASKED` (a reply, a tick, …) show; `dispatch` still runs those at once, so
   only the drawing waits. Only the left button counts, and a move with no button down ends a press
   whose release never came. During a drag, new data shows after the drop.
-- The search box holds the text search on the desktop and the query on the phone (`boxText()`). What is
+- The search box holds the text search. What is
   typed runs after `QUERY_DEBOUNCE_MS`; until then it is kept in `typed`, and `render` leaves the box
   alone (D99). An action that reads or changes the filters calls `runTyped()` first; `clearFilters()`
   (Esc, the ✕, a saved query) replaces text that has not run.
@@ -486,7 +486,7 @@ Writes (M3):
   change filters the page that is shown, while a pick from the list (`pickKeyword`) opens the one view.
 - The one view: `Ui.rootFolded` folds the root row, `takesKeys()` and `enterSection()` run the cursor
   through the tree, the keywords and the saved queries (`Ui.pane`). `wenmarks.view` in localStorage
-  keeps the switch and 模糊 / 精確 (`keepView()`; not on the phone, cleared on sign-out).
+  keeps the switch and 模糊 / 精確 (`keepView()`; cleared on sign-out).
 - Dialogs, the popup and the toasts are three regions, so a toast or a batch step never redraws an
   input.
 - The detail panel's chips remove a tag from the cursor row (`remove_tag`); with two or more
@@ -555,22 +555,24 @@ Writes (M3):
   Paste, drag and the picker's move send `move_within`, and Del in the list sends `remove_within`
   (移除 tag) instead of deleting bookmarks.
 
-Phone (M4, pages 11, 30–34, 43): at 700 px wide or less the host mounts the phone page instead
+Phone (M4, pages 11, 13, 31–34, 43): at 700 px wide or less the host mounts the phone page instead
 (`matchMedia`, swapped live on resize; listeners sit on the document so they survive the swap) and
 draws it through `phone.tsx` from the same snapshot and `Ui`:
-- A bottom tab bar (tag, 收件匣 with its count, 搜尋, 健康, 設定). The tab follows the core's mode,
-  except a drilled tag level, which stays with the tab it was opened from (`Ui.phoneTab`).
-- While a text search is on, a row over the list names it, with an × (D134).
-- The tree is a drill-down: a tag row runs `show_tree` and keeps the tag open (`toggle_open`), so
-  its child tags are the snapshot's tree rows one level under it; the bookmarks are the list (leaf
-  placement). The nav bar's back goes up one level; tapping the tree tab while on it goes to the
-  top. The top level adds the collection facet.
-- The search tab holds the query: empty, it lists the keywords; with a query, results show as a
-  list, as the filtered tree, or as the result's keywords (`Ui.searchAs`, page 35), in the same
-  sections and levels as the desktop list (a related row's icon turns accent). A tap on a
-  keyword row runs `set_keyword` like a click; a long-press opens 加入 / 排除 / 拿掉, the ones that
-  do not apply disabled. Leaving the tab puts the query aside and coming
-  back restores it, so the other tabs never filter by a query they do not show.
+- A bottom tab bar (書籤, 收件匣 with its count, 健康, 設定). The tab follows the core's mode; the one view
+  and the pivot are 書籤 (D134).
+- 書籤 is a drill-down: a tag row runs `show_tree` and keeps the tag open (`toggle_open`), so its children are
+  in `Snapshot.tree` for the menus. A level lists `Snapshot.folders`, then the list. The nav bar's back goes
+  up one level; tapping the tab while on it goes to the root, the filters stay. The root adds the saved queries
+  and the collections.
+- Every level has the search field, `+ 關鍵字` and the row of chips (`p-search`, which typing never redraws;
+  `p-exact` and `chips` are regions in it), then in the scrolling body the line with the count, the switch and
+  the order, and the line with 全部列出 (`R.below()`). Offered keywords stand over the list, not in its place.
+- The keyword sheet (`Ui.keywordSheet`, region `p-sheet`, under the menu): a tap runs `set_keyword` like a
+  click, a long-press opens the three groups, Pivot and 拿掉, as a tap on a chip does. It stays open; its 清除
+  takes the keywords, not the text; its button gives `Snapshot.matches` and only closes it.
+- 收件匣 and 健康 show nothing of the filters, so `putAside()` keeps the place, the pivot, the query and the text
+  in `Ui.aside` and clears them, and 書籤 takes them back. The desktop does filter its Inbox: `relayout()`
+  puts them back when the page turns desktop, and aside when it turns phone.
 - A bookmark's title is a plain link (tap opens it, long-press is iOS's preview). Lists show 100
   rows, then 再顯示 adds 100 (rows vary in height, so the phone list is not windowed).
 - `⋯` on every tag and bookmark row opens the phone menu (page 31), hanging from the button at
@@ -583,7 +585,7 @@ draws it through `phone.tsx` from the same snapshot and `Ui`:
   合併到…, 描述…, 新增子 tag…, 刪除 tag…. The bookmark menu at a tag level: 移動到… (`move_tag`
   off that tag), 連結到… (`add_tag`), 移除「tag」 (`remove_tag`), 刪除書籤…; elsewhere 加 tag… and
   刪除書籤…. Cut, Copy and Paste are not on the phone.
-- A tag level's bookmark section has the 只列這層 / 含子 tag switch (page 35); in subtree mode the
+- In subtree mode the
   menu's 移動到… and 移除 send `move_within` and `remove_within`.
 - The tag picker is a bottom sheet on the phone (取消, title, the confirm button; 17 px input),
   modes `retag` and `copytag` beside the desktop's: one target, a new path allowed, never the tag

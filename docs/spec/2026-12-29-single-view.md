@@ -3,8 +3,8 @@
 Status: Approved 2026-12-29. Built: all. Decision: [ADR 0008](../adr/0008-one-view-with-stacked-filters.md); look: design page
 `12-desktop-one-view`; steps: [plan](../plan/2026-12-29-single-view.md).
 
-Desktop only. It changes these parts of the [MVP spec](2026-12-17-mvp.md); what is not named here stays.
-The phone keeps the MVP text, except where a line says "phone".
+It changes these parts of the [MVP spec](2026-12-17-mvp.md); what is not named here stays. The phone has
+the same view in its own form (§8, page `13-phone-one-view`).
 
 | MVP spec | Change |
 |---|---|
@@ -108,10 +108,6 @@ A tag with no hit is pruned, except the selected place and its ancestors, which 
   and so does 模糊 / 精確 when it has no text.
 - Its count is every bookmark that matches, the place's subtree included, whatever is on screen.
 - A place that is gone is marked like a missing term (D115). Opening it shows no bookmark, never more.
-- Phone: these queries are listed and open too. One with a place opens that level; one of text alone lists
-  its bookmarks. While text is on, a row
-  over the list says 文字：「設計」 with ×, as the phone's box does not show it. The row also shows when a
-  desktop window is narrowed to the phone layout.
 
 ## 6. Pivot
 
@@ -129,7 +125,24 @@ root / 彙整 · k / path, where `root` leaves it. Esc clears the filters, then 
 It covers 繁體中文 and 简体中文 (标签), in the host, the core and on the phone, with a space between tag and
 Chinese text. 關鍵字 stays. English changes only the heading; 日本語 keeps タグ, with タグツリー for the heading.
 
-## 8. Checks
+## 8. The phone
+
+§1 to §3, §5 and §6 hold, with these differences:
+
+- Four tabs: 書籤, 收件匣, 健康, 設定. 書籤 is the one view, one level per screen. Tapping it while it shows goes
+  to root and keeps the filters.
+- Every level has the search field, the chips and the switch. Going down a level or back changes no filter.
+- `+ 關鍵字` opens a sheet with every keyword and its count. A tap adds one as 必須 or takes it out; a long press,
+  or a tap on a chip, offers the three groups, 彙整 and 拿掉. The sheet closes only by 完成, its button 看 N 個書籤
+  or a tap outside. 清除 in it clears the keywords.
+- Chips that find no room slide sideways; there is no `+N`.
+- 模糊 / 精確 shows only while there is a text. The × in the box clears the text alone; 清除篩選, offered when
+  nothing matches, clears keywords and text.
+- 收件匣 and 健康 are never filtered. The place, keywords and text are put aside there and come back with 書籤.
+- The root lists saved queries and collections after its tags and bookmarks.
+- A turned phone or a resized window keeps the place, the keywords and the text in both directions.
+
+## 9. Checks
 
 - Core: the three groups and the text search compared with a linear scan; old saved queries read the same as
   before; object and string forms round-trip; an unknown shape is kept.
@@ -137,4 +150,4 @@ Chinese text. 關鍵字 stays. English changes only the heading; 日本語 keeps
   step more than 1.5 times what it takes before the change, or 5 ms. Measured 2026-12-29: a keystroke
   1 to 17 ms, by the length of the list; load 78 ms (69 before); a tag 0.3 ms (0.1 before).
   Each saved query with a text adds about 0.5 ms to every step.
-- Browser: each row of §2 to §6 on the built client in Chrome and WebKit.
+- Browser: each row of §2 to §6 and §8 on the built client in Chrome and WebKit.

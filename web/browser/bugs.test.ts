@@ -892,21 +892,19 @@ browserTest("D99: opening a saved query wins over typed text", D99, async (p) =>
 
 browserTest("D99: the phone keeps a search typed right before another tab or a keyword", { ...D99, phone: true }, async (p) => {
   await p.ready();
-  await p.click(tab("search"));
   await p.fill(QUERY, "css");
   await p.click(tab("inbox"));
   await p.idle();
   // The other tab lists everything.
   await p.see(`[data-act=row_more][data-arg="${A}"]`);
-  await p.click(tab("search"));
+  await p.click(tab("tree"));
   await p.idle();
   expect(await p.value(QUERY)).toBe("css");
-  await p.fill(QUERY, "");
-  await p.see('[data-act=keyword][data-arg="開發"]');
-  await p.fill(QUERY, "rust");
-  await p.click('[data-act=keyword][data-arg="開發"]');
+  await p.fill(QUERY, "範例");
+  await p.click("[data-act=keyword_sheet]");
+  await p.click('#keyword-sheet [data-act=keyword][data-arg="開發"]');
   await p.idle();
-  expect(await p.value(QUERY)).toBe("rust 開發");
+  expect(await p.filters()).toBe('開發 "範例"');
 });
 
 browserTest("D99: a slow click right after typing is not lost when the search runs during it", {}, async (p) => {

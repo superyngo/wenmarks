@@ -570,9 +570,9 @@ browserTest("a keyword picked in the phone layout gives its heading the cursor w
   await p.gone(keyword(name));
   await p.resize(400, 800);
   await p.gone("#side");
-  await p.click("[data-act=tab][data-arg=search]");
+  await p.click("[data-act=keyword_sheet]");
   await p.click(`[data-act=keyword][data-arg="${name}"]`);
-  await p.until((n) => document.querySelector<HTMLInputElement>("#query")?.value === n, name);
+  await p.see(`#chips [data-chip="${name}"]`);
   await p.resize(1440, 900);
   await p.see(level(1));
   await p.click(ROOT);
@@ -1002,10 +1002,10 @@ browserTest("a text search is shown and cleared after the window is narrowed to 
   await p.idle();
   await p.eval(() => (document.activeElement as HTMLElement).blur());
   await p.resize(400, 800);
-  await p.shows("#p-body", "文字：「範例」");
-  expect(await p.value("#query")).toBe("rust");
-  await p.click("[data-act=clear_text]");
-  await p.until(() => !document.querySelector<HTMLElement>("#p-body")?.innerText.includes("文字："));
+  await p.see("#p-body");
+  expect(await p.filters()).toBe('rust "範例"');
+  await p.click("#query-clear");
+  await p.until(() => document.querySelector<HTMLInputElement>("#query")?.value === "");
   await p.resize(1440, 900);
   await p.see(chip("rust"));
   expect(await p.filters()).toBe('rust ""');
@@ -1015,7 +1015,11 @@ browserTest("a text search is shown and cleared after the window is narrowed to 
 for (const phone of [false, true]) {
   browserTest("every half of a switch is one line, in every language", { engines: ["chrome", "webkit"], phone }, async (p) => {
     await p.ready();
-    if (phone) await p.click('[data-act=drill][data-arg="開發"]');
+    if (phone) {
+      await p.click('[data-act=drill][data-arg="開發"]');
+      await p.fill("#query", "範例");
+      await p.idle();
+    }
     for (const lang of ["zh-TW", "zh-CN", "en", "ja"]) {
       await p.eval((l) => {
         Object.defineProperty(navigator, "languages", { value: [l], configurable: true });
@@ -1027,7 +1031,8 @@ for (const phone of [false, true]) {
         text.selectNodeContents(b);
         return b.scrollWidth <= b.clientWidth ? text.getClientRects().length : -1;
       }));
-      expect(lines).toEqual(phone ? [1, 1] : [1, 1, 1, 1]);
+      // The phone has 全部列出 too, as its text is on.
+      expect(lines).toEqual(Array(phone ? 5 : 4).fill(1));
     }
   });
 }

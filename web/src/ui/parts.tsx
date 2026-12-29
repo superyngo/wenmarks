@@ -133,10 +133,10 @@ export function keywordText(mark: Mark, level: KeywordLevel): string {
 }
 
 // filter.tsx
-type Group = Exclude<Mark, "none">;
+export type Group = Exclude<Mark, "none">;
 
 /// Each group has a look of its own, told apart by shape as well as colour (page 12).
-const GROUP_LOOK: Record<Group, string> = {
+export const GROUP_LOOK: Record<Group, string> = {
   include: "border-transparent bg-accent-soft text-text hover:border-accent",
   any: "border-dashed border-accent bg-canvas text-text hover:bg-hover",
   exclude: "border-transparent bg-danger-soft text-danger hover:border-danger",

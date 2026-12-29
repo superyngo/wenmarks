@@ -5,9 +5,9 @@
 // carry `data-act` for main.ts. Change the design page first, then this file.
 import type { Child, Markup } from "@app/jsx/jsx-runtime";
 import { Icon, type IconName } from "./icon.tsx";
-import { type KeywordLevel, keywordText, tagSegments } from "./parts.tsx";
-import { num } from "../strings.ts";
-import type { Mark } from "../types.ts";
+import { type Group, GROUP_LOOK, type KeywordLevel, keywordText, tagSegments } from "./parts.tsx";
+import { num, PHONE, S } from "../strings.ts";
+import type { Chip, Mark } from "../types.ts";
 
 /// iOS-style navigation bar: back, title, trailing action. `large` puts the title under the bar.
 export function PhoneNavBar(
@@ -118,7 +118,7 @@ export function PhoneTagRow(props: { path: string; name: string; count: number; 
 }
 
 /// A plain row for things that are not tags (keywords, collections): no `⋯` (page 30). A keyword
-/// row shows its mark in the shared query (page 35); long-press opens 加入 / 排除 / 拿掉.
+/// row shows its group (page 13), told apart by shape as well as colour; long-press opens its menu.
 export function PhonePlainRow(
   props: {
     icon: "tag" | "folder";
@@ -147,6 +147,8 @@ export function PhonePlainRow(
       <span
         class={exclude
           ? "flex size-5 items-center justify-center text-danger"
+          : mark === "any"
+          ? "rounded-chip text-accent outline-1 outline-offset-2 outline-dashed outline-accent"
           : props.level === "related" && mark === "none"
           ? "text-accent"
           : "text-muted"}
@@ -218,9 +220,8 @@ export function PhoneCheckbox(props: { checked: boolean }): Markup {
   );
 }
 
-/// The search screen's list / tree / keyword switch (pages 30, 35), and a tag level's
-/// 只列這層 / 含子 tag switch (`act` "subtree").
-export function PhoneSegments(props: { options: { key: string; label: string }[]; active: string; act?: string }): Markup {
+/// 只列這層 / 含子 tag over the list, and 模糊 / 精確 in the search field.
+export function PhoneSegments(props: { options: { key: string; label: string }[]; active: string; act: string }): Markup {
   return (
     <div class="grid shrink-0 auto-cols-fr grid-flow-col rounded-control bg-hover p-0.5 text-phone-caption font-medium">
       {props.options.map((o) => (
@@ -229,13 +230,127 @@ export function PhoneSegments(props: { options: { key: string; label: string }[]
           class={`whitespace-nowrap rounded-control px-2.5 py-1 text-center ${
             props.active === o.key ? "bg-canvas text-text shadow-frame" : "text-muted"
           }`}
-          data-act={props.act ?? "search_as"}
+          aria-pressed={props.active === o.key ? "true" : "false"}
+          data-act={props.act}
           data-arg={o.key}
         >
           {o.label}
         </button>
       ))}
     </div>
+  );
+}
+
+/// A picked keyword, with the looks of the desktop chip (page 13): the name opens its menu, × takes it
+/// out; a term the groups cannot say has only the ×. Drawn 32px high, 44px to the finger.
+export function PhoneKeywordChip(props: { chip: Chip }): Markup {
+  const { name, mark, plain } = props.chip;
+  const group = mark as Group;
+  const label = `${S.groups[group]}：${name}`;
+  const text = <span class={`max-w-48 truncate ${mark === "exclude" ? "line-through" : ""}`}>{name}</span>;
+  const finger = "relative flex h-full items-center before:absolute before:inset-x-0 before:-inset-y-1.5";
+  return (
+    <span class={`inline-flex h-8 shrink-0 items-center rounded-control border text-phone-caption ${GROUP_LOOK[group]}`} title={label} data-chip={name}>
+      {plain
+        ? (
+          <button type="button" class={`${finger} pl-3 pr-1`} data-act="chip_menu" data-arg={name} aria-label={label} aria-haspopup="menu">
+            {text}
+          </button>
+        )
+        : <span class="pl-3 pr-1">{text}</span>}
+      <button type="button" class={`${finger} w-8 justify-center`} data-act={plain ? "chip_drop" : "term_drop"} data-arg={name} aria-label={S.dropChip(name)}>
+        <Icon name="close" size="size-4" />
+      </button>
+    </span>
+  );
+}
+
+/// Keywords offered over the list while typing (page 13); a tap makes a chip.
+export function PhoneSuggestions(props: { rows: { path: string; count: number }[] }): Markup {
+  return (
+    <div id="suggest" class="flex flex-col">
+      <PhoneGroup label={S.keywords} />
+      {props.rows.map((row) => (
+        <button
+          type="button"
+          class="flex min-h-11 items-center gap-3 border-b border-border px-4 text-left text-phone-body active:bg-hover"
+          data-act="suggest"
+          data-arg={row.path}
+        >
+          <span class="text-accent">
+            <Icon name="plus" size="size-5" />
+          </span>
+          <span class="min-w-0 flex-1 truncate">{row.path}</span>
+          <PhoneCount value={row.count} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/// The line over the list (page 13): how many, the switch, the order. `below` is how many match with the
+/// levels under this one, when more than are listed.
+export function PhoneListLine(props: { count?: number; below: number | null; children: Child }): Markup {
+  return (
+    <div class="flex flex-col border-b border-border">
+      <div class="flex min-h-11 items-center gap-2 pl-4 pr-1">
+        <span class="min-w-0 flex-1 truncate text-phone-caption text-muted">{props.count === undefined ? "" : PHONE.listed(props.count)}</span>
+        {props.children}
+      </div>
+      {props.below === null
+        ? ""
+        : (
+          <div class="flex min-h-11 items-center gap-3 border-t border-border pl-4 text-phone-caption text-muted">
+            <span class="min-w-0 flex-1">{S.below(props.below)}</span>
+            <button type="button" class="h-11 shrink-0 px-4 font-medium text-accent" data-act="subtree" data-arg="on">{S.listAll}</button>
+          </div>
+        )}
+    </div>
+  );
+}
+
+/// The keyword sheet (page 13): a tap puts a keyword in or takes it out, a long-press offers the groups.
+/// It stays open, and its button says how many bookmarks are left. The row of chips is there when empty
+/// too, so the first pick moves nothing under the finger.
+export function PhoneKeywordSheet(props: { chips: Chip[]; matches: number; children: Child }): Markup {
+  return (
+    <>
+      <div class="absolute inset-0 z-10 bg-scrim" data-act="keyword_done" />
+      <div
+        id="keyword-sheet"
+        class="absolute inset-x-0 bottom-0 z-10 flex h-4/5 flex-col overflow-hidden rounded-t-panel bg-canvas shadow-menu"
+        role="dialog"
+        aria-modal="true"
+        aria-label={S.keywords}
+      >
+        <span class="mx-auto mt-1.5 h-1.5 w-9 shrink-0 rounded-full bg-frame" />
+        <div class="flex h-11 shrink-0 items-center justify-between px-4 text-phone-body">
+          <button
+            type="button"
+            class={`h-11 min-w-16 text-left ${props.chips.length === 0 ? "text-dim" : "text-accent"}`}
+            data-act="clear_keywords"
+            disabled={props.chips.length === 0}
+          >
+            {PHONE.clearKeywords}
+          </button>
+          <span class="truncate font-semibold">{S.keywords}</span>
+          <button type="button" class="h-11 min-w-16 text-right font-semibold text-accent" data-act="keyword_done">{PHONE.done}</button>
+        </div>
+        <div class="flex h-11 shrink-0 gap-2 overflow-x-auto border-b border-border px-4 pt-1 [scrollbar-width:none]">
+          {props.chips.map((chip) => <PhoneKeywordChip chip={chip} />)}
+        </div>
+        <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain" data-scroll="keywords">{props.children}</div>
+        <div class="shrink-0 border-t border-border px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3">
+          <button
+            type="button"
+            class="flex h-11 w-full items-center justify-center rounded-panel bg-accent-fill text-phone-body font-semibold text-accent-ink active:opacity-80"
+            data-act="keyword_see"
+          >
+            {PHONE.see(props.matches)}
+          </button>
+        </div>
+      </div>
+    </>
   );
 }
 

@@ -13,4 +13,4 @@ beyond the 10 most recent are in [BACKLOG-done.md](BACKLOG-done.md).
 | [2026-12-29-destinations-divider.md](2026-12-29-destinations-divider.md) | BACKLOG D132 | Done 2026-12-29 |
 | [2026-12-29-keyword-level-folding.md](2026-12-29-keyword-level-folding.md) | BACKLOG D133 | Done 2026-12-29 |
 | [2026-12-29-single-view.md](2026-12-29-single-view.md) | BACKLOG D134 | Approved 2026-12-29; steps 1 to 6 done; the phone (step 7) has its own plan |
-| [2026-12-29-phone-one-view.md](2026-12-29-phone-one-view.md) | BACKLOG D134, D136 | In progress: step 1 done |
+| [2026-12-29-phone-one-view.md](2026-12-29-phone-one-view.md) | BACKLOG D134, D136 | In progress: steps 1 and 2 done |

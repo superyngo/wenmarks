@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-12-29
+- feat: one view on the phone: the tabs tag and 搜尋 become 書籤, with the text search, keyword chips and 只列這層 / 含子 tag on every level, a sheet to pick keywords, and the filters kept while another tab shows. The box no longer reads the query grammar (D134, step 7)
 - fix: the breadcrumb of a tag whose name holds `/` opens that tag, and a drop on it goes there, not to a path split at that `/` (D136)
 - docs: plan the one view on the phone and the fix of D136 (D134, D136)
 - design: page 13 proposes the one view on the phone, for review (D134, step 7); not in the app

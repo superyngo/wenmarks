@@ -58,17 +58,14 @@ const ui: R.Ui = {
   stamp: __STAMP__,
   now: Date.now(),
   phone: false,
-  phoneTab: "tree",
-  searchAs: "list",
   keyword: null,
   level: null,
   foldedLevels: [],
   rootFolded: false,
   suggest: null,
   moreChips: false,
-  searchQuery: "",
-  searchBad: false,
-  treeTag: null,
+  aside: null,
+  keywordSheet: false,
   shown: P.PHONE_PAGE,
   sort: "newest",
   selecting: false,
@@ -88,7 +85,7 @@ type Side = "side" | "detail";
 const PANES = { side: { min: 180, max: 400, base: 240 }, detail: { min: 260, max: 520, base: 340 } };
 /// The list keeps this much between the panels.
 const LIST_MIN = 480;
-/// 只列這層 / 含子 tag and 模糊 / 精確, per device (D134). The phone keeps none.
+/// 只列這層 / 含子 tag and 模糊 / 精確, per device (D134).
 const VIEW = "wenmarks.view";
 /// The folding sections of the side panel (pages 10 and 12, D121). `tags` holds the Tag tree, or the
 /// pivot. `height` is one the owner dragged; without it the tags and the keywords share what is left,
@@ -348,7 +345,7 @@ function loadView(): { subtree: boolean; exact: boolean } {
 
 function keepView(): void {
   const { subtree, exact } = snap.view;
-  if (!ui.phone) localStorage.setItem(VIEW, JSON.stringify({ subtree, exact }));
+  localStorage.setItem(VIEW, JSON.stringify({ subtree, exact }));
 }
 
 /// The order of every bookmark list, per device (D79).
@@ -369,9 +366,7 @@ function setSort(sort: Sort): void {
   ui.shown = P.PHONE_PAGE;
   dispatch({ intent: "select", ids: [at._id] });
   if (!ui.phone) return showCursor();
-  const books = $("p-books");
-  if (books !== null) books.scrollIntoView({ block: "nearest" });
-  else $("p-body")?.scrollTo(0, 0);
+  $("p-body")?.scrollTo(0, 0);
 }
 
 const dialogs: Exclude<R.Ui["dialog"], null>[] = [];
@@ -464,6 +459,7 @@ function phoneSkeleton(): string {
       <div id="banner" />
       <div id="p-body" class="min-h-0 flex-1 overflow-y-auto overscroll-contain" />
       <div id="p-tabs" />
+      <div id="p-sheet" />
       <div id="popup" />
       <div id="layer" />
       <div id="toasts" />
@@ -614,11 +610,16 @@ function renderPhone(): void {
     if (body !== null) body.scrollTop = 0;
   }
   put("p-nav", P.nav(snap, ui).html);
-  if (put("p-search", (P.search(snap, ui) || { html: "" }).html)) shown.delete("p-seg");
-  put("p-seg", (P.segments(snap, ui) || { html: "" }).html);
+  if (put("p-search", (P.search(snap, ui) || { html: "" }).html)) {
+    shown.delete("p-exact");
+    shown.delete("chips");
+  }
+  put("p-exact", P.exact(snap).html);
+  put("chips", P.chips(snap).html);
   put("banner", (P.banner(snap, ui) || { html: "" }).html);
   put("p-body", P.body(snap, ui).html);
   put("p-tabs", (P.tabs(snap, ui) || { html: "" }).html);
+  put("p-sheet", (P.keywordSheet(snap, ui) || { html: "" }).html);
   if (put("popup", (P.popup(snap, ui) || { html: "" }).html)) {
     shown.delete("picker-chips");
     shown.delete("picker-options");
@@ -633,7 +634,7 @@ function renderPhone(): void {
   put("add-confirm", (P.addConfirm(ui) || { html: "" }).html);
   put("toasts", (R.toasts(snap, ui) || { html: "" }).html);
   const q = $<HTMLInputElement>("query");
-  if (q !== null && typed === null && document.activeElement !== q && q.value !== boxText()) q.value = boxText();
+  if (q !== null && typed === null && document.activeElement !== q && q.value !== snap.view.text) q.value = snap.view.text;
   showQueryClear();
 }
 
@@ -652,38 +653,51 @@ function savePhoneEdit(): void {
   if (accepted({ op: "edit_bookmark", id: d.id, ...typedFields(fields) }) && editSheet() === d) closeDialog(false);
 }
 
-/// Phone: a tab. Leaving the search tab puts its query aside (the other tabs show no query);
-/// tapping the tree tab while on it goes back to the top level.
+/// Phone: a tab. The other lists show nothing of the filters, so 書籤 puts its place and filters aside
+/// and takes them back (D134); a tap on it while it shows goes to the root.
 function phoneTab(to: P.PhoneTabKey): void {
   runTyped();
   const from = P.tab(snap, ui);
-  if (from === "tree") ui.treeTag = snap.view.mode === "tree" ? snap.view.tag : null;
-  if (from === "search" && to !== "search") {
-    ui.searchQuery = snap.view.query;
-    ui.searchBad = snap.query_error !== null;
-    if (snap.view.query !== "") dispatch({ intent: "set_query", query: "" });
-  }
   ui.screen = to === "settings" ? "settings" : "main";
   ui.settingsPage = null;
+  ui.keywordSheet = false;
   if (to !== "inbox") ui.selecting = false;
   if (to === "health" && from === "health") ui.finding = null;
-  if (to === "tree") {
-    ui.phoneTab = "tree";
-    dispatch({ intent: "show_tree", tag: from === "tree" ? null : ui.treeTag });
-  } else if (to === "search") {
-    ui.phoneTab = "search";
-    if (from !== "search") {
-      dispatch({ intent: "show_keywords" });
-      if (ui.searchQuery !== "") dispatch({ intent: "set_query", query: ui.searchQuery });
-    } else dispatch({ intent: "show_keywords" });
-  } else if (to === "inbox") dispatch({ intent: "show_inbox" });
-  else if (to === "health") dispatch({ intent: "show_health" });
-  else render();
+  if (to === "inbox" || to === "health") {
+    putAside();
+    dispatch({ intent: to === "inbox" ? "show_inbox" : "show_health" });
+  } else if (to === "settings") render();
+  else if (ui.aside !== null) {
+    const { tag, pivot, query, text } = ui.aside;
+    ui.aside = null;
+    if (pivot !== null) dispatch({ intent: "show_pivot", ...pivot });
+    else if (tag !== null) drill(tag);
+    else dispatch({ intent: "show_tree", tag: null });
+    setFilters(query, text);
+  } else if (from === "settings" && (snap.view.mode === "tree" || snap.view.mode === "pivot")) render();
+  else dispatch({ intent: "show_tree", tag: null });
+}
+
+/// Phone: keeps the place and the filters of 書籤 while another list shows.
+function putAside(): void {
+  if (ui.aside !== null) return;
+  const { mode, tag, pivot, query, text } = snap.view;
+  ui.aside = {
+    tag: mode === "tree" ? tag : null,
+    pivot: mode === "pivot" && pivot !== null ? { keyword: pivot.keyword, path: pivot.path } : null,
+    query,
+    text,
+  };
+  clearFilters();
+}
+
+function setFilters(query: string, text: string): void {
+  setQuery(query);
+  setBox(text);
 }
 
 /// Phone: one level down; the level is kept open so its child tags are in the snapshot's tree.
 function drill(tag: string): void {
-  if (snap.view.mode === "keywords" || snap.view.mode === "pivot") ui.phoneTab = "search";
   dispatch({ intent: "show_tree", tag });
   const row = snap.tree.find((r) => r.path === tag);
   if (row !== undefined && row.has_children && !snap.view.open.includes(tag)) {
@@ -706,7 +720,7 @@ function showPivot(path: string[]): void {
   if (at !== null) dispatch({ intent: "show_pivot", keyword: at.keyword, path });
 }
 
-/// Phone: one level up; above the top level of the search tab is its keyword list.
+/// Phone: one level up; above the pivot is the root.
 function back(): void {
   if (ui.settingsPage !== null && P.tab(snap, ui) === "settings") {
     ui.settingsPage = null;
@@ -718,15 +732,13 @@ function back(): void {
   }
   if (snap.pivot !== null) {
     const { path } = snap.pivot;
-    if (path.length === 0) dispatch({ intent: "show_keywords" });
+    if (path.length === 0) dispatch({ intent: "show_tree", tag: null });
     else showPivot(path.slice(0, -1));
     return;
   }
   const tag = snap.view.mode === "tree" ? snap.view.tag : null;
   if (tag === null) return;
-  const parent = parentPath(tag);
-  if (parent === null && P.tab(snap, ui) === "search") dispatch({ intent: "show_keywords" });
-  else dispatch({ intent: "show_tree", tag: parent });
+  dispatch({ intent: "show_tree", tag: parentPath(tag) });
 }
 
 // ---- Phone menus and sheets (page 31) -----------------------------------------------------------
@@ -778,10 +790,9 @@ function runPhoneMenu(key: string): void {
   if (m === null) return render();
   if (m.kind === "sort") return setSort(key as Sort);
   if (m.kind === "keyword") {
-    const mark: Mark | null = key === "include" ? "include" : key === "exclude" ? "exclude" : key === "none" ? "none" : null;
-    if (mark !== null) return void dispatch({ intent: "set_keyword", name: m.name, mark });
-    if (key === "pivot" && !blockedByEdits()) return void dispatch({ intent: "show_pivot", keyword: m.name, path: [] });
-    return render();
+    if (key !== "pivot") return pickKeyword(m.name, key as Mark);
+    ui.keywordSheet = false;
+    return void dispatch({ intent: "show_pivot", keyword: m.name, path: [] });
   }
   if (m.kind === "saved") return runSavedMenu(key, m.name);
   if (m.kind === "tag") {
@@ -833,29 +844,31 @@ function render(): void {
   draw();
 }
 
-/// Swaps the desktop and the phone page. The phone shows a query on its search tab, the desktop in
-/// the one view.
+/// Swaps the desktop and the phone page. The place and the filters go along (D134); only the desktop
+/// filters its Inbox.
 function relayout(): void {
   if (typed !== null) {
     // What was typed belongs to the page it was typed in.
     const { text } = typed;
     forgetTyped();
-    snap = sorted(session.dispatch(ui.phone ? { intent: "set_query", query: text } : { intent: "set_text", text, exact: snap.view.exact }), ui.sort);
+    snap = sorted(session.dispatch({ intent: "set_text", text, exact: snap.view.exact }), ui.sort);
   }
   ui.suggest = null;
   ui.moreChips = false;
   ui.menu = null;
   ui.phoneMenu = null;
   ui.picker = null;
+  ui.keywordSheet = false;
   // The edit sheet has no desktop form; the desktop edits in its detail panel.
   if (editSheet() !== null) ui.dialog = dialogs.shift() ?? null;
   mount();
-  const v = snap.view;
-  if (!ui.phone && v.mode === "keywords") dispatch({ intent: "show_tree", tag: null });
-  else if (ui.phone && v.mode === "tree" && v.query !== "") {
-    ui.phoneTab = "search";
-    if (v.tag === null) dispatch({ intent: "show_keywords" });
-  }
+  const { mode, tag } = snap.view;
+  if (!ui.phone && ui.aside !== null) {
+    const { query, text } = ui.aside;
+    ui.aside = null;
+    setFilters(query, text);
+  } else if (ui.phone && (mode === "inbox" || mode === "health")) putAside();
+  else if (ui.phone && mode === "tree" && tag !== null) drill(tag);
 }
 
 /// The part of the side panel the keys were in last; ← in the list goes back there.
@@ -946,7 +959,7 @@ function draw(): void {
   put("add-confirm", (R.addConfirm(ui) || { html: "" }).html);
   put("toasts", (R.toasts(snap, ui) || { html: "" }).html);
   const q = $<HTMLInputElement>("query");
-  if (q !== null && typed === null && document.activeElement !== q && q.value !== boxText()) q.value = boxText();
+  if (q !== null && typed === null && document.activeElement !== q && q.value !== snap.view.text) q.value = snap.view.text;
   if (q !== null) q.disabled = kind === "connect";
   put("exact", kind === "connect" ? "" : R.exactSwitch(snap).html);
   put("chips", (R.chips(snap) || { html: "" }).html);
@@ -1448,22 +1461,18 @@ function askQuery(rename?: string): void {
 }
 
 /// Opens a saved query (page 28) in its place, else at the root, instead of the filters that were on.
-/// On the phone the search tab shows it. One without text leaves 模糊 / 精確 as it is.
+/// One without text leaves 模糊 / 精確 as it is.
 function openSaved(name: string): void {
   const saved = snap.saved.find((q) => q.name === name);
   if (saved === undefined) return;
   // The clicked row gives up focus, so the list's keys act on the bookmarks (D69).
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-  ui.treeTag = null;
   ui.screen = "main";
   ui.pane = "list";
-  ui.phoneTab = "search";
-  ui.searchAs = "list";
   clearFilters();
   const { q = "", in: place, text = "", exact = false } = saved.query;
-  if (!ui.phone) dispatch({ intent: "show_tree", tag: place ?? null });
-  else if (place !== undefined) drill(place);
-  else dispatch({ intent: "show_keywords" });
+  if (ui.phone && place !== undefined) drill(place);
+  else dispatch({ intent: "show_tree", tag: place ?? null });
   setQuery(q);
   if (text !== "") dispatch({ intent: "set_text", text, exact });
 }
@@ -1472,8 +1481,7 @@ function runSavedMenu(key: string, name: string): void {
   runTyped();
   if (key === "rename") return askQuery(name);
   if (key === "update") {
-    const query = ui.phone ? P.currentFilter(snap, ui) : R.shownFilter(snap);
-    return query === null ? render() : runOp({ op: "save_query", name, query });
+    return R.canSaveQuery(snap) ? runOp({ op: "save_query", name, query: R.shownFilter(snap) }) : render();
   }
   if (key === "delete") return runOp({ op: "delete_query", name });
   render();
@@ -1495,6 +1503,8 @@ async function signOut(): Promise<void> {
   dialogs.length = 0;
   ui.dialog = null;
   ui.screen = "main";
+  ui.aside = null;
+  ui.keywordSheet = false;
   ui.replacingToken = false;
   localStorage.removeItem(PREFS);
   localStorage.removeItem(LAYOUT);
@@ -1520,11 +1530,13 @@ function saveToken(): void {
   dispatch({ intent: "token_saved", now: Date.now() });
 }
 
-/// The search box's ✕ shows while the box holds text or chips (F1, page 12).
+/// The search box's ✕ shows while the box holds text, on the desktop chips too (F1, page 12); on the
+/// phone 模糊 / 精確 with it (page 13).
 function showQueryClear(): void {
   const q = $<HTMLInputElement>("query");
   const empty = q === null || (q.value === "" && (ui.phone || snap.chips.length === 0));
   $("query-clear")?.classList.toggle("hidden", empty || q?.disabled === true);
+  $("p-exact")?.classList.toggle("hidden", empty);
 }
 
 /// A keyword is picked, or leaves its group (spec §8.2, D134): a click or Enter includes, ⇧ excludes.
@@ -1585,11 +1597,6 @@ function whenReleased(f: () => void): void {
 /// (D99).
 let typed: { text: string; timer: number } | null = null;
 
-/// What the search box holds: the text on the desktop, the query on the phone (ADR 0008).
-function boxText(): string {
-  return ui.phone ? snap.view.query : snap.view.text;
-}
-
 function typeQuery(text: string): void {
   if (typed !== null) clearTimeout(typed.timer);
   typed = { text, timer: window.setTimeout(() => whenReleased(runTyped), QUERY_DEBOUNCE_MS) };
@@ -1610,7 +1617,6 @@ function runTyped(): void {
 
 /// Filters by what the search box holds.
 function setBox(text: string): void {
-  if (ui.phone) return setQuery(text);
   const waited = forgetTyped();
   if (text !== snap.view.text) dispatch({ intent: "set_text", text, exact: snap.view.exact });
   else if (waited) render();
@@ -2180,7 +2186,8 @@ function runOffer(index: number): void {
     case "view":
       if (o.query !== null) {
         clearFilters();
-        dispatch(ui.phone ? { intent: "show_keywords" } : { intent: "show_tree", tag: null });
+        ui.aside = null;
+        dispatch({ intent: "show_tree", tag: null });
         return setQuery(o.query);
       }
       openDialog({ host: "bookmarks", label: f.label, bookmarks: session.bookmarks(o.ids) });
@@ -2196,7 +2203,12 @@ function gotoBookmark(id: number): void {
   ui.screen = "main";
   ui.pane = "list";
   const tag = b.tags[0];
-  dispatch(tag === undefined ? { intent: "show_inbox" } : { intent: "show_tree", tag });
+  if (tag === undefined) dispatch({ intent: "show_inbox" });
+  else {
+    ui.aside = null;
+    if (ui.phone) drill(tag);
+    else dispatch({ intent: "show_tree", tag });
+  }
   dispatch({ intent: "select", ids: [id] });
 }
 
@@ -2428,7 +2440,7 @@ function onClick(ev: MouseEvent): void {
       break;
     case "chip":
       // A tag chip opens its tag, the filters stay (D134).
-      if (ui.phone && snap.view.mode === "pivot") drill(arg);
+      if (ui.phone) drill(arg);
       else {
         ui.pane = "tree";
         dispatch({ intent: "show_tree", tag: arg });
@@ -2465,7 +2477,8 @@ function onClick(ev: MouseEvent): void {
       takeSuggestion(arg);
       break;
     case "chip_menu":
-      if (chipMenu) break;
+      if (ui.phone) openPhoneMenu({ kind: "keyword", name: arg }, el, true);
+      if (ui.phone || chipMenu) break;
       openChipMenu(el, false);
       break;
     case "chip_drop":
@@ -2634,8 +2647,30 @@ function onClick(ev: MouseEvent): void {
       // What was typed last may be no query to save.
       if (R.canSaveQuery(snap)) askQuery();
       break;
-    case "clear_text":
-      dispatch({ intent: "set_text", text: "", exact: snap.view.exact });
+    case "clear_text": {
+      // F1: the ✕ in the phone's search box keeps the focus in the box.
+      const q = $<HTMLInputElement>("query");
+      if (q !== null) q.value = "";
+      ui.suggest = null;
+      setBox("");
+      render();
+      q?.focus();
+      break;
+    }
+    case "keyword_sheet":
+      runTyped();
+      // The keyboard would cover the sheet.
+      $("query")?.blur();
+      ui.keywordSheet = true;
+      render();
+      break;
+    case "keyword_done":
+    case "keyword_see":
+      ui.keywordSheet = false;
+      render();
+      break;
+    case "clear_keywords":
+      setQuery("");
       break;
     case "clear_filters":
       clearFilters();
@@ -2643,15 +2678,6 @@ function onClick(ev: MouseEvent): void {
       // F1: from the box's own ✕ the focus goes to the box.
       if (el.id === "query-clear") $("query")?.focus();
       break;
-    case "query_clear": {
-      // F1: the ✕ in the phone's search box clears the query and keeps focus in the box.
-      const q = $<HTMLInputElement>("query");
-      if (q !== null) q.value = "";
-      setQuery("");
-      showQueryClear();
-      q?.focus();
-      break;
-    }
     case "find_view":
       ui.screen = "main";
       dispatch({ intent: "show_keywords" });
@@ -2721,10 +2747,6 @@ function onClick(ev: MouseEvent): void {
       break;
     case "finding":
       openFinding(Number(arg));
-      break;
-    case "search_as":
-      ui.searchAs = arg === "tree" || arg === "keywords" ? arg : "list";
-      render();
       break;
     case "phone_more":
       ui.shown += P.PHONE_PAGE;
@@ -2906,6 +2928,8 @@ function onBoxKey(ev: KeyboardEvent, box: HTMLInputElement): void {
   } else if (ev.key === "Enter") {
     ui.suggest = null;
     setBox(box.value);
+    // The phone's keyboard goes down.
+    if (ui.phone) box.blur();
     render();
     return;
   } else if (ev.key === "Escape") {
@@ -3005,7 +3029,7 @@ function onKey(ev: KeyboardEvent): void {
     ev.preventDefault();
     return openSortMenu(t, true);
   }
-  if (tabbed && t instanceof HTMLElement && t.dataset.act === "chip_menu" && ["Enter", " ", "ArrowDown"].includes(ev.key)) {
+  if (!ui.phone && tabbed && t instanceof HTMLElement && t.dataset.act === "chip_menu" && ["Enter", " ", "ArrowDown"].includes(ev.key)) {
     ev.preventDefault();
     return openChipMenu(t, true);
   }
@@ -3053,6 +3077,10 @@ function onKey(ev: KeyboardEvent): void {
     }
   }
   if (bodyKind === "connect" || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+  if (ev.key === "Escape" && ui.phone && (ui.phoneMenu !== null || ui.keywordSheet)) {
+    if (ui.phoneMenu === null) ui.keywordSheet = false;
+    return closePhoneMenu();
+  }
   if (ev.key === "/") {
     ev.preventDefault();
     $("query")?.focus();
@@ -3153,11 +3181,9 @@ async function start(): Promise<void> {
   synclog.event("start");
   session = new Session();
   session.dispatch({ intent: "locale", languages: [...navigator.languages] });
-  if (!ui.phone) {
-    const kept = loadView();
-    session.dispatch({ intent: "set_subtree", on: kept.subtree });
-    session.dispatch({ intent: "set_text", text: "", exact: kept.exact });
-  }
+  const kept = loadView();
+  session.dispatch({ intent: "set_subtree", on: kept.subtree });
+  session.dispatch({ intent: "set_text", text: "", exact: kept.exact });
   dispatch({
     intent: "load",
     now: Date.now(),
@@ -3315,16 +3341,16 @@ async function start(): Promise<void> {
   const isQuery = (t: EventTarget | null): t is HTMLInputElement => t instanceof HTMLInputElement && t.id === "query";
   // Pressing the ✕ or an offered keyword must not take focus out of the box first.
   document.addEventListener("mousedown", (ev) => {
-    if ((ev.target as Element | null)?.closest("#query-clear, #suggest")) ev.preventDefault();
+    if ((ev.target as Element | null)?.closest("#query-clear, #suggest, #p-exact")) ev.preventDefault();
   });
   document.addEventListener("input", (ev) => {
     const q = ev.target;
     if (!isQuery(q)) return;
     showQueryClear();
     typeQuery(q.value);
-    if (ui.phone) return;
     const rows: Completion[] = session.suggest(q.value, SUGGESTIONS);
     ui.suggest = rows.length > 0 ? { rows, at: null } : null;
+    if (ui.phone) return void put("p-body", P.body(snap, ui).html);
     put("suggest", (R.suggestions(ui) || { html: "" }).html);
     put("hints", R.hints(snap, ui).html);
   });
