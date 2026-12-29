@@ -1,6 +1,6 @@
 # Spec: one view (D134)
 
-Status: Proposed. Decision: [ADR 0008](../adr/0008-one-view-with-stacked-filters.md); look: design page
+Status: Approved 2026-12-29, not built yet. Decision: [ADR 0008](../adr/0008-one-view-with-stacked-filters.md); look: design page
 `12-desktop-one-view`; steps: [plan](../plan/2026-12-29-single-view.md).
 
 Desktop only. It changes these parts of the [MVP spec](2026-12-17-mvp.md); what is not named here stays.

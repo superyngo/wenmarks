@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-12-29
+- docs: the one view is approved: ADR 0008, the spec and the plan (D134)
 - docs: ADR 0008, spec and implementation plan proposed for the one view (D134); not in the app yet
 - design: page 12 keeps the keyword chips in the search bar, and a chip shows its group by look, not by a word (D134); not in the app yet
 - design: page 12 shows one view on the desktop, with the Tag tree and the keywords as filters that stack, keyword chips and text search (D134); not in the app yet

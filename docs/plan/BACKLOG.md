@@ -6,7 +6,7 @@ Status: In progress
 | ID | Opened | Verified | Pri | Finding | Evidence | Effort | Acceptance |
 |---|---|---|---|---|---|---|---|
 | D131 | 2026-12-29 | 2026-12-29 | P4 | The app has no link to the privacy document; the owner put it off | [PRIVACY.md](../../PRIVACY.md), [plan](2026-12-29-public-repo.md) | S | A link in the app's settings opens it |
-| D134 | 2026-12-29 | 2026-12-29 | P2 | The owner finds the two views (標籤樹, 關鍵字) not intuitive and proposes one view where the tree and the keywords stack as filters, with chips and free text in the search bar | [proposal and evaluation](2026-12-29-single-view.md) | L | The owner approves ADR 0008, the [spec](../spec/2026-12-29-single-view.md) and the steps in the plan; done when the spec holds on the built desktop client and the phone has its own row |
+| D134 | 2026-12-29 | 2026-12-29 | P2 | The owner finds the two views (標籤樹, 關鍵字) not intuitive and proposes one view where the tree and the keywords stack as filters, with chips and free text in the search bar | [proposal and evaluation](2026-12-29-single-view.md) | L | Approved: ADR 0008, the [spec](../spec/2026-12-29-single-view.md) and the steps in the plan. Done when the spec holds on the built desktop client and the phone has its own row |
 | D135 | 2026-12-29 | 2026-12-29 | P4 | The text of every tag chip has less contrast than the 4.5:1 this repo aims at: `accent` on `accentSoft` is 4.12 light, 3.97 dark | Computed from the tokens while drawing D134; `TagChip` in `design/system/components/tag.tsx` | S | Tag chip text reaches 4.5:1 in both themes, in the design and the app |
 
 

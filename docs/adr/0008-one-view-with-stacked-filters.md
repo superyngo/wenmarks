@@ -1,7 +1,7 @@
 # 0008 — One view: the tree and the keywords are filters that stack
 
 Date: 2026-12-29
-Status: Proposed
+Status: Accepted (owner, 2026-12-29)
 
 ## Context
 

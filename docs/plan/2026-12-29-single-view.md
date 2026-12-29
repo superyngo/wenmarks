@@ -2,7 +2,7 @@
 
 Date: 2026-12-29
 Status: Mock-up approved 2026-12-29 (design page `12-desktop-one-view`). [ADR 0008](../adr/0008-one-view-with-stacked-filters.md),
-the [spec](../spec/2026-12-29-single-view.md) and the steps at the end wait for the owner's approval. No app code yet.
+the [spec](../spec/2026-12-29-single-view.md) and the steps at the end approved the same day; Q1 to Q4 as proposed.
 
 ## The owner's proposal (2026-12-29)
 
@@ -87,14 +87,14 @@ Model: `taganize-design` `view.primary` asks for two views, and `view.leaf-place
 members by default. The proposal keeps both abilities on one screen; the deviation needs an ADR here,
 and an update of the skill is the owner's call.
 
-## Implementation plan (waits for approval)
+## Implementation plan (approved 2026-12-29)
 
 What the code gives already: the core ANDs place, query and collection; the grammar has `a|b`, and reads
 `a|` as `a`; the catalog keeps shapes it does not know. So the three groups need no new storage.
 
-### For the owner to decide with the plan
+### Decided with the plan
 
-| # | Point | Proposed |
+| # | Point | Decision |
 |---|---|---|
 | Q1 | What a saved query keeps | Place, keywords, text and 模糊 / 精確. A saved query that dropped a part would list something else than what was on screen |
 | Q2 | Typed grammar (`a/b`, `*/x/y`) on the desktop | Goes. Older saved queries keep working, such a term shows as a chip with × only |
