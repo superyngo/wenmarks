@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Purpose: publishes the web client at https://wenmarks.turkeyang.net (ADR 0006): from a clean commit
-#          only, runs check-core and check-web, copies the web/dist they tested into a new release,
-#          runs the leak check over it (D101), uploads it with `cf` (cloudflare.config.ts) and
+#          only, with a version other than the one served (D143), runs check-core and check-web,
+#          copies the web/dist they tested into a new release, runs the leak check over it (D101), uploads it with `cf` (cloudflare.config.ts) and
 #          compares what is served there. Needs `cf` with a Cloudflare login: `cf auth login`.
 # Usage:   scripts/deploy
 # Writes:  ~/.local/share/wenmarks/releases/<UTC time>-<git describe>/public/; .cloudflare/. Old
@@ -19,6 +19,18 @@ committed() {
   fi
 }
 committed "there are uncommitted changes"
+
+public="https://wenmarks.turkeyang.net"
+# Every deploy of a new commit raises the version (D143): compared with the commit served now.
+version_at() { git show "$1:Cargo.toml" | sed -n 's/^version = "\(.*\)"/\1/p' | head -1; }
+served=$(curl -fsS --compressed --max-time 20 "$public/" | sed -n 's/.*name="wenmarks-build" content="\([^ "]*\).*/\1/p') || served=""
+if ! served=$(git rev-parse --verify --quiet "${served:-none}^{commit}"); then
+  echo "deploy: cannot tell which commit $public serves; the version is not checked" >&2
+elif [ "$served" != "$commit" ] && [ "$(version_at "$served")" = "$(version_at "$commit")" ]; then
+  echo "deploy: stopped, version $(version_at "$commit") is already served from another commit; raise it in Cargo.toml and Cargo.lock; nothing was deployed" >&2
+  exit 1
+fi
+
 scripts/check-core
 scripts/check-web
 committed "the files or the commit changed during the checks"
@@ -46,7 +58,6 @@ retry() {
   return 1
 }
 
-public="https://wenmarks.turkeyang.net"
 echo "cf $(cf --version)"
 if ! cf deploy "$release/public" --message "$stamp"; then
   echo "deploy: the upload of $stamp to $public failed" >&2

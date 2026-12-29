@@ -42,7 +42,7 @@ import {
   TreeRow,
 } from "./ui/parts.tsx";
 import { type Sort, SORTS } from "./sort.ts";
-import { browserLang, HINTS, LANG_NAMES, LANGS, NAV, num, PHONE, S } from "./strings.ts";
+import { PRIVACY_URL, browserLang, HINTS, LANG_NAMES, LANGS, NAV, num, PHONE, S } from "./strings.ts";
 import type { Bookmark, Completion, ConfirmEffect, Mark, SavedFilter, Snapshot, ToastAction, Tone } from "./types.ts";
 
 export type Pane = "tree" | "keywords" | "list";
@@ -1136,6 +1136,9 @@ export function settings(snap: Snapshot, ui: Ui): Markup {
       <SettingsGroup title={S.sectionAbout}>
         <span class="text-body">{S.about(ui.version)}</span>
         <span class="text-caption text-muted">{S.build(ui.stamp)}</span>
+        <a class="self-start text-caption text-accent hover:underline" href={PRIVACY_URL} target="_blank" rel="noopener noreferrer">
+          {S.privacy}
+        </a>
       </SettingsGroup>
       <SettingsGroup title={S.sectionSignOut}>
         <span class="text-caption text-muted">{S.signOutNote}</span>

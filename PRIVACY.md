@@ -31,7 +31,8 @@ The page connects to two places only, which its Content Security Policy enforces
 wenmarks also writes to your Raindrop account: your edits, and one bookmark in a `wenmarks`
 collection that stores empty tags, tag descriptions, language and theme.
 
-Opening a bookmark goes to that site in a new tab, without telling it where you came from. A backup
+Opening a bookmark goes to that site in a new tab, without telling it where you came from;
+the privacy link in the settings opens this document on GitHub the same way. A backup
 you export is a file saved on your device.
 
 ## The host

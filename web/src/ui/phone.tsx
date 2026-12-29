@@ -641,6 +641,8 @@ export function PhoneItem(
     tone?: "default" | "accent" | "danger";
     act?: string;
     arg?: string;
+    /// Opens in a new tab.
+    href?: string;
     disabled?: boolean;
     more?: boolean;
     checked?: boolean;
@@ -664,6 +666,7 @@ export function PhoneItem(
     </>
   );
   const frame = `flex min-h-11 w-full items-center justify-between gap-3 border-b border-border px-3 text-left text-phone-body ${tone}`;
+  if (props.href !== undefined) return <a class={`${frame} active:bg-hover`} href={props.href} target="_blank" rel="noopener noreferrer">{inner}</a>;
   if (props.act === undefined) return <div class={frame}>{inner}</div>;
   return (
     <button

@@ -4,6 +4,7 @@
 // `63df55f` for D109, D110 and D113, `f1e5271` for D116, `f634af7` for D120, `39b333b` for D125,
 // `025c447` for D136, `3a7434a` for D137 and D138,
 // `2b3da71` for D135 and D139, `2a5c982` for D140 and D141,
+// `e5e862e` for D131 and D142,
 // `13e88b8` for the others.
 import { expect } from "bun:test";
 import { browserTest, type Page } from "./harness.ts";
@@ -1377,3 +1378,22 @@ browserTest("D141: the menu of a chip has no 拿掉, the menu of a keyword has, 
   await p.click(RUST_DROP);
   await p.gone(RUST_CHIP);
 });
+
+const PRIVACY_LINK = () =>
+  [...document.querySelectorAll<HTMLAnchorElement>('a[href$="/PRIVACY.md"]')].map((a) => [a.innerText.trim(), a.href, a.target, a.rel]);
+const PRIVACY_WANT = [["隱私說明", "https://github.com/superyngo/wenmarks/blob/main/PRIVACY.md", "_blank", "noopener noreferrer"]];
+const COLLECTION_HEADS = () => document.body.innerText.split("\n").map((t) => t.trim()).filter((t) => t.startsWith("收藏集"));
+
+for (const phone of [false, true]) {
+  const on = phone ? ", on the phone" : "";
+  browserTest(`D142: the heading of the collections is 收藏集${on}`, { phone, engines: ["chrome", "webkit"] }, async (p) => {
+    await p.ready();
+    expect(await p.eval(COLLECTION_HEADS)).toEqual(["收藏集"]);
+  });
+  browserTest(`D131: the settings link to the privacy document${on}`, { phone, engines: ["chrome", "webkit"] }, async (p) => {
+    await p.ready();
+    await p.click(`[data-act=${phone ? "tab" : "nav"}][data-arg=settings]`);
+    await p.see(phone ? "#max-depth" : "[data-scroll=settings]");
+    expect(await p.eval(PRIVACY_LINK)).toEqual(PRIVACY_WANT);
+  });
+}

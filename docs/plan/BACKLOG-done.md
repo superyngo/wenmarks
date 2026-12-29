@@ -4,6 +4,9 @@ Older Done rows moved verbatim from [BACKLOG.md](BACKLOG.md) (`docs.backlog-arch
 
 | ID | Finding | Closed by |
 |---|---|---|
+| D136 | At `m/I\/O/x` the breadcrumb `I/O` opened `m/I/O`, and a bookmark or tag dropped on it went there | Fixed 2026-12-29 per [plan](2026-12-29-phone-one-view.md) step 1: a crumb takes the stored path's own prefix. The browser test fails on the build of `025c447`, for the click and for the drop |
+| D133 | Desktop: the level headings of the keyword list were plain text; the owner asked to fold them like a branch of the tag tree | Done 2026-12-29 per [plan](2026-12-29-keyword-level-folding.md): a click or ←, →, Enter folds and opens a level, ↑↓ stop at the headings, kept per device. Browser tests in Chrome and WebKit fail before and pass now, over the fake |
+| D132 | Desktop: the destinations at the top of the left panel had a fixed height (owner) | Done 2026-12-29 per [plan](2026-12-29-destinations-divider.md): a divider over the tags moves the height, 82 to 164 px, the block scrolls and keeps the shown destination in sight, a double-click resets, kept per device. Browser tests in Chrome and WebKit fail before and pass now; dragged, scrolled and reset with real mouse input in Chrome, over the fake |
 | D130 | The owner reconsidered making the repo public (after D128) | Done 2026-12-29 per [plan](2026-12-29-public-repo.md): public with a new history, MIT; the old repo is archived and private |
 | D129 | The owner wanted another way to gather resources from other services | Owner 2026-12-28: collecting is not work of this repo. Nothing changes here |
 | D128 | The owner considered making the repo public | Owner 2026-12-28: stays private; what it would take is in the [evaluation](../audit/2026-12-28-public-repo-evaluation.md) |

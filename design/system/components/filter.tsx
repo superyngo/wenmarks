@@ -200,7 +200,7 @@ export function FilterSidebar(
         ))}
       </SidebarSection>
       <SidebarSection label="已存查詢" open={false}>{"" as Child}</SidebarSection>
-      <SidebarSection label="收藏集（篩選）" open={false}>{"" as Child}</SidebarSection>
+      <SidebarSection label="收藏集" open={false}>{"" as Child}</SidebarSection>
     </aside>
   );
 }

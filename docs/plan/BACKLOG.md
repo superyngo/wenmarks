@@ -5,7 +5,6 @@ Status: In progress
 ## Open
 | ID | Opened | Verified | Pri | Finding | Evidence | Effort | Acceptance |
 |---|---|---|---|---|---|---|---|
-| D131 | 2026-12-29 | 2026-12-29 | P4 | The app has no link to the privacy document; the owner put it off | [PRIVACY.md](../../PRIVACY.md), [plan](2026-12-29-public-repo.md) | S | A link in the app's settings opens it |
 
 
 ## Pending verification
@@ -26,6 +25,9 @@ Status: In progress
 ## Done
 | ID | Finding | Closed by |
 |---|---|---|
+| D143 | The version shown had stayed 0.1.0 since the start; no step or rule raised it (owner) | Fixed 2026-12-29: 0.2.0, a rule in [core.md](../reference/core.md), and `scripts/deploy` stops when another commit with the same version is served; seen stopping in a clone with 0.1.0 |
+| D142 | The heading 收藏集（篩選） should read 收藏集 (owner) | Done 2026-12-29 in the four languages, desktop, phone and design; the browser tests fail on the build of `e5e862e` and pass on the new one |
+| D131 | The app had no link to the privacy document | Done 2026-12-29: 隱私說明 in the settings opens [PRIVACY.md](../../PRIVACY.md) on GitHub, on desktop and phone; the browser tests fail on the build of `e5e862e` and pass on the new one |
 | D141 | The menu of a search chip offered 拿掉, which the × on the chip already does (owner) | Done 2026-12-29: chip menus on desktop and phone have no 拿掉; the menu of a keyword in the list keeps it (owner). The browser tests fail on the build of `2a5c982` in Chrome and WebKit and pass on the fixed one |
 | D140 | Desktop: on a wide window the search bar stopped at 720 px and left the header empty up to the sync status (owner) | Fixed 2026-12-29: the bar takes all the room up to the status, in the design and the app. The browser test measures it at 1920 and 2560 px; it fails on the build of `2a5c982` and passes on the fixed one, in Chrome only, as the WebKit harness cannot resize |
 | D139 | The text of a selected row (sidebar destination, collection) had less contrast than 4.5:1: 3.86 light, 3.39 dark | Fixed 2026-12-29 with D135's `accentOnSoft`: 4.60 light, 4.78 dark. The browser test measures both themes; it fails on the build of `2b3da71` in Chrome and WebKit and passes on the fixed one |
@@ -33,6 +35,3 @@ Status: In progress
 | D138 | Desktop: 描述… on a tag row of the list opened empty when its parent was closed in the Tag tree, and 儲存 then cleared the description | Fixed 2026-12-29: `askDescribe()` also reads the list's own tag rows. The browser test fails on the build of `3a7434a` in Chrome and WebKit and passes on the fixed one, over the fake. The phone did not have it |
 | D137 | For a tag whose name holds an escaped `/`, the detail panel's button said 移除「O」 at `m/I\/O`, and a top-level tag `I\/O` could be dropped on root, where it already is | Fixed 2026-12-29: both read the tag's segments. The browser test fails in Chrome and WebKit without each of the two fixes and passes with them, over the fake |
 | D134 | The owner found the two views (標籤樹, 關鍵字) not intuitive and proposed one view where the tree and the keywords stack as filters | Done 2026-12-29: [ADR 0008](../adr/0008-one-view-with-stacked-filters.md), [spec](../spec/2026-12-29-single-view.md), on the desktop per [plan](2026-12-29-single-view.md) and on the phone per [plan](2026-12-29-phone-one-view.md). Browser tests in Chrome and WebKit, desktop and phone, over the fake |
-| D136 | At `m/I\/O/x` the breadcrumb `I/O` opened `m/I/O`, and a bookmark or tag dropped on it went there | Fixed 2026-12-29 per [plan](2026-12-29-phone-one-view.md) step 1: a crumb takes the stored path's own prefix. The browser test fails on the build of `025c447`, for the click and for the drop |
-| D133 | Desktop: the level headings of the keyword list were plain text; the owner asked to fold them like a branch of the tag tree | Done 2026-12-29 per [plan](2026-12-29-keyword-level-folding.md): a click or ←, →, Enter folds and opens a level, ↑↓ stop at the headings, kept per device. Browser tests in Chrome and WebKit fail before and pass now, over the fake |
-| D132 | Desktop: the destinations at the top of the left panel had a fixed height (owner) | Done 2026-12-29 per [plan](2026-12-29-destinations-divider.md): a divider over the tags moves the height, 82 to 164 px, the block scrolls and keeps the shown destination in sight, a double-click resets, kept per device. Browser tests in Chrome and WebKit fail before and pass now; dragged, scrolled and reset with real mouse input in Chrome, over the fake |

@@ -183,7 +183,7 @@ export function Sidebar(
           </SidebarSection>
         )
         : ""}
-      <SidebarSection label="收藏集（篩選）" {...panel("collections")}>
+      <SidebarSection label="收藏集" {...panel("collections")}>
         {COLLECTIONS.map((collection) => (
           <div class="flex h-7 shrink-0 items-center gap-2 px-2 text-body">
             <span class="text-muted">

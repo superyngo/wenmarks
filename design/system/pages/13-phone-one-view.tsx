@@ -78,7 +78,7 @@ function Screen(
                   <span class="text-muted">{count}</span>
                 </div>
               ))}
-              <GroupLabel label="收藏集（篩選）" size="phone" />
+              <GroupLabel label="收藏集" size="phone" />
             </>
           )
           : ""}

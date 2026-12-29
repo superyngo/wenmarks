@@ -88,6 +88,7 @@ function SettingsBody(props: { theme: number }): Markup {
       </SettingsGroup>
       <SettingsGroup title="關於">
         <span class="text-body">{APP.name} {APP.version} · 後端 Raindrop.io</span>
+        <span class="text-caption text-accent">隱私說明</span>
       </SettingsGroup>
       <SettingsGroup title="登出">
         <span class="text-caption text-muted">

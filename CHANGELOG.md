@@ -3,6 +3,9 @@
 ## [Unreleased]
 
 ### 2026-12-29
+- feat: version 0.2.0: the settings link to the privacy document, on desktop and phone (D131)
+- fix: the heading of the collections reads 收藏集, without （篩選）, in all four languages (D142)
+- fix: the version is raised on every deploy; `scripts/deploy` stops when it was not (D143)
 - fix: desktop: the search bar fills the header up to the sync status on a wide window (D140)
 - change: the menu of a search chip has no 拿掉, as × does it; the menu of a keyword in the list keeps it (D141)
 - fix: the text of tag chips (D135) and of the selected destination and collection (D139) reaches a contrast of 4.5:1 in both themes, with a new colour role `accentOnSoft`

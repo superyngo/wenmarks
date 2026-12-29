@@ -404,13 +404,18 @@ wasm. The app and the design pages share one JSX runtime, `design/system/jsx/jsx
 update of the design scaffold also needs `scripts/check-web` (D126). `web/serve.ts <root> [port]` serves it with `no-store` on every response
 and gzip for the page, script, stylesheet and wasm (D100: 0.55 MB a start, not 3.07 MB).
 `scripts/deploy`
-stops on an uncommitted or untracked file, runs `check-core` and `check-web`, stops again if the
+stops on an uncommitted or untracked file, or when another commit with the same version is served
+(D143), runs `check-core` and `check-web`, stops again if the
 files or the commit changed meanwhile (D101), then copies the tested `web/dist` into
 `~/.local/share/wenmarks/releases/<UTC time>-<describe>/public/` and runs the leak check over it. It refuses a
 build that names the home folder; `build-web` and `check-core` remap that path out of the wasm. Then it
 uploads the release to `https://wenmarks.turkeyang.net` with `cf deploy` (`cloudflare.config.ts`,
 [ADR 0006](../adr/0006-public-address-only-with-cf.md)) and compares every file served there. An expired
 Cloudflare login needs `cf auth login`, by the owner.
+
+The version is `version` in `Cargo.toml` (and the two `wenmarks-*` entries of `Cargo.lock`). Every
+deploy of a new commit raises it: the middle number for a new feature (0.3.0), else the last one
+(0.2.1). The changelog names it in the entries of that deploy; there are no tags or GitHub releases.
 
 `web/static/_headers`, in Cloudflare's form, lists the headers for all files: no framing, `nosniff`, no
 referrer, no indexing. `serve.ts` and the browser tests send them too. For the page alone it says
@@ -608,7 +613,7 @@ draws it through `phone.tsx` from the same snapshot and `Ui`:
   label and closes once the finding is gone. The core's call count shows in the confirmation, not
   in the detail.
 - Settings (page 33): an iOS grouped list (token masked and 更換 token…, bookmarks, sync status with
-  a full comparison's percent, last sync, last full comparison, 立即同步, 完整比對, 同步紀錄, the catalog meter, the depth limit, 匯出 JSON, 關於, 登出並清除…) with the
+  a full comparison's percent, last sync, last full comparison, 立即同步, 完整比對, 同步紀錄, the catalog meter, the depth limit, 匯出 JSON, 關於, 隱私說明 (opens `PRIVACY.md` on GitHub, D131), 登出並清除…) with the
   build stamp under it.
 - States (page 43): the phone has no status line. A banner under the nav bar shows the core's
   banner (first pull with its meter, a refused token with 到設定, which opens settings with the token field ready to replace), else offline (離線：可以瀏覽與

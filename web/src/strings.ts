@@ -5,6 +5,7 @@
 import type { Check, Lang } from "./types.ts";
 
 export const APP_NAME = "wenmarks";
+export const PRIVACY_URL = "https://github.com/superyngo/wenmarks/blob/main/PRIVACY.md";
 
 /// Each language in its own writing (the 語言 menu, page 25).
 export const LANG_NAMES: Record<Lang, string> = { "zh-Hant": "繁體中文", "zh-Hans": "简体中文", en: "English", ja: "日本語" };
@@ -48,7 +49,7 @@ const zhHant = {
     textRow: (text: string) => `文字：「${text}」`,
     /// A keyword section (`view.keyword-tiers`, design shell.tsx `levelLabel`).
     tier: (n: number) => (n === 1 ? "第 1 層 · 最上層" : `第 ${n} 層`),
-    collections: "收藏集（篩選）",
+    collections: "收藏集",
     // The order of every bookmark list (spec §8.1, page 29).
     sort: "排序",
     sortBy: (order: string) => `排序：${order}`,
@@ -224,6 +225,7 @@ const zhHant = {
     maxDepth: "路徑深度上限",
     maxDepthNote: "比這更深的路徑列為「路徑過深」。",
     sectionAbout: "關於",
+    privacy: "隱私說明",
     about: (version: string) => `${APP_NAME} ${version} · 後端 Raindrop.io`,
     build: (stamp: string) => `建置 ${stamp}`,
     sectionSignOut: "登出",
@@ -358,7 +360,7 @@ const zhHans: Strings = {
     clearFilters: "清除筛选",
     textRow: (text: string) => `文字：“${text}”`,
     tier: (n: number) => (n === 1 ? "第 1 层 · 最上层" : `第 ${n} 层`),
-    collections: "收藏集（筛选）",
+    collections: "收藏集",
     // The order of every bookmark list (spec §8.1, page 29).
     sort: "排序",
     sortBy: (order: string) => `排序：${order}`,
@@ -525,6 +527,7 @@ const zhHans: Strings = {
     maxDepth: "路径深度上限",
     maxDepthNote: "比这更深的路径列为“路径过深”。",
     sectionAbout: "关于",
+    privacy: "隐私说明",
     about: (version: string) => `${APP_NAME} ${version} · 后端 Raindrop.io`,
     build: (stamp: string) => `构建 ${stamp}`,
     sectionSignOut: "退出登录",
@@ -651,7 +654,7 @@ const en: Strings = {
     clearFilters: "Clear filters",
     textRow: (text: string) => `Text: “${text}”`,
     tier: (n: number) => (n === 1 ? "Level 1 · top" : `Level ${n}`),
-    collections: "Collections (filter)",
+    collections: "Collections",
     // The order of every bookmark list (spec §8.1, page 29).
     sort: "Sort",
     sortBy: (order: string) => `Sort: ${order}`,
@@ -820,6 +823,7 @@ const en: Strings = {
     maxDepth: "Maximum path depth",
     maxDepthNote: "Deeper paths are listed as “Path too deep”.",
     sectionAbout: "About",
+    privacy: "Privacy",
     about: (version: string) => `${APP_NAME} ${version} · backend Raindrop.io`,
     build: (stamp: string) => `Build ${stamp}`,
     sectionSignOut: "Sign out",
@@ -946,7 +950,7 @@ const ja: Strings = {
     clearFilters: "絞り込みを解除",
     textRow: (text: string) => `テキスト：「${text}」`,
     tier: (n: number) => (n === 1 ? "第 1 階層 · 最上位" : `第 ${n} 階層`),
-    collections: "コレクション（絞り込み）",
+    collections: "コレクション",
     // The order of every bookmark list (spec §8.1, page 29).
     sort: "並べ替え",
     sortBy: (order: string) => `並べ替え：${order}`,
@@ -1113,6 +1117,7 @@ const ja: Strings = {
     maxDepth: "パスの深さの上限",
     maxDepthNote: "これより深いパスは「パスが深すぎる」に挙がります。",
     sectionAbout: "情報",
+    privacy: "プライバシー",
     about: (version: string) => `${APP_NAME} ${version} · バックエンド Raindrop.io`,
     build: (stamp: string) => `ビルド ${stamp}`,
     sectionSignOut: "サインアウト",

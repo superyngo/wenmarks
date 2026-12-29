@@ -625,7 +625,7 @@ dependencies = [
 
 [[package]]
 name = "wenmarks-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "caseless",
  "proptest",
@@ -638,7 +638,7 @@ dependencies = [
 
 [[package]]
 name = "wenmarks-ffi"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde-wasm-bindgen",

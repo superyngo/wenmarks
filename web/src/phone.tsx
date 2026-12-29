@@ -34,7 +34,7 @@ import {
   PhoneTagsField,
 } from "./ui/phone.tsx";
 import * as R from "./render.tsx";
-import { APP_NAME, num, PHONE, S } from "./strings.ts";
+import { APP_NAME, num, PHONE, PRIVACY_URL, S } from "./strings.ts";
 import type { Bookmark, ConfirmEffect, Snapshot } from "./types.ts";
 
 export type PhoneTabKey = "tree" | "inbox" | "health" | "settings";
@@ -568,6 +568,7 @@ function settings(snap: Snapshot, ui: R.Ui): Markup {
       <PhoneInsetGroup title={PHONE.sectionOther}>
         <PhoneItem label={S.exportJson} tone="accent" act="export" disabled={snap.auth !== "set"} />
         <PhoneItem label={S.sectionAbout} value={`${APP_NAME} ${ui.version}`} />
+        <PhoneItem label={S.privacy} href={PRIVACY_URL} more />
         <PhoneItem label={S.signOut} tone="danger" act="ask_sign_out" />
       </PhoneInsetGroup>
       <span class="px-7 text-phone-caption text-dim">{S.build(ui.stamp)}</span>

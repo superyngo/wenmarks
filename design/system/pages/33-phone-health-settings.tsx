@@ -81,6 +81,7 @@ function SettingsList(props: { theme: string; sync: string }): Markup {
       <Group title="其他">
         <Item label="匯出 JSON" tone="accent" />
         <Item label="關於" value={`${APP.name} ${APP.version}`} />
+        <Item label="隱私說明" more />
         <Item label="登出並清除…" tone="danger" />
       </Group>
     </div>

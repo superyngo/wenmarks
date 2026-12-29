@@ -32,7 +32,7 @@ export default function PhoneTreeSearch(): Markup {
                 tabs={0}
               >
                 <PhoneRoot tags={TREE.filter((node) => node.depth === 0)}>
-                  <GroupLabel label="收藏集（篩選）" size="phone" />
+                  <GroupLabel label="收藏集" size="phone" />
                   {COLLECTIONS.map((collection) => (
                     <PhonePlainRow icon="folder" name={collection.name} count={collection.count} />
                   ))}
