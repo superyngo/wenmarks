@@ -1,8 +1,8 @@
 # One view: tree and keywords as filters that stack
 
 Date: 2026-12-29
-Status: Proposal under evaluation (BACKLOG D134); the owner answered four points, the whole plan is
-not approved yet. No mock-up and no code yet.
+Status: The owner agreed on the plan (BACKLOG D134) and asked for the desktop mock-up; it is drawn
+(design page `12-desktop-one-view`) and waits for the owner's review. No app code yet.
 
 ## The owner's proposal (2026-12-29)
 
@@ -40,7 +40,7 @@ After using the app, the owner finds the two views (標籤樹, 關鍵字) not in
 - **Root (R8): named `root`.** By default it lists only the first level's folder rows; the switch
   shows everything under it.
 
-### What follows, for the owner to confirm
+### What follows (the owner agreed, 2026-12-29)
 
 - Correction to the first evaluation: a tag plus a keyword below it is not an empty page today. The
   bookmarks are none, but the folder rows stay, pruned and counted by the filter (開發 + rust shows
@@ -52,6 +52,17 @@ After using the app, the owner finds the two views (標籤樹, 關鍵字) not in
 - Root with the switch on lists every bookmark, untagged ones too.
 - Wording: heading "Tag tree", and "tag" in place of 標籤 in every operation (加 tag, 子 tag), so one
   thing has one name; keywords stay 關鍵字.
+
+### Settled in the mock-up, for the owner to review
+
+- Chips: A in the search bar (the owner's proposal), or B in a row under it.
+- Tree, keyword and folder counts take the whole subtree under both settings of the switch; only the
+  bookmark rows follow it. The tree's counts ignore the selected place, the keywords' take it in.
+- Root under 只列這層 shows no bookmark count. The line over the list shows only while a filter is on
+  and more bookmarks match below than are listed; its button reads 全部列出.
+- 任一 is picked in the menu of a chip; a click and ⇧-click on a keyword stay 必須 and 排除.
+- 已存查詢 and 收藏集 start closed. 清除篩選 clears the search bar and keeps the place.
+- Open for the app step: whether a saved query also keeps the place, the text and its 模糊 / 精確.
 
 ## Recommendations of the first evaluation
 
