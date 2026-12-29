@@ -12,10 +12,10 @@ import { KeywordRow } from "../components/tree.tsx";
 import {
   BelowLine,
   CHIP_MODES,
-  ChipRow,
   FILTER_CHIP_STATES,
   FilterSidebar,
   KeywordChip,
+  MODE_TITLE,
   SearchBar,
   Suggestions,
 } from "../components/filter.tsx";
@@ -39,16 +39,14 @@ const MANY = [
 
 /// The whole app for one filter: every number and row comes from it.
 function OneView(
-  props: { filter: Filter; subtree?: boolean; row?: boolean },
+  props: { filter: Filter; subtree?: boolean },
 ): Markup {
   const { filter } = props;
   const view = oneView(filter, OPEN);
   const listed = props.subtree ? view.subtree : view.direct;
-  const chips = filter.chips ?? [];
   return (
     <DesktopShell
-      query={<SearchBar text={filter.text} mode={filter.textMode} chips={props.row ? [] : chips} />}
-      banner={props.row && chips.length > 0 ? <ChipRow chips={chips} /> : undefined}
+      query={<SearchBar text={filter.text} mode={filter.textMode} chips={filter.chips} />}
       sidebar={<FilterSidebar view={view} place={filter.place} />}
       panels={{ side: true, detail: false }}
       hints={HINTS}
@@ -107,7 +105,6 @@ function TextResult(props: { mode: TextMode }): Markup {
   );
 }
 
-const MODE_TITLE: Record<ChipMode, string> = { must: "必須", any: "任一", not: "排除" };
 const STATE_TITLE = { default: "平常", hover: "滑過", focus: "鍵盤焦點", open: "選單打開" } as const;
 
 export default function DesktopOneView(): Markup {
@@ -140,12 +137,12 @@ export default function DesktopOneView(): Markup {
       </Section>
 
       <Section
-        title="關鍵字 chip 的位置"
-        description="同一組條件的兩種放法：必須 rust、wasm 或 async 任一、排除 待讀。"
+        title="搜尋列裡的 chip"
+        description="選了的關鍵字放在搜尋列右邊。圖中的條件：必須 rust、wasm 或 async 任一、排除 待讀。"
       >
         <Row columns={1}>
           <Figure
-            title="A · 搜尋列裡的右邊（你的提案）"
+            title="4 個 chip"
             caption="條件都在一個框裡，清單不會上下移動。放不下的收進 +N，要點開才看得到。"
           >
             <OneView filter={{ chips: THREE_GROUPS }} subtree />
@@ -153,33 +150,19 @@ export default function DesktopOneView(): Markup {
         </Row>
         <Row columns={1}>
           <Figure
-            title="B · 搜尋列下面一行"
-            caption="全部條件都看得到，再多就換行。代價：加第一個 chip 時，下面整個畫面往下移一行。"
-          >
-            <OneView filter={{ chips: THREE_GROUPS }} subtree row />
-          </Figure>
-        </Row>
-        <Row columns={1}>
-          <Figure
-            title="A · 8 個 chip"
+            title="8 個 chip"
             caption="輸入框保留最小寬度，其餘 chip 收進 +N；點 +N 列出來，一樣可以改和清除。"
           >
             <Strip>
               <TopBar
-                query={<SearchBar text="教學" chips={MANY} fits={4} moreOpen />}
+                query={<SearchBar text="教學" chips={MANY} fits={5} moreOpen />}
                 panels={{ side: true, detail: false }}
               />
               <div class="flex h-14 justify-center">
                 <div class="mt-1 flex h-10 items-center gap-2 rounded-panel border border-border bg-canvas px-2 shadow-menu">
-                  {MANY.slice(4).map((item) => <KeywordChip chip={item} />)}
+                  {MANY.slice(5).map((item) => <KeywordChip chip={item} />)}
                 </div>
               </div>
-            </Strip>
-          </Figure>
-          <Figure title="B · 8 個 chip" caption="一行放得下。">
-            <Strip>
-              <TopBar query={<SearchBar text="教學" />} panels={{ side: true, detail: false }} />
-              <ChipRow chips={MANY} />
             </Strip>
           </Figure>
         </Row>
@@ -187,7 +170,7 @@ export default function DesktopOneView(): Markup {
 
       <Section
         title="chip 的狀態與選單"
-        description="點箭頭或名稱開選單，點 × 清除。箭頭和 × 一直都在，滑過時寬度不變。必須是預設，不寫字；任一和排除直接寫在 chip 上。"
+        description="點箭頭或名稱開選單，點 × 清除。箭頭和 × 一直都在，滑過時寬度不變。chip 上不寫字，用樣子分：實心是必須，虛線框是任一，紅色加刪除線是排除。滑鼠停在上面，或打開選單，會看到名稱。"
       >
         <Row columns={4}>
           {FILTER_CHIP_STATES.map((state) => (
@@ -205,7 +188,7 @@ export default function DesktopOneView(): Markup {
         <Row columns={4}>
           <Figure
             title="左欄的關鍵字"
-            caption="點一下加入必須或拿掉，⇧-點排除，和現在一樣；任一從 chip 的選單選。左欄和 chip 永遠一致。"
+            caption="點一下加入必須或拿掉，⇧-點排除，和現在一樣；任一從 chip 的選單選。左欄用和 chip 一樣的樣子。"
           >
             <Stage width="w-60" tone="pane">
               <KeywordRow name="rust" count={3} mark="include" />

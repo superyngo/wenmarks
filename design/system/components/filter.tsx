@@ -19,33 +19,34 @@ export const FILTER_CHIP_STATES = [
   "open",
 ] as const satisfies readonly FilterChipState[];
 
-const MODE_WORD: Record<ChipMode, string> = { must: "", any: "任一", not: "排除" };
-const MODE_FILL: Record<ChipMode, string> = {
-  must: "bg-accent-soft text-text",
-  any: "bg-accent-soft text-text",
-  not: "bg-danger-soft text-danger",
+/// Each group has a look of its own, told apart by shape as well as colour: 必須 filled, 任一 a dashed
+/// outline, 排除 red and struck through.
+const MODE_LOOK: Record<ChipMode, { rest: string; lit: string }> = {
+  must: { rest: "border-transparent bg-accent-soft text-text", lit: "border-accent bg-accent-soft text-text" },
+  any: {
+    rest: "border-dashed border-accent bg-canvas text-text",
+    lit: "border-dashed border-accent bg-hover text-text",
+  },
+  not: { rest: "border-transparent bg-danger-soft text-danger", lit: "border-danger bg-danger-soft text-danger" },
 };
+export const MODE_TITLE: Record<ChipMode, string> = { must: "必須", any: "任一", not: "排除" };
 
 /// A picked keyword. Its left part opens the menu of the three groups, × removes it. Both keep their
-/// room in every state, so nothing moves under the pointer. 必須 is the plain one and has no word.
+/// room in every state, so nothing moves under the pointer. The group is not written on the chip; the
+/// tooltip and the accessible name say it.
 export function KeywordChip(props: { chip: FilterChip; state?: FilterChipState }): Markup {
   const { chip } = props;
   const state = props.state ?? "default";
-  const ring = state === "focus" ? "ring-2 ring-focus" : "";
-  const edge = state !== "hover" && state !== "open"
-    ? "border-transparent"
-    : chip.mode === "not"
-    ? "border-danger"
-    : "border-accent";
+  const look = MODE_LOOK[chip.mode][state === "hover" || state === "open" ? "lit" : "rest"];
   return (
     <span
-      class={`inline-flex h-6 shrink-0 items-center overflow-hidden rounded-chip border text-caption ${
-        MODE_FILL[chip.mode]
-      } ${edge} ${ring}`}
+      title={`${MODE_TITLE[chip.mode]}：${chip.name}`}
+      class={`inline-flex h-6 shrink-0 items-center overflow-hidden rounded-chip border text-caption ${look} ${
+        state === "focus" ? "ring-2 ring-focus" : ""
+      }`}
     >
       <span class="flex h-full items-center gap-1 px-1">
         <Icon name="chevronDown" size="size-3" />
-        {MODE_WORD[chip.mode] ? <span class="font-semibold">{MODE_WORD[chip.mode]}</span> : ""}
         <span class={chip.mode === "not" ? "line-through" : ""}>{chip.name}</span>
       </span>
       <span class="flex h-full items-center px-1">
@@ -99,15 +100,6 @@ export function SearchBar(
           </span>
         )
         : ""}
-    </div>
-  );
-}
-
-/// The chips as a row of their own under the top bar.
-export function ChipRow(props: { chips: FilterChip[] }): Markup {
-  return (
-    <div class="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-4 py-1.5">
-      {props.chips.map((chip) => <KeywordChip chip={chip} />)}
     </div>
   );
 }

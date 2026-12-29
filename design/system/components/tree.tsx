@@ -102,7 +102,7 @@ export function LevelRow(props: { label: string; open: boolean; state?: RowState
 /// `any` is one of the 任一 group (D134): at least one of them has to match.
 export type KeywordMark = "none" | "include" | "any" | "exclude";
 
-/// One desktop keyword row. Included keywords are selected; excluded ones are struck through with a
+/// One desktop keyword row. Included keywords are selected; `any` ones have a dashed outline; excluded ones are struck through with a
 /// `−`. While a query is on, `level` shows how the keyword relates to the result (spec §8.2,
 /// view.keyword-related): related keywords get an accent dot and a heavier name, dimmed ones (count 0)
 /// a dim name; the count always stays, so the levels read without colour.
@@ -110,14 +110,17 @@ export function KeywordRow(
   props: { name: string; count: number; mark?: KeywordMark; level?: KeywordLevel; state?: RowState },
 ): Markup {
   const mark = props.mark ?? "none";
-  const state = props.state ?? (mark === "include" || mark === "any" ? "selected" : "default");
+  const state = props.state ?? (mark === "include" ? "selected" : "default");
   return (
-    <div class={`flex h-7 w-full items-center gap-1 rounded-control pl-1 pr-2 text-body ${rowFill(state)}`}>
+    <div
+      class={`flex h-7 w-full items-center gap-1 rounded-control pl-1 pr-2 text-body ${rowFill(state)} ${
+        mark === "any" ? "outline-1 -outline-offset-1 outline-dashed outline-accent" : ""
+      }`}
+    >
       <span class={`flex size-4 items-center justify-center ${mark === "exclude" ? "text-danger" : "text-accent"}`}>
         {mark === "exclude" ? "−" : mark === "none" && props.level === "related" ? "•" : ""}
       </span>
       <span class={`min-w-0 flex-1 truncate ${keywordText(mark, props.level, props.count)}`}>{props.name}</span>
-      {mark === "any" ? <span class="text-micro text-text">任一</span> : ""}
       {mark === "exclude" ? "" : <Count value={props.count} />}
     </div>
   );

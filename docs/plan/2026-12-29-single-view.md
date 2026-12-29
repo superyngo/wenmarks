@@ -2,7 +2,7 @@
 
 Date: 2026-12-29
 Status: The owner agreed on the plan (BACKLOG D134) and asked for the desktop mock-up; it is drawn
-(design page `12-desktop-one-view`) and waits for the owner's review. No app code yet.
+(design page `12-desktop-one-view`) and waits for the owner's second look. No app code yet.
 
 ## The owner's proposal (2026-12-29)
 
@@ -55,7 +55,11 @@ After using the app, the owner finds the two views (標籤樹, 關鍵字) not in
 
 ### Settled in the mock-up, for the owner to review
 
-- Chips: A in the search bar (the owner's proposal), or B in a row under it.
+- Chips sit in the search bar, the rest behind `+N` (owner, 2026-12-29; a row under the bar was the
+  other option).
+- The group of a chip shows by look alone, no word on it (owner, 2026-12-29): 必須 filled, 任一 a dashed
+  outline, 排除 red and struck through. The left panel uses the same looks; tooltip and accessible name
+  say the group.
 - Tree, keyword and folder counts take the whole subtree under both settings of the switch; only the
   bookmark rows follow it. The tree's counts ignore the selected place, the keywords' take it in.
 - Root under 只列這層 shows no bookmark count. The line over the list shows only while a filter is on
