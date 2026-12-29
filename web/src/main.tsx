@@ -2145,7 +2145,9 @@ function askRename(tag: string, name = tagSegments(tag).at(-1) ?? ""): void {
 
 function askDescribe(tag: string): void {
   if (!snap.can_edit) return;
-  openDialog({ host: "describe", tag, description: snap.tree.find((r) => r.path === tag)?.description ?? "" });
+  // A tag row of the list may have no row in the tree, when its parent is closed there.
+  const row = [...snap.tree, ...snap.folders].find((r) => r.path === tag);
+  openDialog({ host: "describe", tag, description: row?.description ?? "" });
   render();
 }
 
@@ -2317,7 +2319,7 @@ function onDragOver(ev: DragEvent): void {
     (d.what === "group"
       ? (tag === "" ? d.group.ids.length === 0 : !d.group.folders.some(inside))
       : tag === ""
-      ? d.what === "tag" && d.tag.includes("/")
+      ? d.what === "tag" && parentPath(d.tag) !== null
       : d.what !== "tag" || (tag !== d.tag && !tag.startsWith(`${d.tag}/`)));
   if (!legal) {
     if (ui.drop !== null) {

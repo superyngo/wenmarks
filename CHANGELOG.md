@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 ### 2026-12-29
+- fix: 描述… on a tag row of the list shows the description it has, also when its parent is closed in the Tag tree; saving no longer clears it (D138)
+- fix: a tag whose name holds `/` is named whole on the 移除 button, and a top-level one is no longer dropped on root (D137)
 - refactor: the keyword mode of the old search tab leaves the core and the client; the spec, ADR 0008, the reference and the phone's design pages show the one view (D134)
 - docs: opened D138, 描述… can open empty from the list and clear a description on 儲存
 - feat: one view on the phone: the tabs tag and 搜尋 become 書籤, with the text search, keyword chips and 只列這層 / 含子 tag on every level, a sheet to pick keywords, and the filters kept while another tab shows. The box no longer reads the query grammar (D134, step 7)

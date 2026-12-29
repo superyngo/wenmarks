@@ -951,7 +951,7 @@ export function detail(snap: Snapshot, ui: Ui): Markup | "" {
 function removeButton(snap: Snapshot): Markup | "" {
   const tag = snap.view.mode === "tree" ? snap.view.tag : null;
   if (tag === null) return "";
-  const leaf = [...tag.slice(tag.lastIndexOf("/") + 1)];
+  const leaf = [...(tagSegments(tag).at(-1) ?? "")];
   const name = leaf.length > 12 ? `${leaf.slice(0, 11).join("")}…` : leaf.join("");
   return <Button label={PHONE.remove(name)} tone="secondary" state={snap.can_edit ? "default" : "disabled"} act="remove_selected" />;
 }

@@ -2,7 +2,7 @@
 // before its fix: `3e5eab6` for D82, D86 and D87, `5f7d2df` for D92-D95, `d4a47dc` for D97 and
 // D103, `3d2ddee` for D99, D104 and D105, `43b3ad7` for D108, D111 and D112,
 // `63df55f` for D109, D110 and D113, `f1e5271` for D116, `f634af7` for D120, `39b333b` for D125,
-// `025c447` for D136,
+// `025c447` for D136, `3a7434a` for D137 and D138,
 // `13e88b8` for the others.
 import { expect } from "bun:test";
 import { browserTest, type Page } from "./harness.ts";
@@ -1197,4 +1197,62 @@ browserTest("D136: a crumb of a tag whose name holds / opens that tag, and is wh
     await p.idle();
     expect((await p.stored(id)).tags).toEqual([up]);
   }
+});
+
+browserTest("D138: 描述… shows the kept description of a tag whose parent is closed in the Tag tree", {
+  engines: ["chrome", "webkit"],
+}, async (p) => {
+  await p.ready();
+  await p.click(TAG("開發"));
+  const folder = '#list [data-act=folder][data-arg="開發/rust"]';
+  await p.see(folder);
+  expect(await p.has(TAG("開發/rust"))).toBe(false);
+  const open = async () => {
+    await rightClick(p, folder);
+    await p.click("[data-act=menu][data-arg=describe]");
+    await p.see("#dialog-input");
+  };
+  const save = async () => {
+    await p.click(`${DIALOG} [data-act=confirm]`);
+    await p.gone(DIALOG);
+    await p.idle();
+  };
+  await open();
+  await p.fill("#dialog-input", "my words");
+  await save();
+  // Saved unchanged, it stays.
+  for (let i = 0; i < 2; i++) {
+    await open();
+    expect(await p.value("#dialog-input")).toBe("my words");
+    await save();
+  }
+});
+
+browserTest("D137: a tag whose name holds / is named whole on 移除, and is not dropped where it is", {
+  engines: ["chrome", "webkit"],
+}, async (p) => {
+  await p.ready();
+  const at = { collectionId: -1, lastUpdate: new Date(Date.now() + 60_000).toISOString() };
+  await p.elsewhere(A, { ...at, tags: ["P\\/Q", "P\\/Q/y"] });
+  await p.click("[data-act=nav][data-arg=settings]");
+  await p.click("[data-act=sync_now]");
+  await p.idle();
+  const tag = (path: string) => `[data-arg="${path.replaceAll("\\", "\\\\")}"]`;
+  await p.click(`#side [data-act=tag]${tag("P\\/Q")}`);
+  await p.click(row(A));
+  await p.see("[data-act=remove_selected]");
+  expect(await p.text("[data-act=remove_selected]")).toBe("移除「P/Q」");
+  // Whether root takes the row: a target takes a drag by cancelling its dragover.
+  const taken = (from: string) =>
+    p.eval((s) => {
+      const data = new DataTransfer();
+      const send = (type: string, to: string) =>
+        document.querySelector(to)!.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data }));
+      send("dragstart", s);
+      const kept = send("dragover", "#side [data-drop=root]");
+      send("dragend", s);
+      return !kept;
+    }, from);
+  expect(await taken(`#side [data-act=tag]${tag("P\\/Q")}`)).toBe(false);
+  expect(await taken(`#list [data-act=folder]${tag("P\\/Q/y")}`)).toBe(true);
 });
