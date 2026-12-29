@@ -40,7 +40,7 @@ export type PanelName = "tags" | "saved" | "collections";
 /// One folding section: a heading that opens and closes it, then its rows. An open one with `fill`
 /// takes the height that is left, `height` is one the owner dragged, else it is as high as its rows.
 /// `grip` lights the divider above it.
-function SidebarSection(
+export function SidebarSection(
   props: {
     label: string;
     open: boolean;

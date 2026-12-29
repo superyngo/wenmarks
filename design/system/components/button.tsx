@@ -89,7 +89,7 @@ export function Segmented(props: { options: string[]; active: number; size?: "de
     >
       {props.options.map((option, index) => (
         <span
-          class={`flex-1 rounded-control text-center ${phone ? "px-2.5 py-1" : "px-2 py-0.5"} ${
+          class={`flex-1 whitespace-nowrap rounded-control text-center ${phone ? "px-2.5 py-1" : "px-2 py-0.5"} ${
             index === props.active ? "bg-canvas text-text shadow-frame" : "text-muted"
           }`}
         >

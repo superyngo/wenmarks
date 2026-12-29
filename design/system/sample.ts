@@ -272,3 +272,118 @@ export const PIVOT_BOOKMARKS: Bookmark[] = [
   { title: "Rust 週報 612", domain: "this-week-in-rust.org", tags: ["閱讀/rust"], date: "12/07", collection: "開發" },
   { title: "Rust Playground", domain: "play.rust-lang.org", tags: ["rust"], date: "12/03", collection: "Unsorted" },
 ];
+
+/// The one view (D134): one small pool in which every count on the page is computed, so the numbers of
+/// the tree, the keywords and the list can be checked against each other.
+const own = (title: string, domain: string, tags: string[], date: string): Bookmark => ({
+  title,
+  domain,
+  tags,
+  date,
+  collection: "Unsorted",
+});
+export const POOL: Bookmark[] = [
+  ...BOOKMARKS,
+  TWO_INSIDE,
+  own("用 Rust 設計嵌入式系統", "blog.example.dev", [], "12/14"),
+  own("京都紅葉季住宿整理", "www.ptt.cc", [], "12/11"),
+  own("Rust 與 WebAssembly 入門書", "rustwasm.github.io", ["開發/rust/wasm", "閱讀/書"], "12/09"),
+  own("設計 Rust API 的原則", "rust-lang.github.io", ["開發/rust"], "12/07"),
+  own("HTTP 快取完整說明", "developer.mozilla.org", ["開發/web"], "12/06"),
+  own("開發環境設定清單", "github.com", ["開發"], "12/04"),
+  own("軟體設計的哲學：讀書筆記", "blog.example.dev", ["閱讀/書"], "12/03"),
+  own("ripgrep 使用手冊", "github.com", ["開發/工具", "工具/搜尋"], "12/01"),
+  own("京都三日行程", "www.japan.travel", ["生活/旅行"], "11/30"),
+  own("番茄燉牛肉", "icook.tw", ["生活/食譜"], "11/28"),
+  own("會議記錄範本", "docs.example.com", ["工作"], "11/25"),
+].sort((a, b) => b.date.localeCompare(a.date));
+
+export type ChipMode = "must" | "any" | "not";
+export type FilterChip = { name: string; mode: ChipMode };
+export type TextMode = "fuzzy" | "exact";
+export type Filter = { place?: string; chips?: FilterChip[]; text?: string; textMode?: TextMode };
+
+const within = (tag: string, place: string) => tag === place || tag.startsWith(`${place}/`);
+const keywordsOf = (bookmark: Bookmark) => new Set(bookmark.tags.flatMap((tag) => tag.split("/")));
+
+/// Has all of 必須, at least one of 任一, none of 排除, and the text. 精確: the whole phrase in one
+/// field; 模糊: every word somewhere in the bookmark, in any order.
+function matches(bookmark: Bookmark, filter: Filter): boolean {
+  const has = keywordsOf(bookmark);
+  const names = (mode: ChipMode) => (filter.chips ?? []).filter((chip) => chip.mode === mode).map((chip) => chip.name);
+  const any = names("any");
+  const fields = [bookmark.title, bookmark.domain].map((field) => field.toLowerCase());
+  const text = (filter.text ?? "").toLowerCase().trim();
+  const found = filter.textMode === "exact"
+    ? fields.some((field) => field.includes(text))
+    : text.split(/\s+/).every((word) => fields.some((field) => field.includes(word)));
+  return names("must").every((name) => has.has(name)) && (any.length === 0 || any.some((name) => has.has(name))) &&
+    !names("not").some((name) => has.has(name)) && found;
+}
+
+export type PlaceRow = { path: string; node: TreeNode };
+
+/// Everything the one view shows for a filter. The tree counts within the other filters, not the place;
+/// the keywords count within the whole result. `rows` is the open tree, `folders` the child tags of the
+/// place, `direct` the bookmarks tagged at the place itself (none at root), `subtree` all below it.
+export function oneView(filter: Filter, open: string[]) {
+  const filtered = (filter.chips ?? []).length > 0 || (filter.text ?? "") !== "";
+  const place = filter.place;
+  const result = POOL.filter((bookmark) => matches(bookmark, filter));
+  const paths = [
+    ...new Set(
+      POOL.flatMap((bookmark) => bookmark.tags).flatMap((tag) =>
+        tag.split("/").map((_, index, parts) => parts.slice(0, index + 1).join("/"))
+      ),
+    ),
+  ];
+  const count = (path: string) => result.filter((bookmark) => bookmark.tags.some((tag) => within(tag, path))).length;
+  const children = (parent?: string) =>
+    paths.filter((path) =>
+      (parent === undefined ? !path.includes("/") : path.startsWith(`${parent}/`)) &&
+      path.split("/").length === (parent?.split("/").length ?? 0) + 1 &&
+      (count(path) > 0 || (place !== undefined && within(place, path)))
+    ).sort((a, b) => a.localeCompare(b, "zh-Hant"));
+  const row = (path: string): PlaceRow => ({
+    path,
+    node: {
+      name: path.split("/").at(-1)!,
+      count: count(path),
+      depth: path.split("/").length,
+      open: open.includes(path),
+      leaf: children(path).length === 0,
+    },
+  });
+  const walk = (parent?: string): PlaceRow[] =>
+    children(parent).flatMap((path) => [row(path), ...(open.includes(path) ? walk(path) : [])]);
+  const subtree = place === undefined
+    ? result
+    : result.filter((bookmark) => bookmark.tags.some((tag) => within(tag, place)));
+  const tier = new Map<string, number>();
+  for (const path of paths) {
+    const depth = path.split("/").length;
+    const name = path.split("/").at(-1)!;
+    tier.set(name, Math.min(tier.get(name) ?? Infinity, depth));
+  }
+  const holders = (list: Bookmark[], name: string) => list.filter((bookmark) => keywordsOf(bookmark).has(name)).length;
+  const levels = [...new Set(tier.values())].sort((a, b) => a - b).map((level) => ({
+    level,
+    rows: [...tier].filter(([, at]) => at === level).map(([name]) => name)
+      .sort((a, b) => holders(POOL, b) - holders(POOL, a) || a.localeCompare(b))
+      .map((name) => ({
+        name,
+        count: holders(subtree, name),
+        mode: (filter.chips ?? []).find((chip) => chip.name === name)?.mode,
+      })),
+  }));
+  return {
+    filtered,
+    total: result.length,
+    rows: walk(),
+    folders: children(place).map((path) => row(path).node),
+    direct: place === undefined ? [] : subtree.filter((bookmark) => bookmark.tags.includes(place)),
+    subtree,
+    levels,
+  };
+}
+export const UNTAGGED = POOL.filter((bookmark) => bookmark.tags.length === 0).length;

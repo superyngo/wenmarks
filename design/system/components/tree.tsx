@@ -99,7 +99,8 @@ export function LevelRow(props: { label: string; open: boolean; state?: RowState
 }
 
 /// How a keyword sits in the query the keyword list shares with the query bar (spec §8.2).
-export type KeywordMark = "none" | "include" | "exclude";
+/// `any` is one of the 任一 group (D134): at least one of them has to match.
+export type KeywordMark = "none" | "include" | "any" | "exclude";
 
 /// One desktop keyword row. Included keywords are selected; excluded ones are struck through with a
 /// `−`. While a query is on, `level` shows how the keyword relates to the result (spec §8.2,
@@ -109,13 +110,14 @@ export function KeywordRow(
   props: { name: string; count: number; mark?: KeywordMark; level?: KeywordLevel; state?: RowState },
 ): Markup {
   const mark = props.mark ?? "none";
-  const state = props.state ?? (mark === "include" ? "selected" : "default");
+  const state = props.state ?? (mark === "include" || mark === "any" ? "selected" : "default");
   return (
     <div class={`flex h-7 w-full items-center gap-1 rounded-control pl-1 pr-2 text-body ${rowFill(state)}`}>
       <span class={`flex size-4 items-center justify-center ${mark === "exclude" ? "text-danger" : "text-accent"}`}>
         {mark === "exclude" ? "−" : mark === "none" && props.level === "related" ? "•" : ""}
       </span>
       <span class={`min-w-0 flex-1 truncate ${keywordText(mark, props.level, props.count)}`}>{props.name}</span>
+      {mark === "any" ? <span class="text-micro text-text">任一</span> : ""}
       {mark === "exclude" ? "" : <Count value={props.count} />}
     </div>
   );
@@ -124,7 +126,7 @@ export function KeywordRow(
 /// Name colour and weight for a keyword's mark and level.
 function keywordText(mark: KeywordMark, level: KeywordLevel | undefined, count: number): string {
   if (mark === "exclude") return "text-danger line-through";
-  if (mark === "include") return "font-medium text-text";
+  if (mark === "include" || mark === "any") return "font-medium text-text";
   if (level === "related") return "font-medium text-text";
   if (level === "dim") return "text-dim";
   return count === 0 ? "text-muted" : "text-text";
