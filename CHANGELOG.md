@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-12-29
+- docs: update to repo-guides 5.11.0 (version stamps only; no new MUST, no template hunk applies; new SHOULD `conduct.route-work`)
 - docs: lessons 22–24 and the one on messages outside git are absorbed (`taganize-design` 3.0.0, `repo-guides` 5.11.0); lesson 22 corrected on keyword counts and collections
 - docs: harvest lessons through `7184a28`: one view with stacked filters, matches below under direct listing, `/` in names, and messages outside git, sent to the skill repo's inbox
 - feat: version 0.2.0: the settings link to the privacy document, on desktop and phone (D131)
