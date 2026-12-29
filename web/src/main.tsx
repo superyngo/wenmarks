@@ -27,6 +27,9 @@ const TOAST_MS = 4_000;
 const ACTION_TOAST_MS = 8_000;
 const QUERY_DEBOUNCE_MS = 200;
 const PICKER_OPTIONS = 8;
+/// Keywords the search box offers at most, and the least width of its text while chips are in it (D134).
+const SUGGESTIONS = 8;
+const TEXT_MIN = 140;
 /// Duplicates the add form lists at most (page 22 shows one).
 const ADD_DUPLICATES = 3;
 
@@ -60,6 +63,9 @@ const ui: R.Ui = {
   keyword: null,
   level: null,
   foldedLevels: [],
+  rootFolded: false,
+  suggest: null,
+  moreChips: false,
   searchQuery: "",
   searchBad: false,
   treeTag: null,
@@ -82,21 +88,24 @@ type Side = "side" | "detail";
 const PANES = { side: { min: 180, max: 400, base: 240 }, detail: { min: 260, max: 520, base: 340 } };
 /// The list keeps this much between the panels.
 const LIST_MIN = 480;
-/// The folding sections of the side panel (page 10, D121). `tags` holds the keywords or the pivot in
-/// those views. `height` is one the owner dragged; without it a section is as high as its rows.
-const SECTIONS = ["tags", "saved", "facet"] as const;
+/// 只列這層 / 含子標籤 and 模糊 / 精確, per device (D134). The phone keeps none.
+const VIEW = "wenmarks.view";
+/// The folding sections of the side panel (pages 10 and 12, D121). `tags` holds the Tag tree, or the
+/// pivot. `height` is one the owner dragged; without it the tags and the keywords share what is left,
+/// and the others are as high as their rows.
+const SECTIONS = ["tags", "keywords", "saved", "facet"] as const;
 type Section = typeof SECTIONS[number];
-const SECTION_BODY = { tags: "side", saved: "saved", facet: "facet" };
+const SECTION_BODY = { tags: "side", keywords: "keywords", saved: "saved", facet: "facet" };
 /// Its divider, its heading and the space under its rows; then with three rows, and with six.
 const SECTION_FRAME = 37;
 const SECTION_MIN = SECTION_FRAME + 88;
 const SECTION_MAX = SECTION_FRAME + 178;
-/// The destinations above them: two rows and a half, so the cut one shows there is more, and all five.
+/// The destinations above them: two rows and a half, so the cut one shows there is more, and all three.
 const NAV_MIN = 82;
-const NAV_MAX = 164;
+const NAV_MAX = 104;
 type Layout = Record<Side, { open: boolean; width: number }> & {
   sections: Record<Section, { open: boolean; height: number | null }>;
-  /// The dragged height of the destinations; without it all five show (D132).
+  /// The dragged height of the destinations; without it all of them show (D132).
   nav: number | null;
   /// The folded levels of the keyword list (D133), by number.
   levels: number[];
@@ -105,15 +114,23 @@ const layout = loadLayout();
 ui.foldedLevels = layout.levels;
 
 function loadLayout(): Layout {
+  const kept = localStorage.getItem(LAYOUT);
+  // The one view starts with these two folded; a device that kept its layout goes on as it was (D134).
+  const open = kept !== null;
   const l: Layout = {
     side: { open: true, width: PANES.side.base },
     detail: { open: true, width: PANES.detail.base },
-    sections: { tags: { open: true, height: null }, saved: { open: true, height: null }, facet: { open: true, height: null } },
+    sections: {
+      tags: { open: true, height: null },
+      keywords: { open: true, height: null },
+      saved: { open, height: null },
+      facet: { open, height: null },
+    },
     nav: null,
     levels: [],
   };
   try {
-    const p = JSON.parse(localStorage.getItem(LAYOUT) ?? "{}");
+    const p = JSON.parse(kept ?? "{}");
     for (const s of ["side", "detail"] as const) {
       if (typeof p[s]?.open === "boolean") l[s].open = p[s].open;
       if (typeof p[s]?.width === "number") l[s].width = p[s].width;
@@ -175,10 +192,15 @@ function sectionsShown(): Section[] {
   return SECTIONS.filter((s) => s !== "saved" || ($("saved")?.childElementCount ?? 0) > 0);
 }
 
-/// The open section that takes the height left: the tags, or with them closed the last one.
+/// The open section that takes the height left: the tags, else the keywords, else the last one.
 function fillingSection(): Section | undefined {
   const open = sectionsShown().filter((s) => layout.sections[s].open);
-  return open.includes("tags") ? "tags" : open.at(-1);
+  return open.includes("tags") ? "tags" : open.includes("keywords") ? "keywords" : open.at(-1);
+}
+
+/// Until a divider beside them is dragged, the tags and the keywords share the height left.
+function fills(s: Section): boolean {
+  return s === fillingSection() || (s === "keywords" && layout.sections.keywords.height === null);
 }
 
 /// The section over the divider of `s`, when both are open and the divider can be dragged.
@@ -192,7 +214,6 @@ function sectionAbove(s: Section): Section | undefined {
 /// rows, or all it has, and then the whole panel scrolls (D118).
 function applySections(): void {
   const all = sectionsShown();
-  const fill = fillingSection();
   const nav = $("nav");
   if (nav !== null) nav.style.height = layout.nav === null ? "" : `${layout.nav}px`;
   for (const s of SECTIONS) {
@@ -204,8 +225,8 @@ function applySections(): void {
     body.hidden = !open;
     const top = body.firstElementChild?.getBoundingClientRect().top ?? 0;
     const whole = SECTION_FRAME + (body.lastElementChild?.getBoundingClientRect().bottom ?? 0) - top;
-    el.style.flex = !open ? "none" : s === fill ? "1 1 0px" : `0 1 ${height ?? Math.min(whole, SECTION_MAX)}px`;
-    el.style.minHeight = !open ? "" : `${s === "tags" ? SECTION_MIN : Math.min(whole, SECTION_MIN)}px`;
+    el.style.flex = !open ? "none" : fills(s) ? "1 1 0px" : `0 1 ${height ?? Math.min(whole, SECTION_MAX)}px`;
+    el.style.minHeight = !open ? "" : `${s === "tags" || s === "keywords" ? SECTION_MIN : Math.min(whole, SECTION_MIN)}px`;
     const divider = document.querySelector<HTMLElement>(`[data-divider=${s}]`);
     if (divider !== null) divider.hidden = s === "tags" ? !open : sectionAbove(s) === undefined;
   }
@@ -315,6 +336,21 @@ function togglePanel(s: Side): void {
   applyLayout(true, s === "side" ? "detail" : "side");
   render();
 }
+/// The two switches this device kept.
+function loadView(): { subtree: boolean; exact: boolean } {
+  try {
+    const p = JSON.parse(localStorage.getItem(VIEW) ?? "{}");
+    return { subtree: p.subtree === true, exact: p.exact === true };
+  } catch {
+    return { subtree: false, exact: false };
+  }
+}
+
+function keepView(): void {
+  const { subtree, exact } = snap.view;
+  if (!ui.phone) localStorage.setItem(VIEW, JSON.stringify({ subtree, exact }));
+}
+
 /// The order of every bookmark list, per device (D79).
 const SORT = "wenmarks.sort";
 
@@ -369,30 +405,38 @@ function skeleton(): string {
           <span class="text-title font-semibold">{APP_NAME}</span>
           <span class="text-micro text-dim" title={__STAMP__}>{__VERSION__}</span>
         </span>
-        <label class={`w-96 min-w-0 gap-2 ${INPUT_FRAME}`}>
-          <span class="text-muted">
-            <Icon name="search" />
-          </span>
-          <input
-            id="query"
-            type="text"
-            enterkeyhint="search"
-            autocomplete="off"
-            spellcheck="false"
-            class="min-w-0 flex-1 bg-transparent outline-none placeholder:text-dim"
-            placeholder={S.queryPlaceholder}
-          />
-          <button
-            id="query-clear"
-            type="button"
-            class="hidden text-muted hover:text-text"
-            data-act="query_clear"
-            title={S.clearQuery}
-            aria-label={S.clearQuery}
-          >
-            <Icon name="close" />
-          </button>
-        </label>
+        <div class="relative min-w-60 flex-[0_20_45rem]">
+          <div id="search" class={`gap-2 ${INPUT_FRAME}`}>
+            <label class="flex min-w-0 flex-1 items-center gap-2">
+              <span class="text-muted">
+                <Icon name="search" />
+              </span>
+              <input
+                id="query"
+                type="text"
+                enterkeyhint="search"
+                autocomplete="off"
+                spellcheck="false"
+                class="min-w-0 flex-1 bg-transparent outline-none placeholder:text-dim"
+                placeholder={S.textPlaceholder}
+              />
+            </label>
+            <span id="exact" class="contents" />
+            <span id="chips" class="contents" />
+            <button
+              id="query-clear"
+              type="button"
+              class="hidden text-muted hover:text-text"
+              data-act="clear_filters"
+              title={S.clearFilters}
+              aria-label={S.clearFilters}
+            >
+              <Icon name="close" />
+            </button>
+          </div>
+          <div id="chip-more" />
+          <div id="suggest" />
+        </div>
         <span class="flex-1" />
         <span id="status" />
         <span id="add-button" class="shrink-0 whitespace-nowrap" />
@@ -589,7 +633,7 @@ function renderPhone(): void {
   put("add-confirm", (P.addConfirm(ui) || { html: "" }).html);
   put("toasts", (R.toasts(snap, ui) || { html: "" }).html);
   const q = $<HTMLInputElement>("query");
-  if (q !== null && typed === null && document.activeElement !== q && q.value !== snap.view.query) q.value = snap.view.query;
+  if (q !== null && typed === null && document.activeElement !== q && q.value !== boxText()) q.value = boxText();
   showQueryClear();
 }
 
@@ -789,14 +833,36 @@ function render(): void {
   draw();
 }
 
-/// Swaps the desktop and the phone page.
+/// Swaps the desktop and the phone page. The phone shows a query on its search tab, the desktop in
+/// the one view.
 function relayout(): void {
+  if (typed !== null) {
+    // What was typed belongs to the page it was typed in.
+    const { text } = typed;
+    forgetTyped();
+    snap = sorted(session.dispatch(ui.phone ? { intent: "set_query", query: text } : { intent: "set_text", text, exact: snap.view.exact }), ui.sort);
+  }
+  ui.suggest = null;
+  ui.moreChips = false;
   ui.menu = null;
   ui.phoneMenu = null;
   ui.picker = null;
   // The edit sheet has no desktop form; the desktop edits in its detail panel.
   if (editSheet() !== null) ui.dialog = dialogs.shift() ?? null;
   mount();
+  const v = snap.view;
+  if (!ui.phone && v.mode === "keywords") dispatch({ intent: "show_tree", tag: null });
+  else if (ui.phone && v.mode === "tree" && v.query !== "") {
+    ui.phoneTab = "search";
+    if (v.tag === null) dispatch({ intent: "show_keywords" });
+  }
+}
+
+/// The part of the side panel the keys were in last; ← in the list goes back there.
+let sidePane: "tree" | "keywords" = "tree";
+
+function takesKeys(pane: "tree" | "keywords"): boolean {
+  return layout.side.open && layout.sections[pane === "tree" ? "tags" : "keywords"].open;
 }
 
 /// The destination shown at the last draw; a new one is scrolled into sight (D132).
@@ -805,8 +871,9 @@ let destination = "";
 function draw(): void {
   ui.now = Date.now();
   if (ui.phone) return renderPhone();
-  // A hidden or folded side tree takes no keys (D36, D121).
-  if (!(layout.side.open && layout.sections.tags.open) && ui.pane === "tree") ui.pane = "list";
+  // A hidden or folded section takes no keys (D36, D121).
+  if (ui.pane !== "list" && !takesKeys(ui.pane)) ui.pane = "list";
+  if (ui.pane !== "list") sidePane = ui.pane;
   // The cursor's keyword can come into a folded level, as when its tag moves; no key acts on it there.
   const hidden = snap.keywords.find((k) => k.name === ui.keyword && ui.foldedLevels.includes(k.tier));
   if (hidden !== undefined) {
@@ -819,7 +886,7 @@ function draw(): void {
   put("banner", (R.banner(snap) || { html: "" }).html);
   const kind = R.bodyKind(snap, ui);
   if (kind !== bodyKind) {
-    for (const id of ["nav", "tags-head", "side", "saved-head", "saved", "facet-head", "facet", "head", "context", "list", "detail", "center"]) shown.delete(id);
+    for (const id of ["nav", "tags-head", "side", "keywords-head", "keywords", "saved-head", "saved", "facet-head", "facet", "head", "context", "list", "detail", "center"]) shown.delete(id);
     const body = $("body");
     if (body !== null) body.innerHTML = kind === "connect" ? R.connect(ui).html : frame(kind);
     shown.set("body", "");
@@ -836,10 +903,12 @@ function draw(): void {
       destination = at;
       showDestination();
     }
-    put("tags-head", R.sideHead(snap, ui, layout.sections.tags.open).html);
+    put("tags-head", R.sideHead(snap, layout.sections.tags.open).html);
+    put("keywords-head", R.sectionHead("keywords", S.keywords, layout.sections.keywords.open).html);
     put("saved-head", R.sectionHead("saved", S.savedQueries, layout.sections.saved.open).html);
-    put("facet-head", R.sectionHead("facet", S.collections, layout.sections.facet.open).html);
+    put("facet-head", R.facetHead(snap, layout.sections.facet.open).html);
     put("side", R.side(snap, ui).html);
+    put("keywords", R.keywordSide(snap, ui).html);
     const rows = [put("saved", R.savedSide(snap, ui).html), put("facet", R.facet(snap).html)];
     if (rows.includes(true)) applySections();
     if (renamedQuery !== null) {
@@ -877,9 +946,33 @@ function draw(): void {
   put("add-confirm", (R.addConfirm(ui) || { html: "" }).html);
   put("toasts", (R.toasts(snap, ui) || { html: "" }).html);
   const q = $<HTMLInputElement>("query");
-  if (q !== null && typed === null && document.activeElement !== q && q.value !== snap.view.query) q.value = snap.view.query;
+  if (q !== null && typed === null && document.activeElement !== q && q.value !== boxText()) q.value = boxText();
   if (q !== null) q.disabled = kind === "connect";
+  put("exact", kind === "connect" ? "" : R.exactSwitch(snap).html);
+  put("chips", (R.chips(snap) || { html: "" }).html);
+  put("suggest", (R.suggestions(ui) || { html: "" }).html);
   showQueryClear();
+  fitChips();
+}
+
+/// Hides the last chips while the text has less than its least width; `+N` stands for them.
+function fitChips(): void {
+  const [bar, box, more] = [$("search"), $("query"), $("chips-more")];
+  const all = [...document.querySelectorAll<HTMLElement>("#chips [data-chip]")];
+  let fits = all.length;
+  if (bar !== null && box !== null && more !== null) {
+    for (const c of all) c.hidden = false;
+    more.hidden = true;
+    while (fits > 0 && (box.offsetWidth < TEXT_MIN || bar.scrollWidth > bar.clientWidth)) {
+      all[--fits].hidden = true;
+      more.hidden = false;
+      more.textContent = `+${all.length - fits}`;
+      more.title = S.moreChips(all.length - fits);
+      more.ariaExpanded = String(ui.moreChips);
+    }
+  }
+  if (fits === all.length) ui.moreChips = false;
+  put("chip-more", ui.moreChips ? R.moreChips(snap, fits).html : "");
 }
 
 /// The list renders only the rows in view, plus a margin.
@@ -929,7 +1022,7 @@ function keepVisible(index: number): void {
 /// The intents that show another list, or another bookmark in the detail panel.
 const MOVES: Intent["intent"][] = [
   "show_tree", "show_keywords", "show_inbox", "show_health", "show_pivot",
-  "set_keyword", "toggle_path", "set_query", "set_collection", "set_subtree",
+  "set_keyword", "drop_term", "set_query", "set_text", "clear_filters", "set_collection", "set_subtree",
 ];
 
 /// The intents no press or key asks for: their drawing waits while the mouse is down (D116).
@@ -941,6 +1034,8 @@ function dispatch(intent: Intent): Snapshot {
     ? String(intent.ids[0]) !== editFields()[0]?.dataset.for
     : MOVES.includes(intent.intent);
   if (moves && blockedByEdits()) return { ...snap, effects: [] };
+  // The place picked stays in view.
+  if (intent.intent === "show_tree" && intent.tag !== null) ui.rootFolded = false;
   const next: Snapshot = session.dispatch(intent);
   snap = sorted(next, ui.sort);
   for (const e of next.effects) run(e);
@@ -1352,8 +1447,8 @@ function askQuery(rename?: string): void {
   render();
 }
 
-/// Opens a saved query (page 28): the keywords view keeps its place (D76); elsewhere the tree top,
-/// pruned and listing every match. On the phone the search tab shows it.
+/// Opens a saved query (page 28) at the root, in place of the filters that were on. On the phone the
+/// search tab shows it.
 function openSaved(name: string): void {
   const saved = snap.saved.find((q) => q.name === name);
   if (saved === undefined) return;
@@ -1364,7 +1459,8 @@ function openSaved(name: string): void {
   ui.pane = "list";
   ui.phoneTab = "search";
   ui.searchAs = "list";
-  if (ui.phone || snap.view.mode !== "keywords") dispatch({ intent: "show_tree", tag: null });
+  clearFilters();
+  dispatch(ui.phone ? { intent: "show_keywords" } : { intent: "show_tree", tag: null });
   setQuery(saved.query);
 }
 
@@ -1395,6 +1491,7 @@ async function signOut(): Promise<void> {
   ui.replacingToken = false;
   localStorage.removeItem(PREFS);
   localStorage.removeItem(LAYOUT);
+  localStorage.removeItem(VIEW);
   localStorage.removeItem(SORT);
   synclog.clear();
   ui.sort = "newest";
@@ -1416,25 +1513,49 @@ function saveToken(): void {
   dispatch({ intent: "token_saved", now: Date.now() });
 }
 
-/// The search box's ✕ shows while the box holds text (F1, page 20).
+/// The search box's ✕ shows while the box holds text or chips (F1, page 12).
 function showQueryClear(): void {
   const q = $<HTMLInputElement>("query");
-  $("query-clear")?.classList.toggle("hidden", q === null || q.value === "" || q.disabled);
+  const empty = q === null || (q.value === "" && (ui.phone || snap.chips.length === 0));
+  $("query-clear")?.classList.toggle("hidden", empty || q?.disabled === true);
 }
 
-/// A keyword joins the shared query, or leaves it when it is already there (spec §8.2): a click
-/// or Enter includes, ⇧ excludes.
+/// A keyword is picked, or leaves its group (spec §8.2, D134): a click or Enter includes, ⇧ excludes.
 function toggleKeyword(name: string, exclude: boolean): void {
-  runTyped();
-  const now = snap.keywords.find((k) => k.name === name)?.mark ?? "none";
+  const now = R.keywordMark(snap, name);
   const want: Mark = exclude ? "exclude" : "include";
-  dispatch({ intent: "set_keyword", name, mark: now === want || (!exclude && now !== "none") ? "none" : want });
+  pickKeyword(name, now === want || (!exclude && now !== "none") ? "none" : want);
 }
 
-/// A tag chip's rooted path joins the shared query, or leaves it (D38).
-function togglePath(tag: string): void {
+/// Sets a keyword's group from a list of keywords. On the desktop its result shows in the one view.
+function pickKeyword(name: string, mark: Mark): void {
   runTyped();
-  dispatch({ intent: "toggle_path", tag });
+  if (blockedByEdits()) return;
+  if (!ui.phone) {
+    ui.screen = "main";
+    if (snap.view.mode !== "tree" && snap.view.mode !== "pivot") dispatch({ intent: "show_tree", tag: null });
+  }
+  dispatch({ intent: "set_keyword", name, mark });
+}
+
+/// Takes an offered keyword in place of the text typed for it; the focus stays in the box.
+function takeSuggestion(name: string): void {
+  if (blockedByEdits()) return;
+  const q = $<HTMLInputElement>("query");
+  if (q !== null) q.value = "";
+  ui.suggest = null;
+  setBox("");
+  pickKeyword(name, "include");
+}
+
+/// Clears the keywords and the text; the place, the collection and the switches stay (D134).
+function clearFilters(): void {
+  const waited = forgetTyped();
+  const q = $<HTMLInputElement>("query");
+  if (q !== null) q.value = "";
+  ui.suggest = null;
+  if (snap.view.query !== "" || snap.view.text !== "") dispatch({ intent: "clear_filters" });
+  else if (waited) render();
 }
 
 /// A move of bookmarks off `from`: in subtree mode at that tag it moves every tag inside the
@@ -1453,25 +1574,44 @@ function whenReleased(f: () => void): void {
   else f();
 }
 
-/// Text typed in the search box whose query has not run yet; until it has, a redraw leaves the box
-/// alone (D99).
+/// Text typed in the search box that has not run yet; until it has, a redraw leaves the box alone
+/// (D99).
 let typed: { text: string; timer: number } | null = null;
+
+/// What the search box holds: the text on the desktop, the query on the phone (ADR 0008).
+function boxText(): string {
+  return ui.phone ? snap.view.query : snap.view.text;
+}
 
 function typeQuery(text: string): void {
   if (typed !== null) clearTimeout(typed.timer);
   typed = { text, timer: window.setTimeout(() => whenReleased(runTyped), QUERY_DEBOUNCE_MS) };
 }
 
-/// Runs the typed query now, before an action that reads or changes the query.
+/// Drops text that has not run; whether there was any.
+function forgetTyped(): boolean {
+  if (typed === null) return false;
+  clearTimeout(typed.timer);
+  typed = null;
+  return true;
+}
+
+/// Runs what is typed now, before an action that reads or changes the filters.
 function runTyped(): void {
-  if (typed !== null) setQuery(typed.text);
+  if (typed !== null) setBox(typed.text);
+}
+
+/// Filters by what the search box holds.
+function setBox(text: string): void {
+  if (ui.phone) return setQuery(text);
+  const waited = forgetTyped();
+  if (text !== snap.view.text) dispatch({ intent: "set_text", text, exact: snap.view.exact });
+  else if (waited) render();
 }
 
 /// Sets the query; typed text that has not run gives way to it.
 function setQuery(query: string): void {
-  const waited = typed !== null;
-  if (typed !== null) clearTimeout(typed.timer);
-  typed = null;
+  const waited = forgetTyped();
   if (query !== snap.view.query) dispatch({ intent: "set_query", query });
   else if (waited) render();
 }
@@ -1832,7 +1972,7 @@ function openMenu(on: R.MenuOn, at?: { x: number; y: number }): void {
       : on.kind === "tag"
       ? $("side")?.querySelector(`[data-act=tag][data-arg="${CSS.escape(on.tag)}"]`)
       : on.kind === "keyword"
-      ? $("side")?.querySelector(`[data-act=keyword][data-arg="${CSS.escape(on.name)}"]`)
+      ? $("keywords")?.querySelector(`[data-act=keyword][data-arg="${CSS.escape(on.name)}"]`)
       : on.kind === "saved"
       ? $("saved")?.querySelector(`[data-act=saved][data-arg="${CSS.escape(on.name)}"]`)
       : on.kind === "group"
@@ -1893,7 +2033,12 @@ function runMenu(key: string): void {
   if (m === null) return;
   if (m.kind === "sort") return setSort(key as Sort);
   if (m.kind === "keyword") {
-    if (key === "include" || key === "exclude" || key === "none") return void dispatch({ intent: "set_keyword", name: m.name, mark: key });
+    if (key === "include" || key === "any" || key === "exclude" || key === "none") {
+      if (key === R.keywordMark(snap, m.name)) return render();
+      // A chip filters the page that is shown, the Inbox too.
+      if (m.chip) return void dispatch({ intent: "set_keyword", name: m.name, mark: key });
+      return pickKeyword(m.name, key);
+    }
     if (key === "pivot" && !blockedByEdits()) {
       ui.pane = "tree";
       ui.screen = "main";
@@ -1952,7 +2097,6 @@ function runBookmarkMenu(key: string, ids: number[]): void {
   const tag = snap.view.mode === "tree" ? snap.view.tag : null;
   if (key.startsWith("chip:")) {
     const path = key.slice(5);
-    if (snap.view.mode === "keywords") return togglePath(path);
     if (blockedByEdits()) return render();
     ui.pane = "tree";
     return void dispatch({ intent: "show_tree", tag: path });
@@ -2038,7 +2182,8 @@ function runOffer(index: number): void {
       return askRename(o.tag, o.name);
     case "view":
       if (o.query !== null) {
-        dispatch({ intent: "show_keywords" });
+        clearFilters();
+        dispatch(ui.phone ? { intent: "show_keywords" } : { intent: "show_tree", tag: null });
         return setQuery(o.query);
       }
       openDialog({ host: "bookmarks", label: f.label, bookmarks: session.bookmarks(o.ids) });
@@ -2229,7 +2374,14 @@ function onClick(ev: MouseEvent): void {
   const target = ev.target as Element | null;
   if (ui.picker !== null && !target?.closest("#picker")) closePicker();
   const sorting = ui.menu?.kind === "sort";
+  // A second click on a chip only closes its menu.
+  const chipMenu = ui.menu?.kind === "keyword" && ui.menu.chip === true &&
+    ui.menu.name === target?.closest<HTMLElement>("[data-act=chip_menu]")?.dataset.arg;
   if (ui.menu !== null && !target?.closest("#menu")) closeMenu();
+  if (ui.moreChips && !target?.closest("#menu, #chip-more, #chips-more")) {
+    ui.moreChips = false;
+    render();
+  }
   // A tap outside the phone menu only closes it (iOS).
   if (ui.phoneMenu !== null && !target?.closest("#menu")) return closePhoneMenu();
   const el = target?.closest<HTMLElement>("[data-act]");
@@ -2240,7 +2392,7 @@ function onClick(ev: MouseEvent): void {
   }
   if (el === null || el === undefined) return;
   const arg = el.dataset.arg ?? "";
-  const moves = ["nav", "tag", "crumb", "chip", "keyword", "collection", "find_view", "saved", "pivot", "nav_keywords"];
+  const moves = ["nav", "root", "tag", "crumb", "chip", "keyword", "collection", "find_view", "saved", "pivot"];
   if (moves.includes(el.dataset.act ?? "") && blockedByEdits()) return;
   switch (el.dataset.act) {
     case "undo":
@@ -2249,16 +2401,15 @@ function onClick(ev: MouseEvent): void {
       break;
     case "nav":
       ui.screen = arg === "settings" ? "settings" : "main";
-      if (arg === "tree") dispatch({ intent: "show_tree", tag: snap.view.tag });
-      else if (arg === "flat") dispatch({ intent: "show_keywords" });
-      else if (arg === "inbox") dispatch({ intent: "show_inbox" });
+      if (arg === "inbox") dispatch({ intent: "show_inbox" });
       else if (arg === "health") dispatch({ intent: "show_health" });
       else render();
       break;
+    case "root":
     case "tag":
       ui.screen = "main";
       ui.pane = "tree";
-      dispatch({ intent: "show_tree", tag: arg });
+      dispatch({ intent: "show_tree", tag: arg === "" ? null : arg });
       break;
     case "folder":
       if (blockedByEdits()) break;
@@ -2279,9 +2430,8 @@ function onClick(ev: MouseEvent): void {
       render();
       break;
     case "chip":
-      // A tag chip on a row (D38): the keyword view adds its rooted path, elsewhere it opens it.
-      if (snap.view.mode === "keywords") togglePath(arg);
-      else if (ui.phone && snap.view.mode === "pivot") drill(arg);
+      // A tag chip opens its tag, the filters stay (D134).
+      if (ui.phone && snap.view.mode === "pivot") drill(arg);
       else {
         ui.pane = "tree";
         dispatch({ intent: "show_tree", tag: arg });
@@ -2294,15 +2444,15 @@ function onClick(ev: MouseEvent): void {
       }
       showPivot(JSON.parse(arg));
       break;
-    case "nav_keywords":
-      dispatch({ intent: "show_keywords" });
-      break;
     case "crumb":
       dispatch({ intent: "show_tree", tag: arg === "" ? null : arg });
       break;
     case "toggle":
       ev.stopPropagation();
-      if (snap.view.mode === "pivot") {
+      if (arg === "") {
+        ui.rootFolded = !ui.rootFolded;
+        render();
+      } else if (snap.view.mode === "pivot") {
         dispatch({ intent: "toggle_pivot", path: JSON.parse(arg) });
         // Closing above the selected row moves the selection up to the closed row (D72).
         const here = JSON.stringify(snap.pivot?.path);
@@ -2310,12 +2460,30 @@ function onClick(ev: MouseEvent): void {
       } else dispatch({ intent: "toggle_open", tag: arg });
       break;
     case "keyword":
-      if (!ui.phone) ui.pane = "tree";
+      if (!ui.phone) ui.pane = "keywords";
       ui.keyword = arg;
       toggleKeyword(arg, ev.shiftKey);
       break;
+    case "suggest":
+      takeSuggestion(arg);
+      break;
+    case "chip_menu":
+      if (chipMenu) break;
+      openChipMenu(el, false);
+      break;
+    case "chip_drop":
+    case "term_drop":
+      runTyped();
+      dispatch(el.dataset.act === "chip_drop" ? { intent: "set_keyword", name: arg, mark: "none" } : { intent: "drop_term", term: arg });
+      // The pressed × is gone with its chip.
+      if (tabbed) $("query")?.focus();
+      break;
+    case "more_chips":
+      ui.moreChips = !ui.moreChips;
+      render();
+      break;
     case "toggle_level":
-      ui.pane = "tree";
+      ui.pane = "keywords";
       return toggleLevel(Number(arg));
     case "toggle_side":
     case "toggle_detail":
@@ -2324,6 +2492,12 @@ function onClick(ev: MouseEvent): void {
       return toggleSection(arg as Section);
     case "subtree":
       dispatch({ intent: "set_subtree", on: arg === "on" });
+      keepView();
+      break;
+    case "exact":
+      runTyped();
+      dispatch({ intent: "set_text", text: snap.view.text, exact: arg === "on" });
+      keepView();
       break;
     case "set_lang":
       runOp({ op: "set_lang", lang: arg === "" ? null : arg as Lang });
@@ -2463,11 +2637,17 @@ function onClick(ev: MouseEvent): void {
       // What was typed last may be no query to save.
       if (R.canSaveQuery(snap)) askQuery();
       break;
-    case "clear_query":
-      setQuery("");
+    case "clear_text":
+      dispatch({ intent: "set_text", text: "", exact: snap.view.exact });
+      break;
+    case "clear_filters":
+      clearFilters();
+      showQueryClear();
+      // F1: from the box's own ✕ the focus goes to the box.
+      if (el.id === "query-clear") $("query")?.focus();
       break;
     case "query_clear": {
-      // F1: the ✕ in the search box clears the query and keeps focus in the box.
+      // F1: the ✕ in the phone's search box clears the query and keeps focus in the box.
       const q = $<HTMLInputElement>("query");
       if (q !== null) q.value = "";
       setQuery("");
@@ -2573,8 +2753,9 @@ function moveList(by: number): void {
   const folders = snap.folders.length;
   const total = folders + snap.list.length;
   if (total === 0 || blockedByEdits()) return;
-  // With nothing selected (D78), ↑ and ↓ first bring the cursor row back.
-  const back = ui.unselected && Math.abs(by) === 1;
+  // With nothing selected (D78), or only folder rows and none of them marked yet, ↑ and ↓ first bring
+  // the cursor row back.
+  const back = Math.abs(by) === 1 && (ui.unselected || (snap.list.length === 0 && R.folderAt(snap, ui) < 0));
   ui.unselected = false;
   if (back) by = 0;
   const f = R.folderAt(snap, ui);
@@ -2605,14 +2786,39 @@ function openFolderMenu(tag: string): void {
   openMenu({ kind: "tag", tag }, r === undefined ? undefined : { x: r.left + 120, y: r.bottom });
 }
 
-function onTreeKey(key: string, shift: boolean): boolean {
+/// Takes the side cursor on from one section into the next open one with rows (D134); false when
+/// there is none.
+function enterSection(from: "tags" | "keywords" | "saved", down: boolean): boolean {
+  const rows = takesKeys("keywords") ? R.keywordRows(snap, ui) : [];
+  if (from !== "keywords" && rows.length > 0) {
+    ui.pane = "keywords";
+    markKeyword(down ? rows[0] : rows.at(-1));
+    return true;
+  }
+  if (down) {
+    const first = layout.sections.saved.open ? $("saved")?.querySelector<HTMLElement>("[data-act=saved]") : null;
+    first?.focus();
+    return first != null;
+  }
+  if (takesKeys("tree")) ui.pane = "tree";
+  return takesKeys("tree");
+}
+
+function markKeyword(r: R.KeywordListRow | undefined): void {
+  if (r === undefined) return;
+  ui.keyword = "keyword" in r ? r.keyword.name : null;
+  if ("level" in r) ui.level = r.level;
+}
+
+function onTreeKey(key: string): boolean {
   if (snap.pivot !== null) {
     const rows = R.pivotRows(snap);
     const here = JSON.stringify(snap.pivot.path);
     const at = rows.findIndex((r) => JSON.stringify(r.path) === here);
     const row = rows[at];
     if (row === undefined) return false;
-    if (key === "ArrowDown" || key === "ArrowUp") {
+    if (key === "ArrowDown" && at === rows.length - 1) enterSection("tags", true);
+    else if (key === "ArrowDown" || key === "ArrowUp") {
       const next = rows[Math.max(0, Math.min(rows.length - 1, at + (key === "ArrowDown" ? 1 : -1)))];
       showPivot(next.path);
     } else if (key === "Enter" || (key === "ArrowRight" && (!row.has_children || row.expanded))) ui.pane = "list";
@@ -2623,55 +2829,108 @@ function onTreeKey(key: string, shift: boolean): boolean {
     } else return false;
     return true;
   }
-  if (snap.view.mode === "keywords") {
-    const rows = R.keywordRows(snap, ui);
-    const at = rows.findIndex((r) => R.onKeywordRow(ui, r));
-    const row = rows[at];
-    const level = row !== undefined && "level" in row ? row.level : null;
-    const goTo = (r: R.KeywordListRow | undefined) => {
-      if (r === undefined) return;
-      ui.keyword = "keyword" in r ? r.keyword.name : null;
-      if ("level" in r) ui.level = r.level;
-    };
-    if (key === "ArrowDown" && at === rows.length - 1 && snap.saved.length > 0 && layout.sections.saved.open) {
-      $("saved")?.querySelector<HTMLElement>('[data-act="saved"]')?.focus();
-    } else if (key === "ArrowDown" || key === "ArrowUp") {
-      goTo(rows[Math.max(0, Math.min(rows.length - 1, at + (key === "ArrowDown" ? 1 : -1)))]);
-    } else if (key === "ArrowLeft") {
-      if (level === null) goTo(rows.slice(0, Math.max(0, at)).findLast((r) => "level" in r));
-      else if (!ui.foldedLevels.includes(level)) toggleLevel(level);
-    } else if (level !== null && (key === "Enter" || (key === "ArrowRight" && ui.foldedLevels.includes(level)))) toggleLevel(level);
-    else if (key === "Enter" && row !== undefined && "keyword" in row) toggleKeyword(row.keyword.name, shift);
-    else if (key === "ArrowRight") ui.pane = "list";
-    else return false;
-    return true;
-  }
-  const rows = snap.tree;
-  const at = rows.findIndex((r) => r.path === snap.view.tag);
+  // The root, then its tags; in the Inbox the cursor is on none of them.
+  const rows = [null, ...(ui.rootFolded ? [] : snap.tree)];
+  const at = snap.view.mode === "tree" ? rows.findIndex((r) => (r?.path ?? null) === snap.view.tag) : -1;
   const row = rows[at];
-  if (key === "ArrowDown" && at === rows.length - 1 && snap.saved.length > 0 && layout.sections.saved.open) {
-    $("saved")?.querySelector<HTMLElement>('[data-act="saved"]')?.focus();
-  } else if (key === "ArrowDown" || key === "ArrowUp") {
+  if (key === "ArrowDown" && at === rows.length - 1) enterSection("tags", true);
+  else if (key === "ArrowDown" || key === "ArrowUp") {
     const next = rows[Math.max(0, Math.min(rows.length - 1, at + (key === "ArrowDown" ? 1 : -1)))];
-    if (next !== undefined) dispatch({ intent: "show_tree", tag: next.path });
+    if (next !== row) dispatch({ intent: "show_tree", tag: next?.path ?? null });
   } else if (key === "ArrowRight") {
-    if (row !== undefined && row.has_children && !row.expanded) dispatch({ intent: "toggle_open", tag: row.path });
+    if (row === null && ui.rootFolded) ui.rootFolded = false;
+    else if (row?.has_children && !row.expanded) dispatch({ intent: "toggle_open", tag: row.path });
     else ui.pane = "list";
   } else if (key === "ArrowLeft") {
     if (row === undefined) return true;
-    if (row.has_children && row.expanded) dispatch({ intent: "toggle_open", tag: row.path });
+    if (row === null) ui.rootFolded = true;
+    else if (row.has_children && row.expanded) dispatch({ intent: "toggle_open", tag: row.path });
     else {
-      const parent = rows.slice(0, at).reverse().find((r) => r.depth < row.depth);
-      if (parent !== undefined) dispatch({ intent: "show_tree", tag: parent.path });
+      const parent = snap.tree.slice(0, at - 1).findLast((r) => r.depth < row.depth);
+      dispatch({ intent: "show_tree", tag: parent?.path ?? null });
     }
   } else return false;
   return true;
+}
+
+/// Keys on the keyword list. Its cursor only marks; Enter picks.
+function onKeywordKey(key: string, shift: boolean): boolean {
+  const rows = R.keywordRows(snap, ui);
+  const at = rows.findIndex((r) => R.onKeywordRow(ui, r));
+  const row = rows[at];
+  const level = row !== undefined && "level" in row ? row.level : null;
+  if (key === "ArrowDown" && at === rows.length - 1) enterSection("keywords", true);
+  else if (key === "ArrowUp" && at <= 0) enterSection("keywords", false);
+  else if (key === "ArrowDown" || key === "ArrowUp") markKeyword(rows[at + (key === "ArrowDown" ? 1 : -1)]);
+  else if (key === "ArrowLeft") {
+    if (level === null) markKeyword(rows.slice(0, Math.max(0, at)).findLast((r) => "level" in r));
+    else if (!ui.foldedLevels.includes(level)) toggleLevel(level);
+  } else if (level !== null && (key === "Enter" || (key === "ArrowRight" && ui.foldedLevels.includes(level)))) toggleLevel(level);
+  else if (key === "Enter" && row !== undefined && "keyword" in row) toggleKeyword(row.keyword.name, shift);
+  else if (key === "ArrowRight") ui.pane = "list";
+  else return false;
+  return true;
+}
+
+/// Scrolls the row the side cursor is on into sight.
+function showSideCursor(): void {
+  const row = ui.pane === "keywords"
+    ? ui.keyword !== null
+      ? `#keywords [data-act=keyword][data-arg="${CSS.escape(ui.keyword)}"]`
+      : `#keywords [data-act=toggle_level][data-arg="${ui.level}"]`
+    : ui.pane !== "tree"
+    ? null
+    : snap.pivot !== null
+    ? `#side [data-act=pivot][data-arg="${CSS.escape(JSON.stringify(snap.pivot.path))}"]`
+    : snap.view.tag === null
+    ? "#side [data-act=root]"
+    : `#side [data-act=tag][data-arg="${CSS.escape(snap.view.tag)}"]`;
+  if (row !== null) document.querySelector(row)?.scrollIntoView({ block: "nearest" });
 }
 
 /// Whether Tab, not the pointer, put the focus where it is (D80). A clicked button keeps the focus
 /// too, but the list keys go on after a click; `:focus-visible` cannot tell the two apart, as it
 /// turns on with the next key.
 let tabbed = false;
+
+/// Keys in the search box. The offered keywords (D134) take ↑↓, Enter on a marked one, and the first
+/// Esc.
+function onBoxKey(ev: KeyboardEvent, box: HTMLInputElement): void {
+  const offer = ui.suggest;
+  if (offer !== null && (ev.key === "ArrowDown" || ev.key === "ArrowUp")) {
+    // Above the first row the cursor is back in the text.
+    const at = (offer.at ?? -1) + (ev.key === "ArrowDown" ? 1 : -1);
+    offer.at = at < -1 ? offer.rows.length - 1 : at < 0 || at >= offer.rows.length ? null : at;
+    render();
+  } else if (offer !== null && offer.at !== null && ev.key === "Enter") takeSuggestion(offer.rows[offer.at].path);
+  else if (offer !== null && ev.key === "Escape") {
+    ui.suggest = null;
+    render();
+  } else if (ev.key === "Enter") {
+    ui.suggest = null;
+    setBox(box.value);
+    render();
+    return;
+  } else if (ev.key === "Escape") {
+    clearFilters();
+    box.blur();
+  } else if (ev.key === "ArrowDown") {
+    setBox(box.value);
+    ui.pane = "list";
+    box.blur();
+  } else return;
+  ev.preventDefault();
+}
+
+/// The menu of a chip, under it; `key` marks the group it is in.
+function openChipMenu(button: HTMLElement, key: boolean): void {
+  const name = button.dataset.arg ?? "";
+  const r = button.getBoundingClientRect();
+  openMenu({ kind: "keyword", name, chip: true }, { x: r.left, y: r.bottom + 4 });
+  if (!key || ui.menu === null) return;
+  ui.menu.highlighted = R.keywordMark(snap, name);
+  render();
+}
 
 function onKey(ev: KeyboardEvent): void {
   // Keys that pick or commit an input-method candidate (Zhuyin); Safari sends keyCode 229.
@@ -2703,20 +2962,7 @@ function onKey(ev: KeyboardEvent): void {
   }
   if (t instanceof HTMLInputElement) {
     if (t.id === "picker-input") onPickerKey(ev, t);
-    else if (t.id === "query") {
-      if (ev.key === "Enter") setQuery(t.value);
-      else if (ev.key === "Escape") {
-        ev.preventDefault();
-        t.value = "";
-        setQuery("");
-        t.blur();
-      } else if (ev.key === "ArrowDown") {
-        ev.preventDefault();
-        setQuery(t.value);
-        ui.pane = "list";
-        t.blur();
-      }
-    } else if (t.id === "token" && ev.key === "Enter") saveToken();
+    else if (t.id === "query") onBoxKey(ev, t); else if (t.id === "token" && ev.key === "Enter") saveToken();
     else if (t.id === "max-depth" && ev.key === "Enter") setDepth(t);
     else if (ev.key === "Escape") t.blur();
     return;
@@ -2762,6 +3008,10 @@ function onKey(ev: KeyboardEvent): void {
     ev.preventDefault();
     return openSortMenu(t, true);
   }
+  if (tabbed && t instanceof HTMLElement && t.dataset.act === "chip_menu" && ["Enter", " ", "ArrowDown"].includes(ev.key)) {
+    ev.preventDefault();
+    return openChipMenu(t, true);
+  }
   const menuKey = ev.key === "ContextMenu" || (ev.key === "F10" && ev.shiftKey);
   // A focused saved query: its menu; Enter clicks the button by itself.
   const savedRow = t instanceof HTMLElement && t.dataset.act === "saved" ? t.dataset.arg : undefined;
@@ -2781,10 +3031,10 @@ function onKey(ev: KeyboardEvent): void {
       const rows = [...($("saved")?.querySelectorAll<HTMLElement>('[data-act="saved"]') ?? [])];
       const next = rows.indexOf(t as HTMLElement) + (ev.key === "ArrowDown" ? 1 : -1);
       if (next >= 0) rows[Math.min(next, rows.length - 1)]?.focus();
-      else if (layout.sections.tags.open) {
+      else if (enterSection("saved", false)) {
         (t as HTMLElement).blur();
-        ui.pane = "tree";
         render();
+        showSideCursor();
       }
       return;
     }
@@ -2794,7 +3044,7 @@ function onKey(ev: KeyboardEvent): void {
   // Enter and Space press the button or link that Tab reached, not the list's row (D80).
   if (tabbed && (ev.key === "Enter" || ev.key === " ") && t instanceof Element && t.closest("button, a[href]")) return;
   // The keyword menu (D39) changes only the query, so it opens offline too.
-  if (bodyKind === "shell" && ui.pane === "tree" && menuKey && snap.view.mode === "keywords" && ui.keyword !== null) {
+  if (bodyKind === "shell" && ui.pane === "keywords" && menuKey && ui.keyword !== null) {
     ev.preventDefault();
     return openMenu({ kind: "keyword", name: ui.keyword });
   }
@@ -2811,6 +3061,10 @@ function onKey(ev: KeyboardEvent): void {
     $("query")?.focus();
     return;
   }
+  if (ev.key === "Escape" && ui.moreChips) {
+    ui.moreChips = false;
+    return render();
+  }
   // Esc first drops the selection and the row highlight (D78); the phone has no highlight.
   if (ev.key === "Escape" && bodyKind === "shell" && !ui.phone && unselect()) return;
   if (ev.key === "Escape" && (ui.checked.size > 0 || ui.picked.size > 0)) {
@@ -2818,15 +3072,12 @@ function onKey(ev: KeyboardEvent): void {
     render();
     return;
   }
-  if (ev.key === "Escape" && (snap.view.query !== "" || typed !== null)) {
-    setQuery("");
-    return;
-  }
+  if (ev.key === "Escape" && (snap.view.query !== "" || snap.view.text !== "" || typed !== null)) return clearFilters();
   if (bodyKind !== "shell") return;
   if (ev.key === "Escape" && snap.view.mode === "pivot") {
     ev.preventDefault();
     ui.pane = "tree";
-    dispatch({ intent: "show_keywords" });
+    dispatch({ intent: "show_tree", tag: null });
     return;
   }
   let handled = true;
@@ -2834,19 +3085,11 @@ function onKey(ev: KeyboardEvent): void {
   if (ui.pane === "tree" && snap.can_edit && tag !== null && ev.key === "F2") askRename(tag);
   else if (ui.pane === "tree" && snap.can_edit && tag !== null && (ev.key === "Delete" || ev.key === "Backspace")) {
     runOp({ op: "delete_tag", tag });
-  } else if (ui.pane === "tree") {
-    handled = onTreeKey(ev.key, ev.shiftKey);
+  } else if (ui.pane !== "list") {
+    handled = ui.pane === "tree" ? onTreeKey(ev.key) : onKeywordKey(ev.key, ev.shiftKey);
     if (handled) {
       render();
-      const arg = snap.view.mode === "keywords"
-        ? ui.keyword ?? (ui.level === null ? null : String(ui.level))
-        : snap.pivot !== null
-        ? JSON.stringify(snap.pivot.path)
-        : snap.view.tag;
-      if (arg !== null) {
-        const act = snap.view.mode !== "keywords" ? "" : ui.keyword === null ? "[data-act=toggle_level]" : "[data-act=keyword]";
-        $("side")?.querySelector(`${act}[data-arg="${CSS.escape(arg)}"]`)?.scrollIntoView({ block: "nearest" });
-      }
+      showSideCursor();
     }
   } else {
     const page = Math.max(1, Math.floor(($("list")?.clientHeight ?? 0) / R.ROW_HEIGHT) - 1);
@@ -2859,7 +3102,7 @@ function onKey(ev: KeyboardEvent): void {
     else if (ev.key === "Home") moveList(-total);
     else if (ev.key === "End") moveList(total);
     else if (ev.key === "ArrowLeft") {
-      ui.pane = "tree";
+      ui.pane = takesKeys(sidePane) ? sidePane : sidePane === "tree" ? "keywords" : "tree";
       render();
     } // A folder row (D42) opens, or opens its tag menu; the bookmark keys skip it.
     else if (folder !== null) {
@@ -2913,6 +3156,11 @@ async function start(): Promise<void> {
   synclog.event("start");
   session = new Session();
   session.dispatch({ intent: "locale", languages: [...navigator.languages] });
+  if (!ui.phone) {
+    const kept = loadView();
+    session.dispatch({ intent: "set_subtree", on: kept.subtree });
+    session.dispatch({ intent: "set_text", text: "", exact: kept.exact });
+  }
   dispatch({
     intent: "load",
     now: Date.now(),
@@ -2982,9 +3230,9 @@ async function start(): Promise<void> {
     const at = { x: ev.clientX, y: ev.clientY };
     const keyword = t?.closest<HTMLElement>("[data-act=keyword]");
     if (keyword !== null && keyword !== undefined) {
-      // The keyword menu (D39): 加入, 排除, 拿掉.
+      // The keyword menu (D39, D134): its group, or out of it.
       ev.preventDefault();
-      ui.pane = "tree";
+      ui.pane = "keywords";
       ui.keyword = keyword.dataset.arg ?? "";
       return openMenu({ kind: "keyword", name: ui.keyword }, at);
     }
@@ -3041,6 +3289,10 @@ async function start(): Promise<void> {
     if (tag !== undefined && !t?.closest("[data-act=toggle]") && snap.tree.find((r) => r.path === tag)?.has_children) {
       return dispatch({ intent: "toggle_open", tag });
     }
+    if (t?.closest("#side [data-act=root]") && !t.closest("[data-act=toggle]")) {
+      ui.rootFolded = !ui.rootFolded;
+      return render();
+    }
     const folder = t?.closest<HTMLElement>("[data-act=folder]");
     if (folder !== null && folder !== undefined) openFolder(folder.dataset.arg ?? "");
     else if (t?.closest("[data-act=row]")) openLink();
@@ -3064,15 +3316,20 @@ async function start(): Promise<void> {
     }, true);
   }
   const isQuery = (t: EventTarget | null): t is HTMLInputElement => t instanceof HTMLInputElement && t.id === "query";
-  // Pressing the ✕ must not take focus out of the box first.
+  // Pressing the ✕ or an offered keyword must not take focus out of the box first.
   document.addEventListener("mousedown", (ev) => {
-    if ((ev.target as Element | null)?.closest("#query-clear")) ev.preventDefault();
+    if ((ev.target as Element | null)?.closest("#query-clear, #suggest")) ev.preventDefault();
   });
   document.addEventListener("input", (ev) => {
     const q = ev.target;
     if (!isQuery(q)) return;
     showQueryClear();
     typeQuery(q.value);
+    if (ui.phone) return;
+    const rows: Completion[] = session.suggest(q.value, SUGGESTIONS);
+    ui.suggest = rows.length > 0 ? { rows, at: null } : null;
+    put("suggest", (R.suggestions(ui) || { html: "" }).html);
+    put("hints", R.hints(snap, ui).html);
   });
   document.addEventListener("focusin", (ev) => {
     if (!isQuery(ev.target)) return;
@@ -3084,6 +3341,7 @@ async function start(): Promise<void> {
     // Until then a redraw for another reason, such as a sync, draws the same rows too.
     whenReleased(() => {
       ui.typing = isQuery(document.activeElement);
+      if (!ui.typing) ui.suggest = null;
       render();
     });
   });
@@ -3136,6 +3394,7 @@ async function start(): Promise<void> {
   window.addEventListener("resize", () =>
     requestAnimationFrame(() => {
       applyLayout();
+      if (!ui.phone && snap !== undefined) fitChips();
       renderList();
     })
   );

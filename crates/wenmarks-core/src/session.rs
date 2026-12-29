@@ -8,6 +8,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
+use roaring::RoaringBitmap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -137,10 +138,17 @@ pub enum Intent {
         name: String,
         mark: crate::query::Mark,
     },
-    /// Toggle the rooted term for a tag in the query (D38): a tag chip clicked in the keyword view.
-    TogglePath {
-        tag: TagPath,
+    /// Drop a term the keyword groups cannot say, by its text (D134).
+    DropTerm {
+        term: String,
     },
+    /// The text search (D134): 精確 when `exact`, else 模糊.
+    SetText {
+        text: String,
+        exact: bool,
+    },
+    /// Clear the keywords and the text; the place, the collection and the switches stay.
+    ClearFilters,
     /// The tree's 只列這層 / 含子標籤 switch (`view.subtree-mode`).
     SetSubtree {
         on: bool,
@@ -243,8 +251,10 @@ pub enum Auth {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Mode {
+    /// The one view (D134): the place, the root for no tag.
     #[default]
     Tree,
+    /// The phone's search tab.
     Keywords,
     Pivot,
     Inbox,
@@ -266,7 +276,11 @@ pub struct PivotAt {
 pub struct View {
     pub mode: Mode,
     pub tag: Option<TagPath>,
+    /// The keywords, in the query grammar.
     pub query: String,
+    /// The text search, as typed, and whether it is 精確.
+    pub text: String,
+    pub exact: bool,
     pub collection: Option<CollectionId>,
     pub open: BTreeSet<TagPath>,
     pub selection: BTreeSet<BookmarkId>,
@@ -282,6 +296,8 @@ impl Default for View {
             mode: Mode::Tree,
             tag: None,
             query: String::new(),
+            text: String::new(),
+            exact: false,
             collection: None,
             open: BTreeSet::new(),
             selection: BTreeSet::new(),
@@ -348,11 +364,17 @@ pub struct Snapshot {
     pub warning: Option<Warning>,
     pub view: View,
     pub query_error: Option<String>,
+    /// The query as the search box shows it (D134).
+    pub chips: Vec<crate::query::Chip>,
+    /// Every bookmark within keywords, text and collection: the count of the tree's root.
+    pub root_count: u64,
+    /// Those of them in the subtree of the shown place, listed or not.
+    pub matches: u64,
     pub tree: Vec<TreeRow>,
     /// The merged tree and contexts in the pivot view (`view.derived`).
     pub pivot: Option<Pivot>,
     pub keywords: Vec<KeywordRow>,
-    /// The shown tag's child tags, listed before its bookmarks under 只列這層 (D42); empty
+    /// The child tags of the shown tag or the root, listed before its bookmarks under 只列這層 (D42); empty
     /// elsewhere. Pruned by the filter like the tree.
     pub folders: Vec<TreeRow>,
     pub list: Vec<Bookmark>,
@@ -390,6 +412,14 @@ enum Pending {
 enum Lane {
     Write,
     Read,
+}
+
+/// Two filters together; `None` filters nothing.
+fn both(a: Option<RoaringBitmap>, b: Option<&RoaringBitmap>) -> Option<RoaringBitmap> {
+    match (a, b) {
+        (Some(a), Some(b)) => Some(a & b),
+        (a, b) => a.or_else(|| b.cloned()),
+    }
 }
 
 /// The bookmarks and how many tags inside `root`'s subtree they carry together
@@ -798,8 +828,16 @@ impl Session {
             Intent::SetKeyword { name, mark } => {
                 self.view.query = crate::query::set_keyword(&self.view.query, &name, mark);
             }
-            Intent::TogglePath { tag } => {
-                self.view.query = crate::query::toggle_path(&self.view.query, tag.segments());
+            Intent::DropTerm { term } => {
+                self.view.query = crate::query::drop_term(&self.view.query, &term);
+            }
+            Intent::SetText { text, exact } => {
+                self.view.text = text;
+                self.view.exact = exact;
+            }
+            Intent::ClearFilters => {
+                self.view.query.clear();
+                self.view.text.clear();
             }
             Intent::SetSubtree { on } => self.view.subtree = on,
             Intent::SetCollection { id } => self.view.collection = id,
@@ -1578,27 +1616,54 @@ impl Session {
         serde_json::to_string_pretty(&file).expect("the export serializes")
     }
 
+    /// The bookmarks at or below a tag; none when it is gone.
+    fn subtree(&self, tag: &TagPath) -> RoaringBitmap {
+        let pool = &self.cache.pool;
+        pool.find(tag)
+            .map(|n| pool.sub(n).clone())
+            .unwrap_or_default()
+    }
+
+    /// Keywords offered while a text is typed (D134). They count what picking one would leave: the
+    /// place, the keywords and the collection, without that text.
+    pub fn suggest(&self, text: &str, limit: usize) -> Vec<views::Completion> {
+        let pool = &self.cache.pool;
+        let v = &self.view;
+        let set = query(pool, &v.query).unwrap_or_else(|_| pool.alive().clone());
+        let mut within = views::in_collection(pool, &set, v.collection);
+        if let (Mode::Tree, Some(t)) = (v.mode, &v.tag) {
+            within &= self.subtree(t);
+        }
+        views::suggest(pool, &within, text, &v.query, limit)
+    }
+
     /// The view state without effects (also what `snapshot()` gives the host on demand).
     pub fn snapshot(&self) -> Snapshot {
         s::set_lang(self.lang());
         let pool = &self.cache.pool;
         let v = &self.view;
-        let (mut filter, mut query_error) = (None, None);
-        if !v.query.trim().is_empty() {
-            match query(pool, &v.query) {
-                Ok(set) => filter = Some(set),
-                Err(e) => query_error = Some(s::query_error(&e)),
+        let mut query_error = None;
+        let mut asked = match query(pool, &v.query) {
+            _ if v.query.trim().is_empty() => None,
+            Ok(set) => Some(set),
+            Err(e) => {
+                query_error = Some(s::query_error(&e));
+                None
             }
+        };
+        if let Some(found) = crate::text::search(pool, &v.text, v.exact) {
+            asked = both(asked, Some(&found));
         }
-        // The facet counts under the query alone, not its own selection (D2).
-        let facet_filter = filter.clone();
-        if let Some(c) = v.collection {
-            filter = Some(views::in_collection(
+        // Each count leaves out its own kind of filter (D2, D134): `filter` the place, the facet the
+        // collection.
+        let filter = match v.collection {
+            None => asked.clone(),
+            Some(_) => Some(views::in_collection(
                 pool,
-                filter.as_ref().unwrap_or(pool.alive()),
-                Some(c),
-            ));
-        }
+                asked.as_ref().unwrap_or(pool.alive()),
+                v.collection,
+            )),
+        };
         let f = filter.as_ref();
         let (pivot, pivot_list) = match &v.pivot {
             Some(at) if v.mode == Mode::Pivot => {
@@ -1607,12 +1672,18 @@ impl Session {
             }
             _ => (None, Vec::new()),
         };
+        let place = match (&pivot, v.mode, &v.tag) {
+            (Some(at), ..) => Some(views::pivot_members(pool, &at.name, &at.path)),
+            (None, Mode::Tree, Some(t)) => Some(self.subtree(t)),
+            _ => None,
+        };
+        let result = both(filter.clone(), place.as_ref());
         let ixs = match (v.mode, &v.tag) {
             (Mode::Tree, Some(t)) if v.subtree => views::in_subtree(pool, t, f),
             (Mode::Tree, Some(t)) => views::at_tag(pool, t, f),
-            (Mode::Tree | Mode::Keywords, _) => {
-                f.map(|f| views::newest_first(pool, f)).unwrap_or_default()
-            }
+            (Mode::Tree, None) if v.subtree => views::newest_first(pool, f.unwrap_or(pool.alive())),
+            (Mode::Tree, None) => Vec::new(),
+            (Mode::Keywords, _) => f.map(|f| views::newest_first(pool, f)).unwrap_or_default(),
             (Mode::Pivot, _) => pivot_list,
             (Mode::Inbox, _) => views::inbox(pool, f),
             (Mode::Health, _) => Vec::new(),
@@ -1654,16 +1725,16 @@ impl Session {
             warning: self.cache.warning().cloned(),
             view: v.clone(),
             query_error,
-            tree: views::tree(pool, f, |p| v.open.contains(p)),
+            chips: crate::query::chips(&v.query),
+            root_count: f.unwrap_or(pool.alive()).len(),
+            matches: result.as_ref().unwrap_or(pool.alive()).len(),
+            tree: views::tree(pool, f, v.tag.as_ref(), |p| v.open.contains(p)),
             pivot,
-            keywords: if v.mode == Mode::Keywords {
-                views::keywords(pool, f, &v.query)
+            keywords: views::keywords(pool, result.as_ref(), &v.query),
+            folders: if v.mode == Mode::Tree && !v.subtree {
+                views::children(pool, v.tag.as_ref(), f)
             } else {
                 Vec::new()
-            },
-            folders: match (v.mode, &v.tag) {
-                (Mode::Tree, Some(t)) if !v.subtree => views::children(pool, Some(t), f),
-                _ => Vec::new(),
             },
             under: match (v.mode, &v.tag) {
                 (Mode::Tree, Some(t)) if v.subtree => {
@@ -1677,7 +1748,11 @@ impl Session {
                 .collect(),
             total: pool.alive().len(),
             inbox_count: pool.untagged().len(),
-            collections: views::collections(pool, &collections, facet_filter.as_ref()),
+            collections: views::collections(
+                pool,
+                &collections,
+                both(asked, place.as_ref()).as_ref(),
+            ),
             health,
             catalog_used: catalog::note_len(&catalog::serialize(
                 &pool.entries(),
@@ -3654,7 +3729,7 @@ mod tests {
                 query: "rust".into(),
             })
             .clone();
-        assert_eq!(snap.list.len(), 10);
+        assert_eq!((snap.list.len(), snap.matches), (0, 10));
         assert_eq!(
             snap.tree
                 .iter()
@@ -3704,6 +3779,167 @@ mod tests {
         h.send(Intent::SetQuery { query: "".into() });
         h.send(Intent::SetCollection { id: None });
         assert!(snap.catalog_used > 0 && snap.catalog_limit == CATALOG_LIMIT);
+    }
+
+    /// The one view (D134): place, keywords, text and collection stack on one list, and each count
+    /// leaves out only its own kind of filter.
+    #[test]
+    fn filters_stack_in_one_view() {
+        use crate::query::Mark;
+        let mut srv = Server::new();
+        let work = srv.add_collection("Work");
+        let a = srv.add(&["dev/rust"], -1);
+        let b = srv.add(&["dev/rust/wasm", "read"], -1);
+        let c = srv.add(&["dev/web"], work);
+        let d = srv.add(&[], -1);
+        let e = srv.add(&["life"], work);
+        for (id, title) in [
+            (a, "Rust 設計"),
+            (b, "設計 wasm"),
+            (c, "網頁"),
+            (d, "設計"),
+            (e, "旅行"),
+        ] {
+            srv.edit(id, |it| it.title = title.into());
+        }
+        let mut h = Host::new(srv);
+        let ids = |s: &Snapshot| -> BTreeSet<BookmarkId> { s.list.iter().map(|b| b.id).collect() };
+        let tree = |s: &Snapshot| -> Vec<String> {
+            s.tree
+                .iter()
+                .map(|r| format!("{} {}", r.path, r.count))
+                .collect()
+        };
+        let folders = |s: &Snapshot| -> Vec<String> {
+            s.folders
+                .iter()
+                .map(|r| format!("{} {}", r.path, r.count))
+                .collect()
+        };
+        let keyword = |s: &Snapshot, k: &str| s.keywords.iter().find(|r| r.key == k).unwrap().count;
+        let collection =
+            |s: &Snapshot, id| s.collections.iter().find(|r| r.id == id).unwrap().count;
+        h.load();
+
+        // Root: 只列這層 lists the top-level tags and no bookmark, 含子標籤 every bookmark.
+        let snap = h.send(Intent::ShowTree { tag: None }).clone();
+        assert!(snap.list.is_empty());
+        assert_eq!(folders(&snap), ["dev 3", "life 1", "read 1"]);
+        assert_eq!((snap.root_count, snap.matches), (5, 5));
+        assert_eq!(keyword(&snap, "wasm"), 1);
+        let snap = h.send(Intent::SetSubtree { on: true }).clone();
+        assert_eq!(ids(&snap), [a, b, c, d, e].into());
+        assert!(snap.folders.is_empty() && snap.under.is_empty());
+        h.send(Intent::SetSubtree { on: false });
+
+        // Text: the tree and the keywords count within it; the switch does not move.
+        let snap = h
+            .send(Intent::SetText {
+                text: "設計".into(),
+                exact: false,
+            })
+            .clone();
+        assert!(snap.list.is_empty() && !snap.view.subtree);
+        assert_eq!(folders(&snap), ["dev 2", "read 1"]);
+        assert_eq!((snap.root_count, snap.matches), (3, 3));
+
+        // A place on top: its keywords count within it, the tree does not.
+        let snap = h
+            .send(Intent::ShowTree {
+                tag: Some(p("dev/rust")),
+            })
+            .clone();
+        assert_eq!(ids(&snap), [a].into());
+        assert_eq!((snap.root_count, snap.matches), (3, 2));
+        assert_eq!(tree(&snap), ["dev 2", "dev/rust 2", "read 1"]);
+        assert_eq!((keyword(&snap, "wasm"), keyword(&snap, "web")), (1, 0));
+
+        // A keyword on top.
+        let snap = h
+            .send(Intent::SetKeyword {
+                name: "wasm".into(),
+                mark: Mark::Any,
+            })
+            .clone();
+        assert_eq!(snap.view.query, "wasm|");
+        assert_eq!(snap.view.tag, Some(p("dev/rust")), "the place stays");
+        assert!(snap.list.is_empty());
+        assert_eq!(folders(&snap), ["dev/rust/wasm 1"]);
+        assert_eq!((snap.root_count, snap.matches), (1, 1));
+        assert_eq!(
+            snap.chips
+                .iter()
+                .map(|c| (c.name.as_str(), c.mark))
+                .collect::<Vec<_>>(),
+            [("wasm", Mark::Any)]
+        );
+
+        // Collections count within place, keywords and text, not their own choice.
+        h.send(Intent::ClearFilters);
+        let snap = h.send(Intent::SetCollection { id: Some(work) }).clone();
+        assert_eq!(
+            (snap.view.query.as_str(), snap.view.text.as_str()),
+            ("", "")
+        );
+        assert_eq!(
+            snap.view.tag,
+            Some(p("dev/rust")),
+            "clearing keeps the place"
+        );
+        assert_eq!((collection(&snap, work), collection(&snap, -1)), (0, 2));
+        assert_eq!(
+            tree(&snap),
+            ["dev 1", "dev/rust 0", "dev/web 1", "life 1"],
+            "the place stays with 0"
+        );
+        assert_eq!((snap.root_count, snap.matches), (2, 0));
+        h.send(Intent::SetCollection { id: None });
+
+        // The Inbox is filtered by both; its keywords count over the one view.
+        h.send(Intent::SetText {
+            text: "設計".into(),
+            exact: true,
+        });
+        let snap = h.send(Intent::ShowInbox).clone();
+        assert_eq!(ids(&snap), [d].into());
+        assert_eq!(keyword(&snap, "wasm"), 1);
+        let snap = h
+            .send(Intent::SetText {
+                text: "zzz".into(),
+                exact: true,
+            })
+            .clone();
+        assert!(snap.list.is_empty() && snap.view.exact);
+
+        // Suggestions count without the text being typed.
+        let hits = h.s.suggest("w", 8);
+        assert_eq!(
+            hits.iter()
+                .map(|c| (c.path.as_str(), c.count))
+                .collect::<Vec<_>>(),
+            [("wasm", 1), ("web", 1)]
+        );
+
+        // An older term leaves by its own text.
+        h.send(Intent::SetQuery {
+            query: "dev/rust */rust/wasm rust".into(),
+        });
+        let snap = h
+            .send(Intent::DropTerm {
+                term: "*/rust/wasm".into(),
+            })
+            .clone();
+        assert_eq!(snap.view.query, "dev/rust rust");
+
+        // Pivot: keywords count within the shown row.
+        h.send(Intent::ClearFilters);
+        let snap = h
+            .send(Intent::ShowPivot {
+                keyword: "rust".into(),
+                path: vec!["wasm".into()],
+            })
+            .clone();
+        assert_eq!((keyword(&snap, "read"), keyword(&snap, "web")), (1, 0));
     }
 
     /// Every key of a JSON value, recursively.
@@ -3814,6 +4050,12 @@ mod tests {
             Intent::SetQuery {
                 query: "a -b".into(),
             },
+            Intent::SetText {
+                text: "設計 -x".into(),
+                exact: true,
+            },
+            Intent::DropTerm { term: "a/b".into() },
+            Intent::ClearFilters,
             Intent::SetCollection { id: Some(-1) },
             Intent::Select { ids: vec![1, 2] },
             Intent::SetMaxDepth { depth: 3 },

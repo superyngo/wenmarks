@@ -6,6 +6,7 @@ import type { Markup } from "@app/jsx/jsx-runtime";
 import { Icon, type IconName } from "./ui/icon.tsx";
 import {
   Banner,
+  BelowLine,
   BookmarkRow,
   Button,
   CallNote,
@@ -16,6 +17,7 @@ import {
   FolderRow,
   INPUT_FRAME,
   KeyHints,
+  KeywordChip,
   KeywordRow,
   LevelRow,
   Menu,
@@ -30,6 +32,7 @@ import {
   SettingsGroup,
   ShownField,
   SortButton,
+  Suggestions,
   TagChip,
   tagSegments,
   TagPicker,
@@ -39,9 +42,9 @@ import {
 } from "./ui/parts.tsx";
 import { type Sort, SORTS } from "./sort.ts";
 import { browserLang, HINTS, LANG_NAMES, LANGS, NAV, num, PHONE, S } from "./strings.ts";
-import type { Bookmark, ConfirmEffect, Snapshot, ToastAction, Tone } from "./types.ts";
+import type { Bookmark, Completion, ConfirmEffect, Mark, Snapshot, ToastAction, Tone } from "./types.ts";
 
-export type Pane = "tree" | "list";
+export type Pane = "tree" | "keywords" | "list";
 export type Screen = "main" | "settings";
 /// A dialog the host owns: sign-out clears this browser's data, not the core's; rename and
 /// describe ask for text before they run an operation.
@@ -77,7 +80,8 @@ export type Group = { folders: string[]; ids: number[]; from: string | null; wit
 export type MenuOn =
   | { kind: "sort" }
   | { kind: "tag"; tag: string }
-  | { kind: "keyword"; name: string }
+  /// `chip`: opened from the search bar (D134).
+  | { kind: "keyword"; name: string; chip?: boolean }
   | { kind: "saved"; name: string }
   | { kind: "bookmark"; ids: number[] }
   | { kind: "group"; group: Group };
@@ -158,6 +162,12 @@ export type Ui = {
   level: number | null;
   /// The levels folded in the desktop keyword list, kept per device.
   foldedLevels: number[];
+  /// The tree's root row is folded (D134), until the next start.
+  rootFolded: boolean;
+  /// The keywords offered for the text being typed, and the one ↑↓ marked.
+  suggest: { rows: Completion[]; at: number | null } | null;
+  /// The chips that found no room are open.
+  moreChips: boolean;
   /// What the search tab held when another tab took over, and the tree tab's level.
   searchQuery: string;
   /** That query does not parse, so it cannot be saved. */
@@ -240,7 +250,7 @@ export function current(snap: Snapshot, ui: Ui): Bookmark | undefined {
 /// The list's identity: a new one starts at the top; the same one keeps its scroll.
 export function listKey(snap: Snapshot, ui: Ui): string {
   const v = snap.view;
-  return JSON.stringify([ui.screen, v.mode, v.tag, v.pivot?.keyword, v.pivot?.path, v.query, v.collection]);
+  return JSON.stringify([ui.screen, v.mode, v.tag, v.pivot?.keyword, v.pivot?.path, v.query, v.text, v.exact, v.collection]);
 }
 
 export type BodyKind = "connect" | "shell" | "settings" | "health";
@@ -341,21 +351,58 @@ function TokenInput(props: { error: string | null }): Markup {
   );
 }
 
+// ---- Search bar (D134, page 12) -----------------------------------------------------------------
+
+export function exactSwitch(snap: Snapshot): Markup {
+  return (
+    <Segmented
+      options={[{ key: "off", label: S.fuzzy }, { key: "on", label: S.exact }]}
+      active={snap.view.exact ? "on" : "off"}
+      act="exact"
+    />
+  );
+}
+
+/// Every chip, then the `+N` button; the host hides what finds no room and counts it there.
+export function chips(snap: Snapshot): Markup | "" {
+  if (snap.chips.length === 0) return "";
+  return (
+    <>
+      {snap.chips.map((c) => <KeywordChip chip={c} />)}
+      <button
+        id="chips-more"
+        type="button"
+        class="inline-flex h-6 shrink-0 items-center rounded-chip bg-hover px-1.5 text-caption font-medium text-text hover:bg-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+        data-act="more_chips"
+        hidden
+      />
+    </>
+  );
+}
+
+/// The chips from the `from`th on, under the `+N`.
+export function moreChips(snap: Snapshot, from: number): Markup {
+  return (
+    <div class="absolute right-0 top-full z-20 mt-1 flex max-w-full flex-wrap items-center gap-2 rounded-panel border border-border bg-canvas p-2 shadow-menu">
+      {snap.chips.slice(from).map((c) => <KeywordChip chip={c} />)}
+    </div>
+  );
+}
+
+export function suggestions(ui: Ui): Markup | "" {
+  return ui.suggest === null ? "" : <Suggestions rows={ui.suggest.rows} at={ui.suggest.at} />;
+}
+
 // ---- Sidebar ------------------------------------------------------------------------------------
 
+/// The destinations; with none of them shown, the one view is (D134).
 export function nav(snap: Snapshot, ui: Ui): Markup {
-  const active = ui.screen === "settings"
-    ? "settings"
-    : snap.view.mode === "keywords" || snap.view.mode === "pivot"
-    ? "flat"
-    : snap.view.mode;
+  const active = ui.screen === "settings" ? "settings" : snap.view.mode;
   const item = (name: keyof typeof NAV, icon: IconName, count?: number) => (
     <NavItem icon={icon} label={NAV[name]} count={count} state={active === name ? "active" : "default"} act="nav" arg={name} />
   );
   return (
     <>
-      {item("tree", "tree")}
-      {item("flat", "tag")}
       {item("inbox", "inbox", snap.inbox_count)}
       {item("health", "health", snap.health?.findings.length)}
       {item("settings", "settings")}
@@ -364,7 +411,7 @@ export function nav(snap: Snapshot, ui: Ui): Markup {
 }
 
 /// The heading of a section of the side panel: it folds and opens it (page 10, D121).
-export function sectionHead(name: "tags" | "saved" | "facet", label: string, open: boolean): Markup {
+export function sectionHead(name: "tags" | "keywords" | "saved" | "facet", label: string, open: boolean): Markup {
   return (
     <button
       type="button"
@@ -380,37 +427,28 @@ export function sectionHead(name: "tags" | "saved" | "facet", label: string, ope
   );
 }
 
-/// The heading over the tag tree, the keyword list or the pivot.
-export function sideHead(snap: Snapshot, ui: Ui, open: boolean): Markup {
+/// Keywords or text are on (D134); a query that does not parse filters nothing.
+export function filtered(snap: Snapshot): boolean {
+  return (snap.view.query.trim() !== "" && snap.query_error === null) || snap.view.text.trim() !== "";
+}
+
+/// The heading over the Tag tree, or over the pivot in its place.
+export function sideHead(snap: Snapshot, open: boolean): Markup {
   if (snap.pivot !== null) return sectionHead("tags", S.pivotGroup(snap.pivot.name), open);
-  if (snap.view.mode === "keywords") return sectionHead("tags", NAV.flat, open);
-  const filtered = snap.view.query.trim() !== "" && snap.query_error === null;
   const tag = snap.view.mode === "tree" ? snap.view.tag : null;
+  const add = tag === null ? S.newTopTag : `${S.createTitle(tag)}…`;
   return (
     <>
-      {/* The tree top as a drop target: a tag dragged here moves or links to the top level (D48). */}
-      <span
-        class={`flex min-w-0 flex-1 items-center gap-2 ${
-          ui.drop?.tag === "" ? `bg-accent-soft ring-2 ring-inset ${ui.drop.copy ? "ring-ok" : "ring-accent"}` : ""
-        }`}
-        data-drop="root"
-      >
-        {sectionHead("tags", filtered ? S.tagsFiltered : S.tags, open)}
-        {ui.drop?.tag === "" ? <span class="shrink-0 pr-2 text-caption text-accent">{ui.drop.copy ? copyLabel(ui) : S.dropMove}</span> : ""}
-      </span>
-      {!open
-        ? ""
-        : filtered
-        ? <button type="button" class="shrink-0 text-caption text-accent hover:underline" data-act="clear_query">{S.clear}</button>
-        : snap.can_edit
+      {sectionHead("tags", filtered(snap) ? S.tagTreeFiltered : S.tagTree, open)}
+      {open && snap.can_edit
         ? (
           <button
             type="button"
             class="shrink-0 text-muted hover:text-text"
             data-act="new_tag"
             data-arg={tag ?? ""}
-            title={tag === null ? S.newTopTag : `${S.createTitle(tag)}…`}
-            aria-label={tag === null ? S.newTopTag : `${S.createTitle(tag)}…`}
+            title={add}
+            aria-label={add}
           >
             <Icon name="plus" size="size-3.5" />
           </button>
@@ -418,6 +456,12 @@ export function sideHead(snap: Snapshot, ui: Ui, open: boolean): Markup {
         : ""}
     </>
   );
+}
+
+/// The heading over the collections; folded, it names the chosen one, so no filter is out of sight.
+export function facetHead(snap: Snapshot, open: boolean): Markup {
+  const chosen = snap.collections.find((c) => c.id === snap.view.collection);
+  return sectionHead("facet", open || chosen === undefined ? S.collections : `${S.collections} · ${chosen.title}`, open);
 }
 
 /// The rows of the desktop keyword list: a heading per level, and the keywords of the open ones (D133).
@@ -435,10 +479,15 @@ export function onKeywordRow(ui: Ui, row: KeywordListRow): boolean {
   return "keyword" in row ? row.keyword.name === ui.keyword : ui.keyword === null && row.level === ui.level;
 }
 
-/// The tag tree, or the keyword list in the flat view; the row under the cursor is focused when
+/// Whether the keys go to this part of the side panel.
+function focused(ui: Ui, pane: Pane): boolean {
+  return ui.pane === pane && ui.screen === "main" && !ui.typing && ui.dialog === null;
+}
+
+/// The Tag tree under its root, or the pivot's merged tree; the row under the cursor is focused when
 /// the tree pane has focus, selected otherwise (wens-dev-principles ui.focus-visible).
 export function side(snap: Snapshot, ui: Ui): Markup {
-  const focus = ui.pane === "tree" && ui.screen === "main" && !ui.typing && ui.dialog === null;
+  const focus = focused(ui, "tree");
   const mark = (on: boolean): RowState => (on ? (focus ? "focus" : "selected") : "default");
   if (snap.pivot !== null) {
     const at = JSON.stringify(snap.pivot.path);
@@ -463,37 +512,29 @@ export function side(snap: Snapshot, ui: Ui): Markup {
       </>
     );
   }
-  if (snap.view.mode === "keywords") {
-    return (
-      <>
-        {keywordRows(snap, ui).map((r) => {
-          const state = focus && onKeywordRow(ui, r) ? "focus" : undefined;
-          if ("level" in r) {
-            return (
-              <LevelRow
-                label={S.tier(r.level)}
-                open={!ui.foldedLevels.includes(r.level)}
-                state={state}
-                act="toggle_level"
-                arg={String(r.level)}
-              />
-            );
-          }
-          const k = r.keyword;
-          return <KeywordRow name={k.name} count={k.count} mark={k.mark} level={k.level} state={state} act="keyword" arg={k.name} />;
-        })}
-      </>
-    );
-  }
   const tag = snap.view.mode === "tree" ? snap.view.tag : null;
   const drop = (path: string) => dropState(ui, path);
+  const label = (path: string) => drop(path) === null ? undefined : ui.drop?.copy ? copyLabel(ui) : S.dropMove;
   return (
     <>
-      {snap.tree.map((r) => (
+      {/* Everything, untagged bookmarks too; a tag dropped here goes to the top level (D48, D134). */}
+      <TreeRow
+        name="root"
+        count={snap.root_count}
+        depth={0}
+        leaf={snap.tree.length === 0}
+        open={!ui.rootFolded}
+        state={drop("") ?? mark(snap.view.mode === "tree" && tag === null)}
+        act="root"
+        toggle=""
+        drop="root"
+        dropLabel={label("")}
+      />
+      {(ui.rootFolded ? [] : snap.tree).map((r) => (
         <TreeRow
           name={r.name}
           count={r.count}
-          depth={r.depth}
+          depth={r.depth + 1}
           leaf={!r.has_children}
           open={r.expanded}
           state={drop(r.path) ?? mark(r.path === tag || (ui.menu?.kind === "tag" && ui.menu.tag === r.path))}
@@ -502,14 +543,39 @@ export function side(snap: Snapshot, ui: Ui): Markup {
           toggle={r.path}
           title={r.description ?? undefined}
           draggable={snap.can_edit}
-          dropLabel={drop(r.path) === null ? undefined : ui.drop?.copy ? copyLabel(ui) : S.dropMove}
+          dropLabel={label(r.path)}
         />
       ))}
     </>
   );
 }
 
-/// Saved queries, pinned under the side tree or the keyword list (D76); none beside the pivot. One
+/// The keyword list, under a heading per level (D133).
+export function keywordSide(snap: Snapshot, ui: Ui): Markup {
+  const focus = focused(ui, "keywords");
+  return (
+    <>
+      {keywordRows(snap, ui).map((r) => {
+        const state = focus && onKeywordRow(ui, r) ? "focus" : undefined;
+        if ("level" in r) {
+          return (
+            <LevelRow
+              label={S.tier(r.level)}
+              open={!ui.foldedLevels.includes(r.level)}
+              state={state}
+              act="toggle_level"
+              arg={String(r.level)}
+            />
+          );
+        }
+        const k = r.keyword;
+        return <KeywordRow name={k.name} count={k.count} mark={k.mark} level={k.level} state={state} act="keyword" arg={k.name} />;
+      })}
+    </>
+  );
+}
+
+/// Saved queries, under the keyword list; none beside the pivot. One
 /// that names missing tags has a warning icon and a second line with them (D115).
 export function savedSide(snap: Snapshot, ui: Ui): Markup {
   if (snap.pivot !== null || snap.saved.length === 0) return <></>;
@@ -559,9 +625,13 @@ export function pivotNames(pivot: NonNullable<Snapshot["pivot"]>): string[] {
   });
 }
 
-/// Where the pivot's keyword sits, each opening the real tag; empty outside the pivot.
+/// The line over the list. In the pivot: where its keyword sits, each opening the real tag. In the
+/// one view: how many more bookmarks match below than 只列這層 lists (D134).
 export function contexts(snap: Snapshot): Markup | "" {
-  if (snap.pivot === null) return "";
+  if (snap.pivot === null) {
+    const more = snap.view.mode === "tree" && !snap.view.subtree && filtered(snap) && snap.matches > snap.list.length;
+    return more ? <BelowLine count={snap.matches} /> : "";
+  }
   return (
     <div class="flex min-h-9 shrink-0 flex-wrap items-center gap-2 border-b border-border bg-pane px-3 py-0.5 text-caption">
       <span class="text-muted">{S.appearsIn(snap.pivot.name)}</span>
@@ -597,27 +667,26 @@ export function facet(snap: Snapshot): Markup {
 
 // ---- List ---------------------------------------------------------------------------------------
 
-/// The header path; a crumb with `open` opens that tag ("" is the tree top) (D41).
+/// The header path; a crumb with `open` opens that tag ("" is the root) (D41). The root alone has none.
 function crumbs(snap: Snapshot): { label: string; open?: string; act?: string }[] {
   const v = snap.view;
+  const root = { label: "root", open: "" };
   if (snap.pivot !== null) {
     const { path } = snap.pivot;
     const names = pivotNames(snap.pivot);
     return [
-      { label: NAV.flat, open: "", act: "nav_keywords" },
-      ...names.map((label, i) => ({ label, open: i < path.length ? JSON.stringify(path.slice(0, i)) : undefined, act: "pivot" })),
+      root,
+      ...names.map((label, i) => ({
+        label: i === 0 ? S.pivotGroup(label) : label,
+        open: i < path.length ? JSON.stringify(path.slice(0, i)) : undefined,
+        act: "pivot",
+      })),
     ];
   }
   if (v.mode === "inbox") return [{ label: NAV.inbox }];
-  if (v.mode === "tree" && v.tag !== null) {
-    const segments = tagSegments(v.tag);
-    return [
-      { label: NAV.tree, open: "" },
-      ...segments.map((label, i) => ({ label, open: i < segments.length - 1 ? segments.slice(0, i + 1).join("/") : undefined })),
-    ];
-  }
-  if (v.query.trim() !== "") return [{ label: S.queryResult }];
-  return [{ label: v.mode === "keywords" ? NAV.flat : NAV.tree }];
+  if (v.tag === null) return [];
+  const segments = tagSegments(v.tag);
+  return [root, ...segments.map((label, i) => ({ label, open: i < segments.length - 1 ? segments.slice(0, i + 1).join("/") : undefined }))];
 }
 
 /// The tree view lists the shown tag's whole subtree (view.subtree-mode).
@@ -627,14 +696,15 @@ export function subtreeShown(snap: Snapshot): boolean {
 
 export function head(snap: Snapshot, ui: Ui): Markup {
   const path = crumbs(snap);
-  const leaf = snap.view.mode === "tree" && snap.view.tag !== null;
-  const alone = !leaf && !canSaveQuery(snap) && !snap.query_error;
+  const tree = snap.view.mode === "tree";
+  const leaf = tree && snap.view.tag !== null;
+  const alone = !tree && !canSaveQuery(snap) && !snap.query_error;
   return (
     <>
       {path.map((segment, index) => (
         <>
           {index > 0 ? <span class="shrink-0 text-dim">/</span> : ""}
-          {/* Every crumb but the current tag is a drop target; 標籤樹 is the tree top (D48, D58). */}
+          {/* Every crumb but the current tag is a drop target; `root` is the top level (D48, D58). */}
           <span
             class={`flex items-baseline gap-2 whitespace-nowrap rounded-control ${index === path.length - 1 ? "min-w-0" : "shrink-0"} ${
               segment.open !== undefined && ui.drop?.tag === segment.open ? `bg-accent-soft ring-2 ${ui.drop.copy ? "ring-ok" : "ring-accent"}` : ""
@@ -648,12 +718,15 @@ export function head(snap: Snapshot, ui: Ui): Markup {
           </span>
         </>
       ))}
-      <span class="shrink-0 whitespace-nowrap text-caption text-muted">{S.bookmarks(snap.list.length)}</span>
+      {/* 只列這層 lists no bookmark at the root. */}
+      {tree && !leaf && !snap.view.subtree
+        ? ""
+        : <span class="shrink-0 whitespace-nowrap text-caption text-muted">{S.bookmarks(snap.list.length)}</span>}
       <span class="flex-1" />
       {canSaveQuery(snap) ? <Button label={S.saveQuery} tone="secondary" act="save_query" /> : ""}
       {snap.query_error
         ? <span class="text-caption text-danger">{snap.query_error}</span>
-        : leaf
+        : tree
         ? (
           <Segmented
             options={[{ key: "off", label: S.subtreeOff }, { key: "on", label: S.subtreeOn }]}
@@ -668,19 +741,25 @@ export function head(snap: Snapshot, ui: Ui): Markup {
   );
 }
 
-/// A query that reads and is not blank can be saved, on the views that share it.
+/// Keywords that read can be saved, on the views that share them; not with a text search on, which a
+/// saved query cannot hold yet (D134).
 export function canSaveQuery(snap: Snapshot): boolean {
-  return snap.can_edit && snap.view.query.trim() !== "" && snap.query_error === null &&
+  return snap.can_edit && snap.view.query.trim() !== "" && snap.query_error === null && snap.view.text.trim() === "" &&
     (snap.view.mode === "tree" || snap.view.mode === "keywords");
 }
 
 /// Why the list is empty, and what to do next (page 41).
 export function empty(snap: Snapshot, size?: "phone"): Markup {
   const v = snap.view;
-  const clear = <Button label={S.clearQuery} tone="secondary" act="clear_query" />;
   if (snap.total === 0) return <EmptyState size={size} icon="tree" title={S.noBookmarks}>{S.noBookmarksBody}</EmptyState>;
-  if (v.query.trim() !== "" || v.collection !== null) {
-    return <EmptyState size={size} icon="search" title={S.noMatch} action={clear}>{S.noMatchBody(v.query)}</EmptyState>;
+  if (v.query.trim() !== "" || v.text.trim() !== "") {
+    const clear = <Button label={S.clearFilters} tone="secondary" act="clear_filters" />;
+    return <EmptyState size={size} icon="search" title={S.noMatch} action={clear}>{S.noMatchBody(v.mode === "tree" ? v.tag : null)}</EmptyState>;
+  }
+  if (v.collection !== null) {
+    const title = snap.collections.find((c) => c.id === v.collection)?.title ?? String(v.collection);
+    const off = <Button label={S.allCollections} tone="secondary" act="collection" arg={String(v.collection)} />;
+    return <EmptyState size={size} icon="folder" title={S.noMatch} action={off}>{S.noMatchCollection(title)}</EmptyState>;
   }
   if (v.mode === "pivot") {
     const here = JSON.stringify(snap.pivot?.path);
@@ -696,7 +775,7 @@ export function empty(snap: Snapshot, size?: "phone"): Markup {
       ? <EmptyState size={size} icon="tree" title={S.emptyParent}>{S.emptyParentBody}</EmptyState>
       : <EmptyState size={size} icon="tag" title={S.emptyTag}>{S.emptyTagBody}</EmptyState>;
   }
-  return <EmptyState size={size} icon="tree" title={S.pickTag}>{S.pickTagBody}</EmptyState>;
+  return <EmptyState size={size} icon="tree" title={S.noTagsYet}>{S.noTagsYetBody}</EmptyState>;
 }
 
 function dropState(ui: Ui, path: string): RowState | null {
@@ -1134,8 +1213,13 @@ export function sortItems(ui: Ui): { key: string; label: string; checked: boolea
   return SORTS.map((key) => ({ key, label: S.sorts[key], checked: key === ui.sort }));
 }
 
+/// The group a keyword is in; one no tag carries any more shows only as a chip.
+export function keywordMark(snap: Snapshot, name: string): Mark {
+  return (snap.keywords.find((k) => k.name === name) ?? snap.chips.find((c) => c.plain && c.name === name))?.mark ?? "none";
+}
+
 /// The desktop menu's rows. A tag (page 23): Paste is disabled with nothing cut or copied. A
-/// keyword (D39): what its click, ⇧-click and second click do. Bookmarks (D39): what their keys
+/// keyword (D39, D134): its group, and out of it. Bookmarks (D39): what their keys
 /// do, Move and Remove only at a tag, and for one bookmark an entry per tag chip doing what the
 /// chip's click does (D38).
 export function menuItems(snap: Snapshot, ui: Ui): MenuItem[] {
@@ -1143,13 +1227,14 @@ export function menuItems(snap: Snapshot, ui: Ui): MenuItem[] {
   if (m === null) return [];
   if (m.kind === "sort") return sortItems(ui);
   if (m.kind === "keyword") {
-    const mark = snap.keywords.find((k) => k.name === m.name)?.mark ?? "none";
+    const mark = keywordMark(snap, m.name);
     return [
-      { key: "include", label: PHONE.include, shortcut: "Enter", disabled: mark === "include" },
-      { key: "exclude", label: PHONE.exclude, shortcut: "⇧Enter", disabled: mark === "exclude" },
-      { key: "none", label: PHONE.takeOut, disabled: mark === "none" },
+      { key: "include", label: S.groupItems.include, checked: mark === "include" },
+      { key: "any", label: S.groupItems.any, checked: mark === "any" },
+      { key: "exclude", label: S.groupItems.exclude, checked: mark === "exclude" },
       "separator",
-      { key: "pivot", label: S.pivotMenu(m.name) },
+      { key: "none", label: PHONE.takeOut, disabled: mark === "none" },
+      ...(m.chip ? [] : ["separator" as const, { key: "pivot", label: S.pivotMenu(m.name) }]),
     ];
   }
   if (m.kind === "saved") {
@@ -1181,7 +1266,7 @@ export function menuItems(snap: Snapshot, ui: Ui): MenuItem[] {
     const at = tag !== null && (snap.view.subtree || m.ids.every((id) => snap.list.find((x) => x._id === id)?.tags.includes(tag)));
     const chips: MenuItem[] = (one?.tags ?? []).map((t) => ({
       key: `chip:${t}`,
-      label: snap.view.mode === "keywords" ? S.chipQuery(t) : S.chipOpen(t),
+      label: S.chipOpen(t),
     }));
     return [
       { key: "open", label: S.menuOpen, shortcut: "Enter", disabled: one === undefined },
@@ -1466,7 +1551,7 @@ export function hints(snap: Snapshot, ui: Ui): Markup {
     : ui.picker !== null
     ? ui.picker.mode === "add" ? HINTS.picker : HINTS.pickOne
     : ui.typing
-    ? HINTS.query
+    ? ui.suggest !== null ? HINTS.suggest : HINTS.query
     : ui.editing
     ? HINTS.edit
     : ui.screen === "settings"
@@ -1474,7 +1559,9 @@ export function hints(snap: Snapshot, ui: Ui): Markup {
     : snap.view.mode === "health"
     ? HINTS.health
     : ui.pane === "tree"
-    ? snap.view.mode === "pivot" ? HINTS.pivot : snap.view.mode === "keywords" ? ui.keyword === null && ui.level !== null ? HINTS.level : HINTS.keywords : snap.can_edit ? HINTS.treeEdit : HINTS.tree
+    ? snap.view.mode === "pivot" ? HINTS.pivot : snap.can_edit ? HINTS.treeEdit : HINTS.tree
+    : ui.pane === "keywords"
+    ? ui.keyword === null && ui.level !== null ? HINTS.level : HINTS.keywords
     : snap.can_edit && folderAt(snap, ui) >= 0
     ? HINTS.listFolder
     : snap.can_edit

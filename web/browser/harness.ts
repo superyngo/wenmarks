@@ -257,9 +257,10 @@ export class Page {
     return this.eval((s) => document.querySelector<HTMLInputElement>(s)?.value ?? "", selector);
   }
 
-  /// A real click: the element must be visible and not covered.
+  /// A real click, with a row out of its list's sight scrolled in first: the element must not be covered.
   async click(selector: string, modifiers: ("Shift" | "Control" | "Alt" | "Meta")[] = []): Promise<void> {
     await this.see(selector);
+    await this.eval((s) => document.querySelector(s)?.scrollIntoView({ block: "nearest" }), selector);
     await this.view.click(selector, { modifiers });
   }
 
@@ -274,6 +275,15 @@ export class Page {
     await mouse("mousePressed");
     await during();
     await mouse("mouseReleased");
+  }
+
+  /// The desktop's filters as drawn: the chips in order with their look, then the text (D134).
+  filters(): Promise<string> {
+    return this.eval(() => {
+      const mark = (c: Element) => (c.classList.contains("border-dashed") ? "|" : c.classList.contains("text-danger") ? "-" : "");
+      const chips = [...document.querySelectorAll<HTMLElement>("#chips [data-chip]")].map((c) => mark(c) + c.dataset.chip);
+      return [...chips, `"${document.querySelector<HTMLInputElement>("#query")?.value}"`].join(" ");
+    });
   }
 
   press(key: string, ...modifiers: ("Shift" | "Control" | "Alt" | "Meta")[]): Promise<void> {

@@ -115,6 +115,9 @@ Each step leaves a working app and ends with the checks, CHANGELOG, docs, one co
 | 6. Documents | ADR to Accepted when the plan is approved; MVP spec sections point to the new spec; `core.md`; glossary (**Root**, **Chip**, **Any group**; **Destinations** loses two); design pages 10, 20 to 29, 41 and 42 get the new panel, and what page 12 replaces on 20 and 26 says so | Read against the built client |
 | 7. Phone | Its own mock-up, for review, then its own plan; `Mode::Keywords` goes after it | — |
 
+Changed 2026-12-29: steps 1 to 3 went out together. With the text search ready, a step 2 that still read the
+old grammar in the box would only have been thrown away.
+
 Each of steps 2 to 5 updates the documents it touches; step 6 is what is left.
 
 ### Risks

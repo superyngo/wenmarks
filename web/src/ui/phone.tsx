@@ -5,8 +5,9 @@
 // carry `data-act` for main.ts. Change the design page first, then this file.
 import type { Child, Markup } from "@app/jsx/jsx-runtime";
 import { Icon, type IconName } from "./icon.tsx";
-import { type KeywordLevel, type KeywordMark, keywordText, tagSegments } from "./parts.tsx";
+import { type KeywordLevel, keywordText, tagSegments } from "./parts.tsx";
 import { num } from "../strings.ts";
+import type { Mark } from "../types.ts";
 
 /// iOS-style navigation bar: back, title, trailing action. `large` puts the title under the bar.
 export function PhoneNavBar(
@@ -124,7 +125,7 @@ export function PhonePlainRow(
     name: string;
     count: number;
     selected?: boolean;
-    mark?: KeywordMark;
+    mark?: Mark;
     level?: KeywordLevel;
     act: string;
     arg: string;

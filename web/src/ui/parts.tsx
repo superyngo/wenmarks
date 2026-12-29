@@ -4,7 +4,7 @@
 // design page first, then this file.
 import type { Child, Markup } from "@app/jsx/jsx-runtime";
 import { Icon, type IconName } from "./icon.tsx";
-import type { Tone } from "../types.ts";
+import type { Chip, Mark, Tone } from "../types.ts";
 import { num, S } from "../strings.ts";
 import type { Sort } from "../sort.ts";
 
@@ -43,6 +43,8 @@ export function TreeRow(
     toggle?: string;
     draggable?: boolean;
     dropLabel?: string;
+    /// `data-drop` of a row that takes drops but is no tag: the root (D134).
+    drop?: string;
   },
 ): Markup {
   const state = props.state ?? "default";
@@ -57,6 +59,7 @@ export function TreeRow(
       style={indent}
       data-act={props.act}
       data-arg={props.arg}
+      data-drop={props.drop}
       title={props.title}
       draggable={props.draggable ? "true" : undefined}
     >
@@ -92,13 +95,11 @@ export function LevelRow(props: { label: string; open: boolean; state?: RowState
   );
 }
 
-/// How a keyword sits in the query the keyword list shares with the query bar (spec §8.2).
-export type KeywordMark = "none" | "include" | "exclude";
-
-/// One desktop keyword row (page 26). Included keywords are selected; excluded ones are struck
-/// through with a `−` and show no count, since the result holds none of them.
+/// One desktop keyword row (pages 12, 26). Included keywords are selected, 任一 ones have a dashed
+/// outline; excluded ones are struck through with a `−` and show no count, since the result holds none
+/// of them.
 export function KeywordRow(
-  props: { name: string; count: number; mark: KeywordMark; level: KeywordLevel; state?: RowState } & Act,
+  props: { name: string; count: number; mark: Mark; level: KeywordLevel; state?: RowState } & Act,
 ): Markup {
   const mark = props.mark;
   const state = props.state ?? (mark === "include" ? "selected" : "default");
@@ -106,9 +107,10 @@ export function KeywordRow(
     <div
       class={`flex h-7 w-full shrink-0 cursor-default items-center gap-1 rounded-control pl-1 pr-2 text-body ${rowFill(state)} ${
         state === "default" ? "hover:bg-hover" : ""
-      }`}
+      } ${mark === "any" ? "outline-1 -outline-offset-1 outline-dashed outline-accent" : ""}`}
       data-act={props.act}
       data-arg={props.arg}
+      title={mark === "none" ? undefined : `${S.groups[mark]}：${props.name}`}
     >
       <span class={`flex size-4 items-center justify-center ${mark === "exclude" ? "text-danger" : "text-accent"}`}>
         {mark === "exclude" ? "−" : mark === "none" && props.level === "related" ? "•" : ""}
@@ -122,13 +124,101 @@ export function KeywordRow(
 /// A keyword's level against the query (the core's `KeywordLevel`, spec §8.2).
 export type KeywordLevel = "include" | "exclude" | "related" | "normal" | "dim";
 
-/// Name colour and weight for a keyword's mark and level (design tree.tsx `keywordText`). An OR
-/// alternative is included without a mark, so it reads like a related one.
-export function keywordText(mark: KeywordMark, level: KeywordLevel): string {
+/// Name colour and weight for a keyword's mark and level (design tree.tsx `keywordText`).
+export function keywordText(mark: Mark, level: KeywordLevel): string {
   if (mark === "exclude") return "text-danger line-through";
   if (mark === "include" || level === "related" || level === "include") return "font-medium text-text";
   if (level === "dim") return "text-dim";
   return "text-text";
+}
+
+// filter.tsx
+type Group = Exclude<Mark, "none">;
+
+/// Each group has a look of its own, told apart by shape as well as colour (page 12).
+const GROUP_LOOK: Record<Group, string> = {
+  include: "border-transparent bg-accent-soft text-text hover:border-accent",
+  any: "border-dashed border-accent bg-canvas text-text hover:bg-hover",
+  exclude: "border-transparent bg-danger-soft text-danger hover:border-danger",
+};
+
+/// A picked keyword in the search bar (D134): its left part opens the menu of the groups, × takes it
+/// out. A term the groups cannot say has only the ×. The group is not written on the chip; the tooltip
+/// and the accessible name say it.
+export function KeywordChip(props: { chip: Chip }): Markup {
+  const { name, mark, plain } = props.chip;
+  const group = mark as Group;
+  const label = `${S.groups[group]}：${name}`;
+  const text = <span class={`max-w-40 truncate ${mark === "exclude" ? "line-through" : ""}`}>{name}</span>;
+  const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus";
+  return (
+    <span
+      class={`inline-flex h-6 shrink-0 items-center overflow-hidden rounded-chip border text-caption ${GROUP_LOOK[group]}`}
+      title={label}
+      data-chip={name}
+    >
+      {plain
+        ? (
+          <button
+            type="button"
+            class={`flex h-full items-center gap-1 rounded-chip px-1 ${focus}`}
+            data-act="chip_menu"
+            data-arg={name}
+            aria-label={label}
+            aria-haspopup="menu"
+          >
+            <Icon name="chevronDown" size="size-3" />
+            {text}
+          </button>
+        )
+        : <span class="flex h-full items-center pl-1.5">{text}</span>}
+      <button
+        type="button"
+        class={`flex h-full items-center rounded-chip px-1 ${focus}`}
+        data-act={plain ? "chip_drop" : "term_drop"}
+        data-arg={name}
+        aria-label={S.dropChip(name)}
+      >
+        <Icon name="close" size="size-3" />
+      </button>
+    </span>
+  );
+}
+
+/// The keywords that match what is typed (page 12); a click makes a chip.
+export function Suggestions(props: { rows: { path: string; count: number }[]; at: number | null }): Markup {
+  return (
+    <div class="absolute left-0 top-full z-20 mt-1 flex w-80 flex-col rounded-panel border border-border bg-canvas py-1 shadow-menu" role="listbox">
+      <span class="px-3 pb-1 pt-1.5 text-caption text-muted">{S.keywords}</span>
+      {props.rows.map((row, index) => (
+        <span
+          class={`mx-1 flex h-7 cursor-default items-center gap-2 rounded-control px-2 text-body ${
+            index === props.at ? "bg-selected" : "hover:bg-hover"
+          }`}
+          role="option"
+          aria-selected={String(index === props.at)}
+          data-act="suggest"
+          data-arg={row.path}
+        >
+          <span class="text-muted">
+            <Icon name="tag" size="size-3.5" />
+          </span>
+          <span class="min-w-0 flex-1 truncate">{row.path}</span>
+          <Count value={row.count} />
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/// The line over the list while a filter is on and more bookmarks match below than 只列這層 lists.
+export function BelowLine(props: { count: number }): Markup {
+  return (
+    <div class="flex h-9 shrink-0 items-center gap-3 border-b border-border px-3 text-caption text-muted">
+      <span>{S.below(props.count)}</span>
+      <button type="button" class="font-medium text-accent hover:underline" data-act="subtree" data-arg="on">{S.listAll}</button>
+    </div>
+  );
 }
 
 // tag.tsx
@@ -664,7 +754,7 @@ export function Menu(
   return (
     <div
       id="menu"
-      class={`absolute z-10 flex ${props.width ?? "w-56"} flex-col overflow-hidden rounded-panel border border-border bg-canvas py-1 shadow-menu`}
+      class={`absolute z-20 flex ${props.width ?? "w-56"} flex-col overflow-hidden rounded-panel border border-border bg-canvas py-1 shadow-menu`}
       style={`top:${props.top}px;left:${props.left}px`}
       role="menu"
     >

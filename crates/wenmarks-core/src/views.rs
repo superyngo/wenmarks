@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use roaring::RoaringBitmap;
 use serde::{Deserialize, Serialize};
 
-use crate::path::{TagPath, fold};
+use crate::path::{KeyId, TagPath, fold};
 use crate::pool::{Ix, NodeId, Pool, ROOT};
 use crate::record::{Collection, CollectionId, UNSORTED};
 
@@ -81,24 +81,36 @@ fn count(b: &RoaringBitmap, filter: Option<&RoaringBitmap>) -> u64 {
 }
 
 /// Children of a tag, sorted by folded name then name. With a filter, children with no hit are
-/// pruned (`view.filtered-tree`); without one, empty tags show with a zero count.
-fn sorted_children(pool: &Pool, n: NodeId, filter: Option<&RoaringBitmap>) -> Vec<NodeId> {
+/// pruned (`view.filtered-tree`), but for those in `keep`; without one, empty tags show with a zero
+/// count.
+fn sorted_children(
+    pool: &Pool,
+    n: NodeId,
+    filter: Option<&RoaringBitmap>,
+    keep: &[NodeId],
+) -> Vec<NodeId> {
     let mut kids: Vec<NodeId> = pool
         .children(n)
-        .filter(|&c| filter.is_none() || count(pool.sub(c), filter) > 0)
+        .filter(|&c| filter.is_none() || count(pool.sub(c), filter) > 0 || keep.contains(&c))
         .collect();
     kids.sort_by_cached_key(|&c| (fold(pool.segment(c)), pool.segment(c).to_string()));
     kids
 }
 
-fn row(pool: &Pool, n: NodeId, filter: Option<&RoaringBitmap>, expanded: bool) -> TreeRow {
+fn row(
+    pool: &Pool,
+    n: NodeId,
+    filter: Option<&RoaringBitmap>,
+    keep: &[NodeId],
+    expanded: bool,
+) -> TreeRow {
     TreeRow {
         path: pool.path(n).format(),
         name: pool.segment(n).to_string(),
         depth: pool.depth(n) as u32 - 1,
         count: count(pool.sub(n), filter),
         direct: count(pool.direct(n), filter),
-        has_children: !sorted_children(pool, n, filter).is_empty(),
+        has_children: !sorted_children(pool, n, filter, keep).is_empty(),
         expanded,
         description: pool.entry(n).and_then(|e| e.description.clone()),
     }
@@ -118,26 +130,34 @@ pub fn children(
         },
         None => ROOT,
     };
-    sorted_children(pool, n, filter)
+    sorted_children(pool, n, filter, &[])
         .into_iter()
-        .map(|c| row(pool, c, filter, false))
+        .map(|c| row(pool, c, filter, &[], false))
         .collect()
 }
 
-/// The desktop tree, depth first, descending into tags for which `open` is true.
+/// The desktop tree, depth first, descending into tags for which `open` is true. The selected
+/// `place` and its ancestors stay under a filter that leaves them nothing (D134).
 pub fn tree(
     pool: &Pool,
     filter: Option<&RoaringBitmap>,
+    place: Option<&TagPath>,
     open: impl Fn(&TagPath) -> bool,
 ) -> Vec<TreeRow> {
+    let mut keep = Vec::new();
+    let mut at = place.and_then(|p| pool.find(p));
+    while let Some(n) = at.filter(|&n| n != ROOT) {
+        keep.push(n);
+        at = pool.parent(n);
+    }
     let mut out = Vec::new();
-    let mut stack: Vec<NodeId> = sorted_children(pool, ROOT, filter);
+    let mut stack: Vec<NodeId> = sorted_children(pool, ROOT, filter, &keep);
     stack.reverse();
     while let Some(n) = stack.pop() {
         let is_open = pool.has_children(n) && open(&pool.path(n));
-        out.push(row(pool, n, filter, is_open));
+        out.push(row(pool, n, filter, &keep, is_open));
         if is_open {
-            let mut kids = sorted_children(pool, n, filter);
+            let mut kids = sorted_children(pool, n, filter, &keep);
             kids.reverse();
             stack.extend(kids);
         }
@@ -165,6 +185,51 @@ fn selected_keywords(query: &str) -> (BTreeSet<String>, BTreeSet<String>) {
         }
     }
     (inc, exc)
+}
+
+/// The spelling a keyword shows: the one on the tag with the most members.
+fn spelling(pool: &Pool, k: KeyId) -> String {
+    pool.key_nodes(k)
+        .max_by_key(|&n| (pool.sub(n).len(), Reverse(pool.segment(n).to_string())))
+        .map(|n| pool.segment(n).to_string())
+        .unwrap_or_default()
+}
+
+/// Keywords offered while a text is typed (D134): those that contain it, the ones that start with it
+/// first, then by count `within` and name. `query` names the ones already picked, left out.
+pub fn suggest(
+    pool: &Pool,
+    within: &RoaringBitmap,
+    text: &str,
+    query: &str,
+    limit: usize,
+) -> Vec<Completion> {
+    let want = fold(text.trim());
+    if want.is_empty() {
+        return Vec::new();
+    }
+    let picked: BTreeSet<String> = crate::query::marks(query)
+        .into_iter()
+        .map(|(k, _)| k)
+        .collect();
+    let mut hits: Vec<(bool, Reverse<u64>, String)> = pool
+        .keywords()
+        .filter_map(|(k, b)| {
+            let key = pool.names().key_str(k);
+            (key.contains(&want) && !picked.contains(key)).then(|| {
+                (
+                    !key.starts_with(&want),
+                    Reverse(b.intersection_len(within)),
+                    spelling(pool, k),
+                )
+            })
+        })
+        .collect();
+    hits.sort();
+    hits.into_iter()
+        .take(limit)
+        .map(|(_, Reverse(count), path)| Completion { path, count })
+        .collect()
 }
 
 /// Every keyword, empty tags included (spec §8.2): sectioned by tier, then most bookmarks overall
@@ -203,11 +268,7 @@ pub fn keywords(pool: &Pool, filter: Option<&RoaringBitmap>, query: &str) -> Vec
         .keywords()
         .map(|(k, b)| {
             let key = pool.names().key_str(k).to_string();
-            let name = pool
-                .key_nodes(k)
-                .max_by_key(|&n| (pool.sub(n).len(), Reverse(pool.segment(n).to_string())))
-                .map(|n| pool.segment(n).to_string())
-                .unwrap_or_default();
+            let name = spelling(pool, k);
             let c = b.intersection_len(res);
             let level = if inc.contains(&key) {
                 KeywordLevel::Include
@@ -423,6 +484,26 @@ pub fn pivot(
     (pivot, newest_first(pool, &set))
 }
 
+/// The bookmarks at or below a row of the pivot's merged tree.
+pub fn pivot_members(pool: &Pool, keyword: &str, path: &[String]) -> RoaringBitmap {
+    let mut nodes: Vec<NodeId> = match pool.names().key_of_folded(&fold(keyword)) {
+        Some(k) => pool.key_nodes(k).collect(),
+        None => Vec::new(),
+    };
+    for s in path {
+        nodes = nodes
+            .iter()
+            .flat_map(|&n| pool.children(n))
+            .filter(|&c| fold(pool.segment(c)) == *s)
+            .collect();
+    }
+    let mut set = RoaringBitmap::new();
+    for n in nodes {
+        set |= pool.sub(n);
+    }
+    set
+}
+
 /// The Inbox (spec §8.3): bookmarks with no tag, newest first.
 pub fn inbox(pool: &Pool, filter: Option<&RoaringBitmap>) -> Vec<Ix> {
     let mut set = pool.untagged().clone();
@@ -474,10 +555,10 @@ pub fn in_collection(pool: &Pool, set: &RoaringBitmap, c: Option<CollectionId>) 
     }
 }
 
-/// One tag-picker completion (spec §8.3).
+/// One tag-picker completion (spec §8.3), or a keyword offered in the search box (D134).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Completion {
-    /// Escaped path, as the picker shows and an operation takes it.
+    /// Escaped path, as the picker shows and an operation takes it; a keyword as written.
     pub path: String,
     /// Distinct bookmarks here or below.
     pub count: u64,
@@ -772,7 +853,7 @@ mod tests {
     fn tree_counts_and_placement() {
         let pool = sample();
         pool.verify().unwrap();
-        let rows = tree(&pool, None, |_| true);
+        let rows = tree(&pool, None, None, |_| true);
         assert_eq!(
             names(&rows),
             [
@@ -801,7 +882,7 @@ mod tests {
             "leaf placement"
         );
         assert!(at_tag(&pool, &p("dev/rust/wasm"), None).len() == 2);
-        let closed = tree(&pool, None, |_| false);
+        let closed = tree(&pool, None, None, |_| false);
         assert_eq!(names(&closed), ["dev 4", "life 0", "read 1"]);
         assert!(closed[0].has_children && !closed[0].expanded);
         assert_eq!(
@@ -814,12 +895,56 @@ mod tests {
     fn filtered_tree() {
         let pool = sample();
         let s = query(&pool, "rust -async").unwrap();
-        let rows = tree(&pool, Some(&s), |_| true);
+        let rows = tree(&pool, Some(&s), None, |_| true);
         assert_eq!(
             names(&rows),
             ["dev 2", "  rust 2", "    wasm 1", "read 1", "  Rust 1"],
             "pruned and recounted; empty tags hidden"
         );
+        // The selected place stays with 0, and so do its ancestors (D134).
+        let rows = tree(&pool, Some(&s), Some(&p("life/travel")), |_| true);
+        assert_eq!(
+            names(&rows),
+            [
+                "dev 2",
+                "  rust 2",
+                "    wasm 1",
+                "life 0",
+                "  travel 0",
+                "read 1",
+                "  Rust 1"
+            ]
+        );
+        assert!(rows.iter().any(|r| r.name == "life" && r.has_children));
+        let gone = tree(&pool, Some(&s), Some(&p("life/nowhere")), |_| true);
+        assert_eq!(gone.len(), 5, "a place that is gone keeps nothing");
+    }
+
+    #[test]
+    fn suggested_keywords() {
+        let pool = sample();
+        let got = |t: &str, q: &str, taken: &str| -> Vec<(String, u64)> {
+            suggest(&pool, &query(&pool, q).unwrap(), t, taken, 3)
+                .into_iter()
+                .map(|c| (c.path, c.count))
+                .collect()
+        };
+        let want = |v: &[(&str, u64)]| -> Vec<(String, u64)> {
+            v.iter().map(|(n, c)| (n.to_string(), *c)).collect()
+        };
+        assert_eq!(got("W", "", ""), want(&[("wasm", 2), ("web", 1)]));
+        // Those that start with the text come first, whatever their count.
+        assert_eq!(
+            got("a", "", ""),
+            want(&[("async", 1), ("wasm", 2), ("read", 1)])
+        );
+        assert_eq!(got("w", "async", ""), want(&[("wasm", 1), ("web", 0)]));
+        assert_eq!(
+            got("w", "", "wasm|"),
+            want(&[("web", 1)]),
+            "picked ones out"
+        );
+        assert!(got("  ", "", "").is_empty() && got("zz", "", "").is_empty());
     }
 
     #[test]

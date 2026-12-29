@@ -8,7 +8,8 @@ Terms for this repo's own domain vocabulary.
 | **Bookmark** | One saved URL with its title, note and **Path tags**; the unit the client classifies. _Avoid_: item, resource, raindrop (except when speaking of the Raindrop API) |
 | **Path tag** | A tag written as a path, `area/sub`, stored as one string on a **Bookmark** in the backend; the client derives the tree from the `/` separators (`taganize-design`). _Avoid_: tag string |
 | **Tag** | One position in the tree: every prefix of a **Path tag** (`dev`, `dev/web`, `dev/web/rust`), including ancestors no **Bookmark** carries directly. _Avoid_: folder, node |
-| **Keyword** | One segment name (`web`) as listed in the flat view, wherever it appears in the tree. _Avoid_: label |
+| **Keyword** | One segment name (`web`), wherever it appears in the tree; picked ones filter the list in three groups, 必須, 任一 and 排除. _Avoid_: label |
+| **Root** | The top of the tree, over every **Tag**: the place the desktop shows when no tag is picked. Its count is every **Bookmark**, untagged ones too. Not a **Tag**: it has no menu and is never stored. UI root |
 | **Child tag** | A **Tag** one level below another (`dev/web` under `dev`); UI 子標籤. _Avoid_: subfolder, child node |
 | **Folder row** | A list row standing for a **Child tag** of the shown **Tag** under 只列這層 (D42); it can be picked, multi-selected and dragged like a bookmark row. UI 資料夾列. Not a side-tree tag row |
 | **Empty tag** | A **Tag** with no **Bookmark** under it, kept because it is listed in the **Tag catalog** |
@@ -16,8 +17,10 @@ Terms for this repo's own domain vocabulary.
 | **Collection** | The one group a **Bookmark** belongs to in the backend (a Raindrop collection, a Karakeep list); in wenmarks a read-only filter, never a classification. _Avoid_: folder |
 | **Saved query** | A query kept under a name in the **Tag catalog**, listed with its current count. UI 已存查詢. _Avoid_: smart folder |
 | **Pivot** | Every tag holding one keyword, re-rooted at it with their descendants merged. UI 彙整. A pivot row is not a **Tag** |
+| **Chip** | A picked **Keyword** in the desktop search bar, its group told by its look. The path tags on a bookmark row are tag chips |
+| **Any group** | The picked **Keywords** of which a **Bookmark** needs at least one. UI 任一. _Avoid_: OR group |
 | **Inbox** | The **Bookmarks** with no **Path tag**, shown as `(untagged)`; where bookmarks saved elsewhere wait to be classified. _Avoid_: unsorted (a Raindrop collection) |
-| **Destinations** | The block at the top of the left panel that lists the app's screens (標籤樹, 關鍵字, 收件匣, 健康檢查, 設定); one of them is a **Destination**. In Chinese 導覽區. _Avoid_: nav, menu |
+| **Destinations** | The block at the top of the left panel that lists the app's screens beside the one view (收件匣, 健康檢查, 設定); one of them is a **Destination**. In Chinese 導覽區. _Avoid_: nav, menu |
 
 ## Operations
 
@@ -32,5 +35,5 @@ One UI word per operation, in every menu, hint, toast and dialog (D60).
 | **Delete** | 刪除 | Send **Bookmarks** to the Raindrop trash (⌘⌫), or delete a **Tag** with its subtree from every bookmark |
 | **Rename** | 重新命名 | Change a **Tag**'s last segment; its child tags follow. _Avoid_: 改名 |
 | **Describe** | 描述 | Set a **Tag**'s description in the **Tag catalog**. _Avoid_: 說明 |
-| **Take out** | 拿掉 | Drop a **Keyword** from the query; changes the query only, never a bookmark |
+| **Take out** | 拿掉 | Drop a **Keyword** from the filters; changes them only, never a bookmark |
 | **Browse** | 瀏覽 | Move the cursor (↑↓); the hint bar keeps 移動 for **Move** only |

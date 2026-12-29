@@ -6,6 +6,17 @@ const nav = (to: string) => `[data-act=nav][data-arg=${to}]`;
 const tag = (path: string) => `#side [data-act=tag][data-arg="${path}"]`;
 const row = (id: number) => `[data-act=row][data-arg="${id}"]`;
 const CONFIRM = "[role=dialog] [data-act=confirm]";
+const keyword = (name: string) => `#keywords [data-act=keyword][data-arg="${name}"]`;
+const chip = (name: string) => `#chips [data-act=chip_menu][data-arg="${name}"]`;
+const ROOT = "#side [data-act=root]";
+const CLEAR = "#query-clear";
+const list = (on: boolean) => `[data-act=subtree][data-arg=${on ? "on" : "off"}]`;
+/// Puts a picked keyword into another group through its chip's menu.
+async function group(p: Page, name: string, to: string): Promise<void> {
+  await p.click(chip(name));
+  await p.click(`#menu [data-arg=${to}]`);
+  await p.gone("#menu");
+}
 // The newest inbox bookmark, untagged.
 const A = 1046;
 
@@ -42,13 +53,17 @@ browserTest("a saved query names the tag a rename took away, until undo (D115)",
   const saved = '#saved [data-act=saved][data-arg="mine"]';
   const old = '#side [data-act=tag][data-arg="工作"]';
   await p.ready();
-  await p.fill("#query", "rust|工作");
+  await p.click(keyword("rust"));
+  await p.click(keyword("工作"));
+  await group(p, "rust", "any");
+  await group(p, "工作", "any");
   await p.click("[data-act=save_query]");
   await p.fill("#dialog-input", "mine");
   await p.click("[role=dialog] [data-act=confirm]");
   await p.see(saved);
   await p.gone("[role=dialog]");
-  await p.fill("#query", "");
+  await p.click(head("saved"));
+  await p.click(CLEAR);
   expect(await p.text(saved)).not.toContain("找不到");
   await p.click(old);
   await p.eval((s) => {
@@ -68,7 +83,8 @@ browserTest("a saved query names the tag a rename took away, until undo (D115)",
   await p.until((s) => !document.querySelector<HTMLElement>(s)?.innerText.includes("找不到"), saved);
   // Still opens as it was saved.
   await p.click(saved);
-  await p.until(() => document.querySelector<HTMLInputElement>("#query")?.value === "rust|工作");
+  await p.see(chip("rust"));
+  expect(await p.filters()).toBe('|rust |工作 ""');
 });
 
 browserTest("a delete asks first and moves the bookmark to the trash", { engines: ["chrome", "webkit"] }, async (p) => {
@@ -171,17 +187,18 @@ browserTest("sign-out clears the token and the cache", { engines: ["chrome", "we
   expect(await p.text()).not.toContain("閱讀");
 });
 
-/// Saves the query `rust` as `mine`, so the side panel has all three sections.
+/// Saves the keyword `rust` as `mine` and opens every section, so the side panel has all four.
 async function saveMine(p: Page): Promise<void> {
   await p.ready();
-  await p.fill("#query", "rust");
-  await p.idle();
+  await p.click(keyword("rust"));
   await p.click("[data-act=save_query]");
   await p.fill("#dialog-input", "mine");
   await p.click(CONFIRM);
   await p.see(MINE);
   await p.gone("[role=dialog]");
-  await p.fill("#query", "");
+  await p.click(CLEAR);
+  await p.click(head("saved"));
+  await p.click(head("facet"));
   await p.idle();
 }
 const MINE = '#saved [data-act=saved][data-arg="mine"]';
@@ -191,52 +208,71 @@ const head = (name: string) => `[data-act=toggle_section][data-arg=${name}]`;
 /// panel ends; and which are open.
 const sections = (p: Page) =>
   p.eval(() => {
-    const all = ["tags", "saved", "facet"].map((n) => document.getElementById(`${n}-section`) as HTMLElement);
+    const all = ["tags", "keywords", "saved", "facet"].map((n) => document.getElementById(`${n}-section`) as HTMLElement);
     const panel = document.getElementById("sidebar") as HTMLElement;
     const end = Math.max(...all.map((e) => e.getBoundingClientRect().bottom));
     return {
-      heights: all.map((e) => e.offsetHeight),
+      heights: all.map((e) => e.getBoundingClientRect().height),
       full: Math.abs(end - panel.getBoundingClientRect().bottom) <= 1 && panel.scrollHeight <= panel.clientHeight,
       open: all.map((e) => e.querySelector("[aria-expanded]")?.getAttribute("aria-expanded") === "true"),
     };
   });
 
-browserTest("the side panel's sections fold, fill the panel and come back as they were (D121)", { engines: ["chrome", "webkit"] }, async (p) => {
+browserTest("the side panel's sections fold, fill the panel and come back as they were (D121, D134)", { engines: ["chrome", "webkit"] }, async (p) => {
+  await p.ready();
+  // A device that kept nothing.
+  expect((await sections(p)).open).toEqual([true, true, false, false]);
   await saveMine(p);
   const folded = async (...open: boolean[]) => {
     await p.until((w) => JSON.stringify([...document.querySelectorAll("#sidebar [aria-expanded]")].map((e) => e.getAttribute("aria-expanded") === "true")) === w, JSON.stringify(open));
     return sections(p);
   };
-  const first = await folded(true, true, true);
+  const first = await folded(true, true, true, true);
   expect(first.full).toBe(true);
-  // The tags take what the others leave.
+  // The tags and the keywords share what the others leave.
+  expect(first.heights[0]).toBeCloseTo(first.heights[1], 0);
   await p.click(head("saved"));
-  const two = await folded(true, false, true);
-  expect(two.full).toBe(true);
-  expect(two.heights[1]).toBe(29);
-  expect(two.heights[0]).toBe(first.heights[0] + first.heights[1] - 29);
+  const three = await folded(true, true, false, true);
+  expect(three.full).toBe(true);
+  expect(three.heights[2]).toBe(29);
+  expect(three.heights[0]).toBeCloseTo(three.heights[1], 0);
   await p.click(head("tags"));
-  const last = await folded(false, false, true);
+  const two = await folded(false, true, false, true);
+  expect(two.full).toBe(true);
+  expect(two.heights[1]).toBeCloseTo(three.heights[0] + three.heights[1] - 29, 0);
+  await p.click(head("keywords"));
+  const last = await folded(false, false, false, true);
   expect(last.full).toBe(true);
-  expect(last.heights.slice(0, 2)).toEqual([29, 29]);
+  expect(last.heights.slice(0, 3)).toEqual([29, 29, 29]);
   await p.click(head("facet"));
-  const none = await folded(false, false, false);
-  expect(none.heights).toEqual([29, 29, 29]);
+  const none = await folded(false, false, false, false);
+  expect(none.heights).toEqual([29, 29, 29, 29]);
   expect(none.full).toBe(false);
   await p.load();
   await p.see(head("tags"));
-  expect((await folded(false, false, false)).heights).toEqual([29, 29, 29]);
+  expect((await folded(false, false, false, false)).heights).toEqual([29, 29, 29, 29]);
   await p.click(head("saved"));
-  expect((await folded(false, true, false)).full).toBe(true);
+  expect((await folded(false, false, true, false)).full).toBe(true);
   // A folded tree takes no keys.
   await p.click(head("tags"));
-  await folded(true, true, false);
+  await folded(true, false, true, false);
   await p.click(tag("工作"));
   await p.click(head("tags"));
-  await folded(false, true, false);
+  await folded(false, false, true, false);
   await p.press("ArrowDown");
   await p.settle();
   expect(await p.text("#head")).toContain("工作");
+});
+
+browserTest("a kept layout goes on as it was, with the keywords open (D134)", {}, async (p) => {
+  await p.ready();
+  await p.eval(() => localStorage.setItem("wenmarks.layout", JSON.stringify({ sections: { tags: { open: true, height: null }, saved: { open: false, height: null }, facet: { open: true, height: 150 } }, nav: 124 })));
+  await p.load();
+  await p.ready();
+  const now = await sections(p);
+  expect(now.open).toEqual([true, true, false, true]);
+  expect(now.heights[3]).toBe(150);
+  expect((await destinations(p)).height).toBe(104);
 });
 
 /// Drags the divider over a section by `by` px.
@@ -251,28 +287,29 @@ const pull = (p: Page, name: string, by: number) =>
     send("lostpointercapture", y + dy);
   }, name, by);
 
-browserTest("the divider between two open sections moves height, and a double-click puts it back (D121)", { engines: ["chrome", "webkit"] }, async (p) => {
+browserTest("the divider between two open sections moves height, and a double-click puts it back (D121, D134)", { engines: ["chrome", "webkit"] }, async (p) => {
   await saveMine(p);
+  const near = (got: number[], want: number[]) => got.forEach((h, i) => expect(Math.abs(h - want[i])).toBeLessThanOrEqual(1));
   const first = (await sections(p)).heights;
-  await pull(p, "saved", -100);
+  await pull(p, "keywords", 60);
   const taller = await sections(p);
-  expect(taller.heights).toEqual([first[0] - 100, first[1] + 100, first[2]]);
+  near(taller.heights, [first[0] + 60, first[1] - 60, first[2], first[3]]);
   expect(taller.full).toBe(true);
-  // Between the two lower ones the tags stay.
-  await pull(p, "facet", -20);
-  expect((await sections(p)).heights).toEqual([first[0] - 100, first[1] + 80, first[2] + 20]);
+  // Between two others the tags stay.
+  await pull(p, "saved", -20);
+  near((await sections(p)).heights, [first[0] + 60, first[1] - 80, first[2] + 20, first[3]]);
   await p.load();
   await p.see(MINE);
-  expect((await sections(p)).heights).toEqual([first[0] - 100, first[1] + 80, first[2] + 20]);
+  near((await sections(p)).heights, [first[0] + 60, first[1] - 80, first[2] + 20, first[3]]);
   // Never past three rows of the tags.
-  await pull(p, "saved", -2_000);
+  await pull(p, "keywords", -2_000);
   const least = await sections(p);
   expect(least.heights[0]).toBe(125);
   expect(least.full).toBe(true);
   const again = (name: string) => p.eval((n) => void document.querySelector(`[data-divider=${n}]`)?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })), name);
   await again("saved");
   await again("facet");
-  expect((await sections(p)).heights).toEqual(first);
+  near((await sections(p)).heights, first);
   // No divider beside a folded section; the one under the destinations stays (D132).
   await p.click(head("saved"));
   await p.until(() => ["saved", "facet"].every((n) => document.querySelector<HTMLElement>(`[data-divider=${n}]`)?.hidden));
@@ -290,46 +327,49 @@ const destinations = (p: Page) =>
       rows: Math.min(...[...nav.children].map((e) => (e as HTMLElement).offsetHeight)),
       seen: row !== undefined && row.top >= box.top && row.bottom <= box.bottom,
       panel: (document.getElementById("sidebar") as HTMLElement).scrollTop,
-      tags: (document.getElementById("tags-section") as HTMLElement).offsetHeight,
+      tags: ["tags", "keywords"].reduce((n, s) => n + (document.getElementById(`${s}-section`) as HTMLElement).getBoundingClientRect().height, 0),
     };
   });
 
-browserTest("the divider under the destinations moves height to the tags, and a double-click puts it back (D132)", { engines: ["chrome", "webkit"] }, async (p) => {
+browserTest("the divider under the destinations moves height to the sections, and a double-click puts it back (D132)", { engines: ["chrome", "webkit"] }, async (p) => {
   await saveMine(p);
   const first = await destinations(p);
-  expect(first.height).toBe(164);
-  await pull(p, "tags", -40);
-  expect(await destinations(p)).toMatchObject({ height: 124, rows: 28, tags: first.tags + 40 });
+  expect(first.height).toBe(104);
+  await pull(p, "tags", -14);
+  expect(await destinations(p)).toMatchObject({ height: 90, rows: 28, tags: first.tags + 14 });
   expect((await sections(p)).full).toBe(true);
-  // Two rows and a half at least, all five at most.
+  // Two rows and a half at least, all three at most.
   await pull(p, "tags", -2_000);
-  expect(await destinations(p)).toMatchObject({ height: 82, rows: 28, tags: first.tags + 82 });
+  expect(await destinations(p)).toMatchObject({ height: 82, rows: 28, tags: first.tags + 22 });
   await p.load();
   await p.see(MINE);
   expect((await destinations(p)).height).toBe(82);
   await pull(p, "tags", 2_000);
   expect(await destinations(p)).toEqual(first);
-  await pull(p, "tags", -60);
-  expect((await destinations(p)).height).toBe(104);
+  await pull(p, "tags", -10);
+  expect((await destinations(p)).height).toBe(94);
   await p.eval(() => void document.querySelector("[data-divider=tags]")?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })));
   expect(await destinations(p)).toEqual(first);
 });
 
 browserTest("the shown destination stays in sight in a small block (D132)", { engines: ["chrome", "webkit"] }, async (p) => {
   await saveMine(p);
+  const shown = (to: string) => p.until((s) => document.querySelector(s)?.classList.contains("bg-selected"), nav(to));
   await p.click(nav("settings"));
-  await p.until((s) => document.querySelector(s)?.classList.contains("bg-selected"), nav("settings"));
+  await shown("settings");
   await pull(p, "tags", -2_000);
   expect(await destinations(p)).toMatchObject({ height: 82, seen: true });
-  // After a click on a tag the tree is shown again, at the top of the block.
-  await p.click(tag("工作"));
-  await p.until((s) => document.querySelector(s)?.classList.contains("bg-selected"), nav("tree"));
+  await p.eval((s) => (document.querySelector(s) as HTMLElement).click(), nav("inbox"));
+  await shown("inbox");
   expect((await destinations(p)).seen).toBe(true);
   // A scroll by hand holds while the destination is the same.
-  await p.eval(() => void ((document.getElementById("nav") as HTMLElement).scrollTop = 82));
-  await p.click(tag("開發"));
+  await p.eval(() => void ((document.getElementById("nav") as HTMLElement).scrollTop = 22));
+  await p.click(row(A));
   await p.settle();
-  expect(await p.eval(() => document.getElementById("nav")?.scrollTop)).toBe(82);
+  expect(await p.eval(() => document.getElementById("nav")?.scrollTop)).toBe(22);
+  // With a tag shown there is none.
+  await p.click(tag("工作"));
+  await p.until(() => document.querySelector("#nav .bg-selected") === null);
 });
 
 browserTest("the divider under the destinations goes with folded tags, and works in a short window (D132)", {}, async (p) => {
@@ -345,51 +385,85 @@ browserTest("the divider under the destinations goes with folded tags, and works
   await p.until(() => innerHeight === 420);
   await p.settle();
   expect(await p.eval(() => { const e = document.getElementById("sidebar") as HTMLElement; return e.scrollHeight > e.clientHeight; })).toBe(true);
-  expect((await destinations(p)).height).toBe(164);
-  await pull(p, "tags", -50);
-  expect((await destinations(p)).height).toBe(114);
-  await pull(p, "tags", 30);
-  expect((await destinations(p)).height).toBe(144);
+  expect((await destinations(p)).height).toBe(104);
+  await pull(p, "tags", -14);
+  expect((await destinations(p)).height).toBe(90);
+  await pull(p, "tags", 4);
+  expect((await destinations(p)).height).toBe(94);
   // Another destination scrolls the block, not the panel around it.
   await pull(p, "tags", -2_000);
-  await p.click(nav("flat"));
-  await p.until((s) => document.querySelector(s)?.classList.contains("bg-selected"), nav("flat"));
   const down = await p.eval(() => {
     const panel = document.getElementById("sidebar") as HTMLElement;
-    (document.getElementById("nav") as HTMLElement).scrollTop = 82;
+    (document.getElementById("nav") as HTMLElement).scrollTop = 22;
     panel.scrollTop = panel.scrollHeight;
     return panel.scrollTop;
   });
   expect(down).toBeGreaterThan(0);
-  await p.eval((s) => (document.querySelector(s) as HTMLElement).click(), nav("tree"));
-  await p.until((s) => document.querySelector(s)?.classList.contains("bg-selected"), nav("tree"));
+  await p.eval((s) => (document.querySelector(s) as HTMLElement).click(), nav("inbox"));
+  await p.until((s) => document.querySelector(s)?.classList.contains("bg-selected"), nav("inbox"));
   expect(await p.eval(() => ["nav", "sidebar"].map((id) => document.getElementById(id)?.scrollTop))).toEqual([0, down]);
 });
 
-browserTest("the side panel's keys pass over a folded section, and its first section is the keywords in that view (D121)", {}, async (p) => {
+/// A key without a focused element: WebKit's `press` sends none then, and Chrome's has no F10.
+const key = (p: Page, k: string, shift?: "Shift") =>
+  p.eval((k, s) => void (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { key: k, shiftKey: s, bubbles: true, cancelable: true })), k, shift !== undefined);
+/// Where the side keys are: the row with the focus ring, or the focused saved query.
+const cursor = (p: Page) =>
+  p.eval(() => {
+    const at = document.activeElement as HTMLElement | null;
+    if (at?.dataset.act === "saved") return `saved ${at.dataset.arg}`;
+    const rows = [...document.querySelectorAll<HTMLElement>("#sidebar .ring-focus")];
+    return rows.map((r) => `${r.dataset.act} ${r.dataset.arg ?? ""}`.trim()).join();
+  });
+
+browserTest("the side cursor runs through the open sections and passes over the folded ones (D134)", { engines: ["chrome", "webkit"] }, async (p) => {
   await saveMine(p);
-  await p.click(nav("flat"));
-  await p.until((s) => document.querySelector<HTMLElement>(s)?.innerText === "關鍵字", head("tags"));
-  await p.press("ArrowLeft");
-  const count = await p.eval(() => document.querySelectorAll("#side [data-act=keyword], #side [data-act=toggle_level]").length);
+  const walk = async (k: string) => {
+    await key(p, k);
+    return cursor(p);
+  };
+  await p.click(ROOT);
+  expect(await cursor(p)).toBe("root");
+  expect(await walk("ArrowUp")).toBe("root");
+  expect(await walk("ArrowDown")).toBe("tag 工作");
+  await p.click(tag("閱讀"));
+  expect(await walk("ArrowDown")).toBe("toggle_level 1");
+  expect(await p.text("#head")).toContain("閱讀");
+  expect(await walk("ArrowUp")).toBe("tag 閱讀");
+  await key(p, "ArrowDown");
+  const rows = await p.eval(() => document.querySelectorAll("#keywords > *").length);
+  for (let i = 1; i < rows; i++) await key(p, "ArrowDown");
+  const last = await cursor(p);
+  expect(last).toMatch(/^keyword /);
+  // The cursor only marks: nothing is picked.
+  expect(await p.filters()).toBe('""');
+  expect(await walk("ArrowDown")).toBe("saved mine");
+  expect(await walk("ArrowDown")).toBe("saved mine");
+  expect(await walk("ArrowUp")).toBe(last);
+  await key(p, "ArrowDown");
+  // Past the folded keywords, both ways.
+  await p.click(head("keywords"));
+  await p.click(tag("閱讀"));
+  expect(await walk("ArrowDown")).toBe("saved mine");
+  expect(await walk("ArrowUp")).toBe("tag 閱讀");
+  // With the tree folded, ↑ stops at the first keyword.
+  await p.click(head("keywords"));
+  await p.click(head("tags"));
+  await p.click(keyword("開發"));
+  for (let i = 0; i < 4; i++) await key(p, "ArrowUp");
+  expect(await cursor(p)).toBe("toggle_level 1");
   await p.click(head("saved"));
-  await p.until(() => document.getElementById("saved")?.hidden);
-  for (let i = 0; i <= count; i++) await p.press("ArrowDown");
-  await p.settle();
-  expect(await p.eval(() => (document.activeElement as HTMLElement | null)?.dataset.act)).not.toBe("saved");
-  await p.click(head("saved"));
-  await p.until(() => document.getElementById("saved")?.hidden === false);
-  expect(await p.eval(() => document.querySelector("#hints")?.textContent)).toContain("排除");
-  await p.press("ArrowDown");
-  await p.until(() => (document.activeElement as HTMLElement | null)?.dataset.act === "saved");
+  await p.click(head("tags"));
+  // Nothing below: the cursor stays on the last keyword.
+  for (let i = 0; i < rows + 2; i++) await key(p, "ArrowDown");
+  expect(await cursor(p)).toBe(last);
 });
 
-const level = (n: number) => `#side [data-act=toggle_level][data-arg="${n}"]`;
-const keyword = (name: string) => `#side [data-act=keyword][data-arg="${name}"]`;
+const level = (n: number) => `#keywords [data-act=toggle_level][data-arg="${n}"]`;
 /// The row the keys are on in the keyword list.
 const onRow = (p: Page, selector: string) =>
   p.until((s) => {
-    const rows = document.querySelectorAll("#side .ring-focus");
+    const rows = document.querySelectorAll("#sidebar .ring-focus");
     return rows.length === 1 && rows[0] === document.querySelector(s);
   }, selector);
 /// The names of a level's keywords, in the order shown; none when it is folded.
@@ -403,7 +477,6 @@ const under = (p: Page, n: number) =>
 
 browserTest("a level of the keyword list folds with a click and stays folded after a reload and in a query (D133)", { engines: ["chrome", "webkit"] }, async (p) => {
   await p.ready();
-  await p.click(nav("flat"));
   await p.see(level(1));
   const [first, second] = [await under(p, 1), await under(p, 2)];
   expect(first.length).toBeGreaterThan(1);
@@ -414,14 +487,12 @@ browserTest("a level of the keyword list folds with a click and stays folded aft
   expect([await under(p, 1), await under(p, 2)]).toEqual([[], second]);
   await p.load();
   await p.ready();
-  await p.click(nav("flat"));
   await p.see(level(1));
   expect([await under(p, 1), await under(p, 2)]).toEqual([[], second]);
-  await p.fill("#query", first[0]);
-  await p.until((s) => document.querySelector(s)?.textContent?.includes("查詢結果"), "#head");
+  await p.click(keyword(second[0]));
+  await p.see(chip(second[0]));
   expect(await under(p, 1)).toEqual([]);
-  expect(await p.value("#query")).toBe(first[0]);
-  await p.fill("#query", "");
+  await p.click(CLEAR);
   await p.click(level(1));
   await p.see(keyword(first[0]));
   expect(await under(p, 1)).toEqual(first);
@@ -437,9 +508,9 @@ browserTest("the keys fold, open and pass over the levels of the keyword list (D
       return t.includes(w) && !t.includes(n);
     }, want, not);
   await p.ready();
-  await p.click(nav("flat"));
   await p.see(level(1));
   const [first, second] = [await under(p, 1), await under(p, 2)];
+  await p.click(ROOT);
   await press("ArrowLeft");
   await press("ArrowDown");
   await onRow(p, level(1));
@@ -472,7 +543,7 @@ browserTest("the keys fold, open and pass over the levels of the keyword list (D
   await p.see(keyword(first[0]));
   await onRow(p, level(1));
   await press("ArrowRight");
-  await p.until(() => document.querySelector("#side .ring-focus") === null);
+  await p.until(() => document.querySelector("#sidebar .ring-focus") === null);
   await press("ArrowLeft");
   await onRow(p, level(1));
   // Enter and ⇧Enter fold and open it and leave the query alone.
@@ -480,7 +551,7 @@ browserTest("the keys fold, open and pass over the levels of the keyword list (D
   await p.gone(keyword(first[0]));
   await press("Enter", "Shift");
   await p.see(keyword(first[0]));
-  expect(await p.value("#query")).toBe("");
+  expect(await p.filters()).toBe('""');
   // Folding the level the cursor is in leaves no hidden keyword for the keys.
   await press("ArrowDown");
   await onRow(p, keyword(first[0]));
@@ -493,23 +564,25 @@ browserTest("the keys fold, open and pass over the levels of the keyword list (D
 
 browserTest("a keyword picked in the phone layout gives its heading the cursor when its level is folded (D133)", {}, async (p) => {
   await p.ready();
-  await p.click(nav("flat"));
   await p.see(level(1));
   const name = (await under(p, 1))[0];
   await p.click(level(1));
   await p.gone(keyword(name));
   await p.resize(400, 800);
   await p.gone("#side");
+  await p.click("[data-act=tab][data-arg=search]");
   await p.click(`[data-act=keyword][data-arg="${name}"]`);
   await p.until((n) => document.querySelector<HTMLInputElement>("#query")?.value === n, name);
   await p.resize(1440, 900);
   await p.see(level(1));
+  await p.click(ROOT);
   await p.press("ArrowLeft");
+  await p.press("ArrowDown");
   await onRow(p, level(1));
   expect(await p.has(keyword(name))).toBe(false);
   await p.press("Enter");
   await p.see(keyword(name));
-  expect(await p.value("#query")).toBe(name);
+  expect(await p.filters()).toBe(`${name} ""`);
 });
 
 browserTest("the tag tree keeps its height in a zoomed window, and the whole left panel can be reached (D118)", {}, async (p) => {
@@ -529,7 +602,7 @@ browserTest("the tag tree keeps its height in a zoomed window, and the whole lef
     await p.until((w) => innerWidth === w, width);
     const seen = await p.eval(() => {
       const panel = (document.getElementById("sidebar") as HTMLElement).getBoundingClientRect();
-      const reached = ["side", "saved", "facet"].map((id) => {
+      const reached = ["side", "keywords", "saved", "facet"].map((id) => {
         const last = document.getElementById(id)?.lastElementChild as Element;
         last.scrollIntoView({ block: "nearest" });
         const r = last.getBoundingClientRect();
@@ -538,13 +611,13 @@ browserTest("the tag tree keeps its height in a zoomed window, and the whole lef
       });
       const height = (id: string) => (document.getElementById(id) as HTMLElement).offsetHeight;
       const row = Math.min(...[...document.querySelectorAll<HTMLElement>("#side [data-act=tag]")].map((e) => e.offsetHeight));
-      return { row, tree: height("side"), lists: Math.min(height("saved"), height("facet")), reached };
+      return { row, tree: Math.min(height("side"), height("keywords")), lists: Math.min(height("saved"), height("facet")), reached };
     });
     expect(seen.row).toBe(28);
     // Three rows each, under the heading.
     expect(seen.tree).toBeGreaterThanOrEqual(90);
     expect(seen.lists).toBeGreaterThanOrEqual(90);
-    expect(seen.reached).toEqual([true, true, true]);
+    expect(seen.reached).toEqual([true, true, true, true]);
   }
 });
 
@@ -594,4 +667,347 @@ browserTest("the panel buttons sit in the top bar and open and close their panel
 browserTest("the token page has no panel buttons (D119)", { token: false }, async (p) => {
   await p.see("#token");
   expect(await p.eval(() => [...document.querySelectorAll<HTMLElement>("[data-act^=toggle_]")].map((b) => b.offsetWidth))).toEqual([0, 0]);
+});
+
+/// What the list shows: folder rows with their count, then how many bookmarks.
+const listed = (p: Page) =>
+  p.eval(() => [
+    ...[...document.querySelectorAll<HTMLElement>("#list [data-act=folder]")].map((f) => f.innerText.replace(/\s+/g, " ").trim()),
+    document.querySelectorAll("#list [data-act=row]").length,
+  ].join(", "));
+const counts = (p: Page, ...rows: string[]) =>
+  p.eval((r) => r.map((s) => (document.querySelector<HTMLElement>(s)?.innerText ?? "gone").trim().split(/\s+/).at(-1)), rows);
+/// The path in the header, without the count.
+const path = (p: Page) => p.eval(() => [...document.querySelectorAll<HTMLElement>("#head .text-title")].map((e) => e.innerText).join("/"));
+
+// The fake account: 40 bookmarks with tags, 4 per tag set, and 6 without.
+browserTest("root shows the top level, then everything; a place has breadcrumbs that lead back (D134)", { engines: ["chrome", "webkit"] }, async (p) => {
+  await p.ready();
+  expect(await p.eval(() => [...document.querySelectorAll<HTMLElement>("[data-act=nav]")].map((e) => e.dataset.arg))).toEqual(["inbox", "health", "settings"]);
+  expect(await listed(p)).toBe("工作 4, 工具 4, 生活 4, 開發 24, 閱讀 12, 0");
+  expect(await path(p)).toBe("");
+  expect(await p.text("#head")).not.toContain("個書籤");
+  expect(await counts(p, ROOT)).toEqual(["46"]);
+  await p.click(list(true));
+  await p.shows("#head", "46 個書籤");
+  // Untagged ones too, and tags in full.
+  await p.see(row(A));
+  // The switch is kept on this device; the place is not.
+  await p.click(tag("開發"));
+  await p.load();
+  await p.ready();
+  await p.shows("#head", "46 個書籤");
+  await p.click(list(false));
+  await p.eval((s) => document.querySelector(s)?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })), '#list [data-act=folder][data-arg="開發"]');
+  await p.shows("#head", "開發");
+  expect(await path(p)).toBe("root/開發");
+  await p.click("#head [data-act=crumb]");
+  await p.until(() => document.querySelector("#head [data-act=crumb]") === null);
+  expect(await listed(p)).toBe("工作 4, 工具 4, 生活 4, 開發 24, 閱讀 12, 0");
+  // The root folds like a tag, and opens for a place picked elsewhere.
+  await p.click(`${ROOT} [data-act=toggle]`);
+  await p.gone(tag("開發"));
+  expect(await path(p)).toBe("");
+  await p.click(list(true));
+  await p.click(`${row(1040)} [data-act=chip]`);
+  await p.see(tag("開發/rust"));
+  expect(await path(p)).toBe("root/開發/rust");
+  await p.click(ROOT);
+  await p.until(() => document.querySelector("#head [data-act=crumb]") === null);
+});
+
+browserTest("place, keywords and text stack, each clears alone, and the switch does not move by itself (D134)", { engines: ["chrome", "webkit"] }, async (p) => {
+  await p.ready();
+  await p.click(keyword("rust"));
+  await p.see(chip("rust"));
+  expect(await p.filters()).toBe('rust ""');
+  expect(await listed(p)).toBe("開發 16, 閱讀 4, 0");
+  expect(await counts(p, ROOT, tag("開發"), tag("工作"))).toEqual(["16", "16", "gone"]);
+  await p.shows("#context", "含子 tag 共 16 個書籤");
+  // The place stacks on it; its keyword counts are within it, the tree's are not.
+  await p.click(tag("閱讀"));
+  await p.shows("#context", "含子 tag 共 4 個書籤");
+  expect(await listed(p)).toBe("書 4, 0");
+  expect(await counts(p, ROOT, tag("開發"), keyword("rust"), keyword("wasm"))).toEqual(["16", "16", "4", "0"]);
+  // A place the filters leave nothing stays with 0.
+  await p.click(ROOT);
+  await p.click(keyword("rust"));
+  await p.click(tag("工作"));
+  await p.click(keyword("rust"));
+  await p.shows("#list", "工作 裡沒有書籤符合");
+  expect(await counts(p, tag("工作"))).toEqual(["0"]);
+  await p.click("#list [data-act=clear_filters]");
+  expect(await path(p)).toBe("root/工作");
+  expect(await p.filters()).toBe('""');
+  // Text, on the title here.
+  await p.click(tag("開發"));
+  await p.fill("#query", "範例書籤 1");
+  await p.shows("#context", "個書籤");
+  await p.click("[data-act=exact][data-arg=on]");
+  const exact = await p.text("#context");
+  await p.click("[data-act=subtree][data-arg=on]");
+  await p.until(() => document.querySelector("#context")?.textContent === "");
+  await p.click(keyword("wasm"));
+  await p.see(chip("wasm"));
+  expect(await p.filters()).toBe('wasm "範例書籤 1"');
+  const titles = await p.eval(() => [...document.querySelectorAll<HTMLElement>("#list [data-act=row]")].map((r) => r.innerText.split("\n")[0]));
+  expect(titles).toEqual(["範例書籤 11", "範例書籤 10", "範例書籤 1"]);
+  expect(exact).toContain("含子 tag 共");
+  // Both switches are kept.
+  await p.load();
+  await p.ready();
+  expect(await p.eval(() => [...document.querySelectorAll<HTMLElement>("[aria-pressed=true]")].map((e) => e.innerText))).toEqual(["精確", "含子標籤"]);
+  expect(await p.filters()).toBe('""');
+});
+
+browserTest("a keyword is in one of three groups, picked in the list and changed on its chip (D134)", { engines: ["chrome", "webkit"] }, async (p) => {
+  await p.ready();
+  await p.click(list(true));
+  const total = async (n: number) => {
+    await p.shows("#head", `${n} 個書籤`);
+  };
+  await p.click(keyword("wasm"));
+  await total(8);
+  await p.click(keyword("async"));
+  await total(0);
+  await group(p, "wasm", "any");
+  await group(p, "async", "any");
+  await total(12);
+  await p.click(keyword("rust"));
+  await total(12);
+  expect(await p.filters()).toBe('|wasm |async rust ""');
+  await p.click(keyword("rust"), ["Shift"]);
+  await total(0);
+  expect(await p.filters()).toBe('|wasm |async -rust ""');
+  // The menu marks the group; the same one again changes nothing.
+  await p.click(chip("wasm"));
+  expect(await p.eval(() => [...document.querySelectorAll("#menu [aria-checked=true]")].map((e) => (e as HTMLElement).dataset.arg))).toEqual(["any"]);
+  await p.click("#menu [data-arg=any]");
+  expect(await p.filters()).toBe('|wasm |async -rust ""');
+  // A click in the list takes it out, whatever its group.
+  await p.click(keyword("rust"));
+  await total(12);
+  await p.click(keyword("async"));
+  await total(8);
+  expect(await p.filters()).toBe('|wasm ""');
+  await group(p, "wasm", "none");
+  await total(46);
+  // × takes one out, and the box's ✕ all.
+  await p.click(keyword("wasm"));
+  await p.click(keyword("rust"));
+  await p.click('#chips [data-act=chip_drop][data-arg="wasm"]');
+  await total(16);
+  await p.click(CLEAR);
+  await total(46);
+  expect(await p.has("#chips [data-chip]")).toBe(false);
+});
+
+browserTest("chips that find no room go behind +N, and work there (D134)", { engines: ["chrome", "webkit"] }, async (p) => {
+  await p.ready();
+  const names = ["工作", "工具", "生活", "開發", "閱讀", "rust", "web", "待讀", "書", "書籤", "會議", "食譜"];
+  for (const n of names) await p.click(keyword(n), ["Shift"]);
+  await p.see("#chips-more");
+  const state = () =>
+    p.eval(() => {
+      const all = [...document.querySelectorAll<HTMLElement>("#chips [data-chip]")];
+      const bar = document.getElementById("search") as HTMLElement;
+      return {
+        shown: all.filter((c) => !c.hidden).length,
+        more: Number((document.getElementById("chips-more") as HTMLElement).textContent),
+        text: (document.getElementById("query") as HTMLElement).offsetWidth,
+        fits: bar.scrollWidth <= bar.clientWidth && (document.querySelector("header") as HTMLElement).scrollWidth <= innerWidth,
+      };
+    });
+  const at = await state();
+  expect(at.shown + at.more).toBe(12);
+  expect(at.more).toBeGreaterThan(0);
+  expect(at.shown).toBeGreaterThan(3);
+  expect(at.text).toBeGreaterThanOrEqual(140);
+  expect(at.fits).toBe(true);
+  await p.click("#chips-more");
+  await p.until((n) => document.querySelectorAll("#chip-more [data-chip]").length === n, at.more);
+  await p.click('#chip-more [data-act=chip_menu][data-arg="食譜"]');
+  await p.click("#menu [data-arg=include]");
+  await p.gone("#menu");
+  expect((await p.filters()).endsWith('食譜 ""')).toBe(true);
+  await p.click('#chip-more [data-act=chip_drop][data-arg="食譜"]');
+  await p.until((n) => document.querySelectorAll("#chip-more [data-chip]").length === n, at.more - 1);
+  await p.click("#status");
+  await p.gone("#chip-more > *");
+});
+
+browserTest("the bar stays inside a narrow window, chips and all (D134)", {}, async (p) => {
+  await p.ready();
+  for (const n of ["rust", "web", "待讀"]) await p.click(keyword(n));
+  for (const width of [701, 960, 1200]) {
+    await p.resize(width, 700);
+    await p.until((w) => innerWidth === w, width);
+    await p.settle();
+    expect(await p.eval(() => {
+      const bar = document.getElementById("search") as HTMLElement;
+      return [bar.scrollWidth <= bar.clientWidth, (document.querySelector("header") as HTMLElement).scrollWidth <= innerWidth, document.querySelectorAll("#chips [data-chip]:not([hidden])").length + Number(document.getElementById("chips-more")?.textContent ?? 0) >= 3];
+    })).toEqual([true, true, true]);
+  }
+});
+
+browserTest("typing offers keywords; one becomes a chip, or the text stays (D134)", { engines: ["chrome", "webkit"] }, async (p) => {
+  const offers = () => p.eval(() => [...document.querySelectorAll<HTMLElement>("#suggest [data-act=suggest]")].map((e) => e.innerText.replace(/\s+/g, " ").trim()));
+  await p.ready();
+  await p.fill("#query", "w");
+  await p.see("#suggest [data-act=suggest]");
+  expect(await offers()).toEqual(["wasm 8", "web 8"]);
+  await key(p, "ArrowDown");
+  await key(p, "ArrowDown");
+  await key(p, "Enter");
+  await p.see(chip("web"));
+  expect(await p.filters()).toBe('web ""');
+  expect(await p.eval(() => document.activeElement?.id)).toBe("query");
+  // Picked ones are left out, and the count is what a pick would leave.
+  await p.fill("#query", "s");
+  await p.see("#suggest [data-act=suggest]");
+  expect(await offers()).toEqual(["css 4", "async 0", "rust 0", "wasm 0"]);
+  await p.click('#suggest [data-arg="css"]');
+  await p.see(chip("css"));
+  expect(await p.filters()).toBe('web css ""');
+  expect(await p.eval(() => document.activeElement?.id)).toBe("query");
+  // None marked: Enter keeps the text. Esc closes the offer, then clears everything.
+  await p.fill("#query", "rust");
+  await p.see("#suggest [data-act=suggest]");
+  await key(p, "Enter");
+  await p.gone("#suggest > *");
+  await p.idle();
+  expect(await p.filters()).toBe('web css "rust"');
+  await p.fill("#query", "rus");
+  await p.see("#suggest [data-act=suggest]");
+  await key(p, "Escape");
+  await p.gone("#suggest > *");
+  expect(await p.filters()).toBe('web css "rus"');
+  await key(p, "Escape");
+  await p.idle();
+  expect(await p.filters()).toBe('""');
+  // Nothing in the text has a meaning of its own.
+  await p.fill("#query", '-rust "a|b');
+  await p.idle();
+  await p.shows("#list", "沒有書籤符合搜尋列的條件");
+});
+
+browserTest("a chip works from the keyboard (D134)", {}, async (p) => {
+  await p.ready();
+  await p.click(keyword("rust"));
+  await p.click(keyword("wasm"));
+  await p.click("#query");
+  const at = () => p.eval(() => { const e = document.activeElement as HTMLElement; return `${e.dataset.act} ${e.dataset.arg}`; });
+  // Past the two halves of 模糊 / 精確.
+  for (let i = 0; i < 3; i++) await p.press("Tab");
+  expect(await at()).toBe("chip_menu rust");
+  await p.press("ArrowDown");
+  await p.see("#menu");
+  await p.press("ArrowDown");
+  await p.press("Enter");
+  await p.gone("#menu");
+  expect(await p.filters()).toBe('|rust wasm ""');
+  expect(await at()).toBe("chip_menu rust");
+  await p.press("Tab");
+  expect(await at()).toBe("chip_drop rust");
+  await p.press("Enter");
+  await p.idle();
+  expect(await p.filters()).toBe('wasm ""');
+  expect(await p.eval(() => document.activeElement?.id)).toBe("query");
+});
+
+browserTest("a keyword picked in the Inbox, health or settings opens the one view; a chip's change stays (D134)", {}, async (p) => {
+  await p.ready();
+  await p.click(nav("inbox"));
+  await p.see(row(A));
+  await p.click(keyword("rust"));
+  await p.until(() => document.querySelector("#nav .bg-selected") === null);
+  expect(await path(p)).toBe("");
+  // In the Inbox the keywords and the text filter.
+  await p.click(nav("inbox"));
+  await p.shows("#list", "沒有符合的書籤");
+  expect(await p.text("#list")).not.toContain("收件匣是空的");
+  await group(p, "rust", "exclude");
+  await p.see(row(A));
+  expect(await p.has(nav("inbox") + ".bg-selected")).toBe(true);
+  await p.fill("#query", "deno");
+  await p.until(() => document.querySelectorAll("#list [data-act=row]").length === 1);
+  await p.click(CLEAR);
+  for (const to of ["health", "settings"]) {
+    await p.click(nav(to));
+    await p.gone("#list");
+    await p.click(keyword("rust"));
+    await p.see("#list");
+    await p.see(chip("rust"));
+    await p.click(CLEAR);
+  }
+});
+
+browserTest("a tag dropped on root goes to the top level (D48, D134)", {}, async (p) => {
+  await p.ready();
+  await p.click(`${tag("開發")} [data-act=toggle]`);
+  await p.drag(tag("開發/web"), ROOT);
+  await p.see(tag("web"));
+  await p.until(() => window.fakeRaindrop.items().some((i) => i.tags.includes("web/css")));
+  await p.click(tag("開發"));
+  await p.see(tag("開發/rust"));
+  await p.drag(tag("開發/rust"), "#head [data-drop=root]");
+  await p.see(tag("rust"));
+});
+
+browserTest("the pivot takes the tree's place, and Esc leaves it for root (D134)", { engines: ["chrome", "webkit"] }, async (p) => {
+  await p.ready();
+  await p.eval((s) => {
+    const el = document.querySelector(s) as Element;
+    const { x, y } = el.getBoundingClientRect();
+    el.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: x + 20, clientY: y + 8 }));
+  }, keyword("rust"));
+  await p.click("#menu [data-arg=pivot]");
+  await p.see("#side [data-act=pivot]");
+  expect(await path(p)).toBe("root/彙整 · rust");
+  expect(await p.has(keyword("wasm"))).toBe(true);
+  await p.click(keyword("wasm"));
+  await p.see(chip("wasm"));
+  expect(await path(p)).toBe("root/彙整 · rust");
+  await key(p, "Escape");
+  await key(p, "Escape");
+  await p.idle();
+  expect(await p.filters()).toBe('""');
+  // The new list's row highlight goes first again (D78).
+  await key(p, "Escape");
+  await key(p, "Escape");
+  await p.see(ROOT);
+  expect(await path(p)).toBe("");
+});
+
+browserTest("a folded collections heading names the chosen one, and a list it empties leads out (D134)", {}, async (p) => {
+  await p.ready();
+  await p.click(head("facet"));
+  await p.click('[data-act=collection][data-arg="2001"]');
+  await p.click(head("facet"));
+  await p.shows(head("facet"), "開發");
+  // Clearing the filters keeps the collection.
+  await p.click(keyword("rust"));
+  await p.click(CLEAR);
+  await p.shows(head("facet"), "開發");
+  await p.click(nav("inbox"));
+  await p.shows("#list", "「開發」這個收藏集裡沒有符合的書籤");
+  await p.click("#list [data-act=collection]");
+  await p.see(row(A));
+});
+
+browserTest("a text search is shown and cleared after the window is narrowed to the phone layout (D134)", {}, async (p) => {
+  await p.ready();
+  await p.click(keyword("rust"));
+  await p.fill("#query", "範例");
+  await p.idle();
+  await p.eval(() => (document.activeElement as HTMLElement).blur());
+  await p.resize(400, 800);
+  await p.shows("#p-body", "文字：「範例」");
+  expect(await p.value("#query")).toBe("rust");
+  await p.click("[data-act=clear_text]");
+  await p.until(() => !document.querySelector<HTMLElement>("#p-body")?.innerText.includes("文字："));
+  await p.resize(1440, 900);
+  await p.see(chip("rust"));
+  expect(await p.filters()).toBe('rust ""');
+  expect(await path(p)).toBe("");
 });

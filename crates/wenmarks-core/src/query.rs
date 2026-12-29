@@ -13,6 +13,9 @@
 //! | `-t`, `+t` | exclude, explicit include |
 //! | `(untagged)` | the Inbox, exact term only |
 //!
+//! The one view (D134) keeps its three groups of keywords in this grammar: `rust wasm|async -待讀`.
+//! The first OR term of plain keywords is the 任一 group, `wasm|` a group of one ([`chips`]).
+//!
 //! Matching folds case with full Unicode folding; tags are stored case sensitive.
 
 use roaring::RoaringBitmap;
@@ -77,102 +80,162 @@ pub enum Mark {
     #[default]
     None,
     Include,
+    /// One of the 任一 group: a bookmark needs at least one of them (D134).
+    Any,
     Exclude,
 }
 
-/// The folded keyword of a plain keyword term (`k`, `+k`, `-k`) with its mark; `None` for any
-/// other term (paths, fragments, OR, `(untagged)`).
-fn keyword_term(t: &str) -> Option<(String, Mark)> {
-    let (mark, body) = match t.strip_prefix('-') {
-        Some(b) => (Mark::Exclude, b),
-        None => (Mark::Include, t.strip_prefix('+').unwrap_or(t)),
-    };
-    if body == UNTAGGED
-        || split_esc(body, SEP).len() != 1
-        || split_esc(body, '|').len() != 1
-        || body.is_empty()
-    {
-        return None;
-    }
-    Some((fold(&unescape(body)), mark))
+/// What the three groups of the one view (D134) make of a term.
+enum Term {
+    /// A plain keyword as written, included or excluded.
+    Keyword(String, Mark),
+    /// The 任一 group: the first OR term of plain keywords. `wasm|` is a group of one.
+    Any(Vec<String>),
+    /// Any other term: paths, fragments, `(untagged)`, a second OR term.
+    Other,
 }
 
-/// The keywords the query names as plain terms, folded, with their marks; the last term wins.
-/// An unparsable query names none.
-pub fn marks(q: &str) -> Vec<(String, Mark)> {
-    let mut out: Vec<(String, Mark)> = Vec::new();
-    for (t, _) in split(q).unwrap_or_default() {
-        if let Some((k, m)) = keyword_term(&t) {
-            out.retain(|(x, _)| x != &k);
-            out.push((k, m));
+/// The keyword an alternative names; `None` for a path, a fragment, `(untagged)` or nothing.
+fn plain(a: &str) -> Option<String> {
+    (!a.is_empty() && a != UNTAGGED && split_esc(a, SEP).len() == 1).then(|| unescape(a))
+}
+
+/// Every term with its text as written.
+fn read(q: &str) -> Result<Vec<(Term, String)>, QueryError> {
+    let mut grouped = false;
+    Ok(split(q)?
+        .into_iter()
+        .map(|(t, raw)| {
+            let body = t.strip_prefix(['-', '+']).unwrap_or(&t);
+            let alts = split_esc(body, '|');
+            let term = if alts.len() == 1 {
+                let mark = if t.starts_with('-') {
+                    Mark::Exclude
+                } else {
+                    Mark::Include
+                };
+                plain(body).map(|k| Term::Keyword(k, mark))
+            } else if grouped || t.starts_with('-') {
+                None
+            } else {
+                let named = alts.iter().filter(|a| !a.is_empty());
+                let names: Option<Vec<String>> = named.map(|a| plain(a)).collect();
+                names.filter(|n| !n.is_empty()).map(Term::Any)
+            };
+            grouped |= matches!(term, Some(Term::Any(_)));
+            (term.unwrap_or(Term::Other), raw)
+        })
+        .collect())
+}
+
+/// One term of the query as the search box shows it (D134).
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Chip {
+    /// The keyword, or for a term the groups cannot say, the term as written.
+    pub name: String,
+    pub mark: Mark,
+    /// A keyword, whose group can change. Any other term can only be dropped ([`drop_term`]).
+    pub plain: bool,
+}
+
+/// The query as chips, in its order. An unparsable query has none.
+pub fn chips(q: &str) -> Vec<Chip> {
+    let chip = |name, mark, plain| Chip { name, mark, plain };
+    let mut out = Vec::new();
+    for (term, raw) in read(q).unwrap_or_default() {
+        match term {
+            Term::Keyword(k, m) => out.push(chip(k, m, true)),
+            Term::Any(names) => out.extend(names.into_iter().map(|k| chip(k, Mark::Any, true))),
+            Term::Other if raw.starts_with('-') => out.push(chip(raw, Mark::Exclude, false)),
+            Term::Other => out.push(chip(raw, Mark::Include, false)),
         }
     }
     out
 }
 
-/// The query with keyword `name` set to `mark` (spec §8.2): every plain term for it is dropped,
-/// then `name` or `-name` is appended unless `mark` is `None`. Other terms keep their text. A query
-/// with an open quote is returned unchanged.
-pub fn set_keyword(q: &str, name: &str, mark: Mark) -> String {
+/// The query without the terms written as `term`.
+pub fn drop_term(q: &str, term: &str) -> String {
     let Ok(terms) = split(q) else {
+        return q.to_string();
+    };
+    let kept: Vec<String> = terms
+        .into_iter()
+        .map(|(_, raw)| raw)
+        .filter(|raw| raw != term)
+        .collect();
+    kept.join(" ")
+}
+
+/// The keywords the query names in one of the groups, folded, with their marks; the last term wins.
+/// An unparsable query names none.
+pub fn marks(q: &str) -> Vec<(String, Mark)> {
+    let mut out: Vec<(String, Mark)> = Vec::new();
+    for c in chips(q).into_iter().filter(|c| c.plain) {
+        let k = fold(&c.name);
+        out.retain(|(x, _)| x != &k);
+        out.push((k, c.mark));
+    }
+    out
+}
+
+/// The 任一 group as a term.
+fn any_term(names: &[String]) -> String {
+    let terms: Vec<String> = names.iter().map(|n| format_term(&[n])).collect();
+    match &terms[..] {
+        [one] => format!("{one}|"),
+        _ => terms.join("|"),
+    }
+}
+
+/// The query with keyword `name` set to `mark` (spec §8.2, D134): it leaves the group it is in, and
+/// takes that place in its new one, or the end. Other terms keep their text. A query with an open
+/// quote is returned unchanged.
+pub fn set_keyword(q: &str, name: &str, mark: Mark) -> String {
+    let Ok(terms) = read(q) else {
         return q.to_string();
     };
     let key = fold(name);
-    let mut kept: Vec<String> = terms
-        .into_iter()
-        .filter(|(t, _)| keyword_term(t).is_none_or(|(k, _)| k != key))
-        .map(|(_, raw)| raw)
-        .collect();
+    let mut kept: Vec<(Term, String)> = Vec::new();
+    let mut at = None;
+    for (term, raw) in terms {
+        match term {
+            Term::Keyword(k, _) if fold(&k) == key => {
+                at.get_or_insert(kept.len());
+            }
+            Term::Any(mut names) if names.iter().any(|n| fold(n) == key) => {
+                names.retain(|n| fold(n) != key);
+                if names.is_empty() {
+                    at.get_or_insert(kept.len());
+                } else {
+                    let raw = any_term(&names);
+                    kept.push((Term::Any(names), raw));
+                }
+            }
+            term => kept.push((term, raw)),
+        }
+    }
+    let at = at.unwrap_or(kept.len());
     let term = format_term(&[name]);
     match mark {
         Mark::None => {}
-        Mark::Include => kept.push(term),
-        Mark::Exclude => kept.push(format!("-{term}")),
-    }
-    kept.join(" ")
-}
-
-/// The folded path of an included rooted term (`a/b`, `+a/b`, `a/`); `None` for any other term.
-fn rooted_term(t: &str) -> Option<Vec<String>> {
-    let body = t.strip_prefix('+').unwrap_or(t);
-    if body.starts_with('-')
-        || body.starts_with("*/")
-        || split_esc(body, SEP).len() < 2
-        || split_esc(body, '|').len() != 1
-    {
-        return None;
-    }
-    let p: Vec<String> = term_path(body).iter().map(|s| fold(s)).collect();
-    (!p.is_empty()).then_some(p)
-}
-
-/// The query with the rooted term for `segs` toggled (D38, a tag chip in the keyword view): every
-/// included rooted term for it is dropped, or, when there was none, `a/b` (`a/` for one segment)
-/// is appended. Other terms keep their text. A query with an open quote is returned unchanged.
-pub fn toggle_path<S: AsRef<str>>(q: &str, segs: &[S]) -> String {
-    let Ok(terms) = split(q) else {
-        return q.to_string();
-    };
-    let want: Vec<String> = segs.iter().map(|s| fold(s.as_ref())).collect();
-    let before = terms.len();
-    let mut kept: Vec<String> = terms
-        .into_iter()
-        .filter(|(t, _)| rooted_term(t).as_ref() != Some(&want))
-        .map(|(_, raw)| raw)
-        .collect();
-    if kept.len() == before {
-        let mut term = format_term(segs);
-        if segs.len() == 1 {
-            let at = if term.ends_with('"') {
-                term.len() - 1
-            } else {
-                term.len()
-            };
-            term.insert(at, '/');
+        Mark::Include => kept.insert(at, (Term::Other, term)),
+        Mark::Exclude => kept.insert(at, (Term::Other, format!("-{term}"))),
+        Mark::Any => {
+            let group = kept.iter_mut().find_map(|(term, raw)| match term {
+                Term::Any(names) => Some((names, raw)),
+                _ => None,
+            });
+            match group {
+                Some((names, raw)) => {
+                    names.push(name.to_string());
+                    *raw = any_term(names);
+                }
+                None => kept.insert(at, (Term::Other, any_term(&[name.to_string()]))),
+            }
         }
-        kept.push(term);
     }
-    kept.join(" ")
+    let raws: Vec<String> = kept.into_iter().map(|(_, raw)| raw).collect();
+    raws.join(" ")
 }
 
 /// A path as one query term: escapes `|`, `,` and a leading `-`, `+`, `*`, `(`; quotes whitespace.
@@ -466,6 +529,8 @@ mod tests {
                 ("rust".to_string(), Include),
                 ("async".to_string(), Exclude),
                 ("tools".to_string(), Include),
+                ("a".to_string(), Any),
+                ("b".to_string(), Any),
             ]
         );
         assert_eq!(
@@ -591,23 +656,75 @@ mod tests {
         assert_eq!(format_term(&["-x"]), "\\-x");
     }
 
+    /// The three groups of the one view (D134): 必須, 任一 and 排除, in the existing grammar.
     #[test]
-    fn toggle_path_adds_and_drops_the_rooted_term() {
-        assert_eq!(toggle_path("async", &["開發", "rust"]), "async 開發/rust");
-        assert_eq!(toggle_path("async +開發/Rust", &["開發", "rust"]), "async");
+    fn keyword_groups() {
+        use Mark::*;
+        // 任一: the first is written `wasm|`, the others join it.
+        assert_eq!(set_keyword("rust", "wasm", Any), "rust wasm|");
         assert_eq!(
-            toggle_path("-開發/rust", &["開發", "rust"]),
-            "-開發/rust 開發/rust"
+            set_keyword("rust wasm| x", "async", Any),
+            "rust wasm|async x"
         );
+        assert_eq!(set_keyword("", "my tag", Any), "\"my tag\"|");
+        assert_eq!(set_keyword("\"my tag\"|", "a|b", Any), "\"my tag\"|a\\|b");
+        // A keyword changes its group where it stands, and is in one group only.
+        assert_eq!(set_keyword("a rust b", "rust", Exclude), "a -rust b");
+        assert_eq!(set_keyword("a rust b", "Rust", Any), "a Rust| b");
+        assert_eq!(set_keyword("a rust b x|y", "rust", Any), "a b x|y|rust");
+        assert_eq!(set_keyword("a x|y|z b", "y", Include), "a x|z b y");
+        assert_eq!(set_keyword("a x| b", "x", Include), "a x b");
+        assert_eq!(set_keyword("a x|y b", "X", None), "a y| b");
+        assert_eq!(set_keyword("a x| b", "x", None), "a b");
+        // The second OR term and one with a path are kept as they are.
+        assert_eq!(set_keyword("a|b c|d", "c", None), "a|b c|d");
+        assert_eq!(set_keyword("a/b|c", "c", Any), "a/b|c c|");
+    }
+
+    #[test]
+    fn chips_say_every_term() {
+        use Mark::*;
+        let got = |q: &str| -> Vec<(String, Mark, bool)> {
+            chips(q)
+                .into_iter()
+                .map(|c| (c.name, c.mark, c.plain))
+                .collect()
+        };
+        let want = |v: &[(&str, Mark, bool)]| -> Vec<(String, Mark, bool)> {
+            v.iter().map(|(n, m, p)| (n.to_string(), *m, *p)).collect()
+        };
         assert_eq!(
-            toggle_path("*/開發/rust", &["開發", "rust"]),
-            "*/開發/rust 開發/rust"
+            got("rust wasm|\"my tag\" -待讀 +Tools a\\,b"),
+            want(&[
+                ("rust", Include, true),
+                ("wasm", Any, true),
+                ("my tag", Any, true),
+                ("待讀", Exclude, true),
+                ("Tools", Include, true),
+                ("a,b", Include, true),
+            ])
         );
-        assert_eq!(toggle_path("", &["工作"]), "工作/");
-        assert_eq!(toggle_path("工作 工作/", &["工作"]), "工作");
-        assert_eq!(toggle_path("", &["read later"]), "\"read later/\"");
-        assert_eq!(toggle_path("\"read later/\"", &["read later"]), "");
-        assert_eq!(toggle_path("\"open", &["a"]), "\"open");
+        assert_eq!(got("wasm|"), want(&[("wasm", Any, true)]));
+        // What the three groups cannot say stays one chip with the term as written.
+        assert_eq!(
+            got("a|b c|d a/b -\"x y/z\" */x/y (untagged) -a|b a/b|c |"),
+            want(&[
+                ("a", Any, true),
+                ("b", Any, true),
+                ("c|d", Include, false),
+                ("a/b", Include, false),
+                ("-\"x y/z\"", Exclude, false),
+                ("*/x/y", Include, false),
+                ("(untagged)", Include, false),
+                ("-a|b", Exclude, false),
+                ("a/b|c", Include, false),
+                ("|", Include, false),
+            ])
+        );
+        assert!(got("\"open").is_empty() && got("  ").is_empty());
+        assert_eq!(drop_term("rust a/b -c|d a/b", "a/b"), "rust -c|d");
+        assert_eq!(drop_term("rust -\"x y/z\"", "-\"x y/z\""), "rust");
+        assert_eq!(drop_term("\"open", "x"), "\"open");
     }
 
     fn gen_query(pool: &Pool, picks: &[(u8, usize, bool)]) -> String {
@@ -673,6 +790,32 @@ mod tests {
                 let q = gen_query(&pool, &picks);
                 prop_assert_eq!(query(&pool, &q).unwrap(), brute.query(&q), "query {}", q);
             }
+        }
+
+        /// Picks in any order give what the three groups say: every 必須, one 任一 if any, no 排除.
+        #[test]
+        fn groups_equal_linear_scan(seed in 1u64..10_000, n in 0usize..200, picks in prop::collection::vec((0usize..7, 0u8..4), 0..12)) {
+            let vocab = ["dev", "web", "Tools", "I/O", "read later", "topic", "nope"];
+            let pool = Pool::load(synthetic(n, seed), []);
+            let mut q = String::new();
+            let mut held = std::collections::BTreeMap::new();
+            for (i, m) in picks {
+                let mark = [Mark::None, Mark::Include, Mark::Any, Mark::Exclude][m as usize];
+                q = set_keyword(&q, vocab[i], mark);
+                if mark == Mark::None { held.remove(vocab[i]); } else { held.insert(vocab[i], mark); }
+            }
+            let of = |m: Mark| -> Vec<String> { held.iter().filter(|(_, x)| **x == m).map(|(k, _)| fold(k)).collect() };
+            let (must, any, not) = (of(Mark::Include), of(Mark::Any), of(Mark::Exclude));
+            let want: RoaringBitmap = pool.records().filter(|(_, r)| {
+                let kws: BTreeSet<String> = r.tags.iter().filter_map(|t| crate::path::TagPath::parse_stored(t))
+                    .flat_map(|p| p.segments().iter().map(|s| fold(s)).collect::<Vec<_>>()).collect();
+                must.iter().all(|k| kws.contains(k)) && (any.is_empty() || any.iter().any(|k| kws.contains(k)))
+                    && !not.iter().any(|k| kws.contains(k))
+            }).map(|(ix, _)| ix).collect();
+            prop_assert_eq!(query(&pool, &q).unwrap(), want, "query {}", q);
+            let shown: std::collections::BTreeMap<String, Mark> = chips(&q).into_iter().map(|c| (c.name, c.mark)).collect();
+            let picked: std::collections::BTreeMap<String, Mark> = held.iter().map(|(k, m)| (k.to_string(), *m)).collect();
+            prop_assert_eq!(shown, picked);
         }
     }
 }

@@ -42,6 +42,7 @@ equal to a rebuild after every change (`Pool::verify`, run by the tests after ea
 - A prefix tag kept beside a deeper one (`dev` next to `dev/web`) stays as stored and makes the
   bookmark a direct member of both. Stored strings that map to the same tag (`a//b`, `a/b`) count
   once. A bookmark whose strings map to no tag is in the Inbox.
+- Beside its record a bookmark keeps its title, URL, excerpt and note folded, for the text search.
 - `upsert` and `remove` take server-confirmed records (spec §7.5); `set_entry` adds or clears a
   catalog entry.
 
@@ -57,22 +58,31 @@ one. Every term folds case with full Unicode folding; tags stay stored as writte
 - Terms are parsed leniently like stored tags: `a//b` in a query is `a/b`, and `/` alone matches
   nothing.
 - Tests compare every query with a linear scan over the records (`query::brute`).
-- The keyword list and the query bar share one query (spec §8.2). `marks(q)` names the plain
-  keyword terms (`k`, `+k`, `-k`) with their `Mark` (include, exclude), the last term winning;
-  path, fragment, OR and `(untagged)` terms are not keywords. `set_keyword(q, name, mark)` drops
-  every plain term for the keyword, then appends `name` or `-name` unless the mark is `None`;
-  other terms keep their text. A query with an open quote is left unchanged.
+- The three groups of keywords (D134) live in this grammar: `rust wasm|async -待讀`. The first OR term
+  of plain keywords is the 任一 group, `wasm|` a group of one. `chips(q)` gives the query as the
+  search bar shows it; a term the groups cannot say (paths, fragments, `(untagged)`, a second OR term)
+  is a chip with `plain: false` that only `drop_term` changes. `marks(q)` names the keywords with
+  their `Mark` (include, any, exclude), the last term winning. `set_keyword(q, name, mark)` takes the
+  keyword out of its group and puts it into the new one, in the same place where it can; other terms
+  keep their text. A query with an open quote is left unchanged.
+
+## Text search (`text.rs`)
+
+`search(pool, text, exact)` (D134) reads the folded title, URL, excerpt and note. 模糊 wants every word,
+split at white space, somewhere in them; 精確 the whole trimmed text in one of them. No character has a
+meaning. A blank text gives `None` and filters nothing. Tests compare it with a linear scan.
 
 ## Views (`views.rs`)
 
 | View | Contract |
 |---|---|
-| Tree (`tree`, `children`) | Rows depth first, children sorted by folded name then name. `count` is the distinct subtree count, `direct` the bookmarks tagged exactly there. Without a filter, empty tags show with 0; with one, tags with no hit are pruned and counts are within the result |
+| Tree (`tree`, `children`) | Rows depth first, children sorted by folded name then name. `count` is the distinct subtree count, `direct` the bookmarks tagged exactly there. Without a filter, empty tags show with 0; with one, tags with no hit are pruned, but for the shown place and its ancestors (D134), and counts are within the result |
 | Bookmarks at a tag (`at_tag`) | Only those tagged exactly there (`view.leaf-placement`), newest first |
 | Subtree mode (`in_subtree`, `under`) | Every bookmark of the tag's subtree once, newest first: the set its count measures (`view.subtree-mode`). `under` gives an entry's tags inside the subtree relative to the tag, formatted and sorted; empty when it is tagged at the tag itself |
 | Keywords (`keywords`) | Every keyword (folded segment), empty tags included, shown in the spelling of its tag with the most members. Ordered by `tier` (`view.keyword-tiers`: the shallowest level it sits at, 1 for a first segment), then total count desc, then name, so a keyword keeps its place while the query changes. `count` is within the filter. `level` (`view.keyword-related`): `include` and `exclude` for plain terms of the query (OR alternatives included), `related` on one path with an included keyword for a bookmark in the result, `normal`, `dim` at count 0. Each row also carries the query's `mark` for a click (spec §8.2); one the pool lacks is not listed |
 | Inbox (`inbox`) | Bookmarks with no tag, newest first (`created`, then id) |
-| Collections (`collections`, `in_collection`) | Unsorted (`-1`) first, then known collections by title, then ids the pool has but the list lacks; counts under the query alone, not the selected collection (D2). The facet is ANDed with the query |
+| Collections (`collections`, `in_collection`) | Unsorted (`-1`) first, then known collections by title, then ids the pool has but the list lacks; counts within the place, the keywords and the text, not the selected collection (D2). The facet is ANDed with them |
+| Suggestions (`suggest`) | Keywords that contain a typed text, those starting with it first, then by count; picked ones left out |
 
 The meta raindrop never reaches a view: the pool keeps every record with the catalog's link
 (`https://wenmarks.invalid/tag-catalog`) aside, in any collection, so a duplicate catalog record
@@ -272,9 +282,11 @@ milliseconds) on the intents that need it.
 | `Run { op }` | Plans against the cache: a refusal is a toast; delete tag, delete bookmarks, a subtree-mode edit that touches more tags than bookmarks (design page 26: the tags inside the subtree as chips, `移動` or a danger `移除`), and batches over 20 requests are confirmed first; otherwise queued |
 | `Undo { record }`, `Redo { record }` | Runs the latest record as `Op::Restore` through `Run`; nothing to undo, a stale `record` or a running write is a toast (D46) |
 | `Confirmed`, `Dismissed` | Answers to a `Confirm`: run, retry the rest of a stopped batch, rebuild the catalog |
-| `ShowTree`, `ShowKeywords`, `ShowInbox`, `ShowHealth`, `ToggleOpen`, `SetQuery`, `SetCollection`, `Select`, `SetMaxDepth` | View state |
-| `SetKeyword { name, mark }` | Rewrites the query with `query::set_keyword` (click, ⇧-click, the phone menu) |
-| `SetSubtree { on }` | The 只列這層 / 含子標籤 switch; with a tag shown, `list` is its subtree and `under` holds each entry's relative paths |
+| `ShowTree`, `ShowInbox`, `ShowHealth`, `ToggleOpen`, `SetQuery`, `SetCollection`, `Select`, `SetMaxDepth` | View state |
+| `ShowKeywords` | The phone's search tab; the desktop shows its filters in `Mode::Tree`, the root for no tag (ADR 0008) |
+| `SetKeyword { name, mark }`, `DropTerm { term }` | Rewrite the query with `query::set_keyword` and `drop_term` |
+| `SetText { text, exact }`, `ClearFilters` | The text search; clearing it and the keywords |
+| `SetSubtree { on }` | The 只列這層 / 含子標籤 switch; `list` is then the subtree of the shown tag, with each entry's relative paths in `under`, or every bookmark at the root |
 | `Locale { languages }` | `navigator.languages`, for 跟瀏覽器; kept across sign-out |
 
 | Effect | Host does |
@@ -331,9 +343,13 @@ milliseconds) on the intents that need it.
   left out, so the count is the views' total), the catalog the Tag catalog's own JSON. The token
   never reaches the core, so it cannot be in the file. The web host names the download
   `wenmarks-export-YYYYMMDD.json` on the local date (Settings → 匯出, page 25).
+- `Session::suggest(text, limit)` gives the search box its keywords; they count what a pick would
+  leave, without the text being typed.
+- The filters stack (D134): place AND keywords AND text AND collection. The tree and `root_count` count
+  without the place, the keywords (`keywords`) and `matches` with it, the collections without the
+  chosen one, always over the whole subtree. Only the switch decides what `list` and `folders` show.
 - The snapshot carries the status line and banner (the first-pull banner with a `meter` percent),
-  the batch progress, the catalog warning, the view, the tree (open tags expanded), keywords (in
-  that mode, each with the query `term` a click sets), the list for the mode, totals, the
+  the batch progress, the catalog warning, the view, the query's `chips`, the tree (open tags expanded), the keywords, the list for the mode, totals, the
   collection facet, health findings with their labels (in that mode), the catalog space,
   the stored sync times, and `reconcile_calls`, the requests a reconcile would take now
   (`FullPass::calls`: two for collections, then one per 50 bookmarks plus the last page). The list
@@ -458,9 +474,17 @@ Writes (M3):
   what the intents in `UNASKED` (a reply, a tick, …) show; `dispatch` still runs those at once, so
   only the drawing waits. Only the left button counts, and a move with no button down ends a press
   whose release never came. During a drag, new data shows after the drop.
-- Text typed in the search box runs as a query after `QUERY_DEBOUNCE_MS`; until then it is kept in
-  `typed`, and `render` leaves the box alone (D99). An action that reads or changes the query calls
-  `runTyped()` first; `setQuery` (Esc, the ✕, a saved query) replaces text that has not run.
+- The search box holds the text search on the desktop and the query on the phone (`boxText()`). What is
+  typed runs after `QUERY_DEBOUNCE_MS`; until then it is kept in `typed`, and `render` leaves the box
+  alone (D99). An action that reads or changes the filters calls `runTyped()` first; `clearFilters()`
+  (Esc, the ✕, a saved query) replaces text that has not run.
+- Search bar (D134, page 12): `#exact`, `#chips`, `#chip-more` and `#suggest` are regions beside the
+  input, so typing never redraws it. `fitChips()` hides the last chips while the text has less than
+  `TEXT_MIN` and counts them on the `+N`. A chip's menu is the keyword menu with `chip` set: from there a
+  change filters the page that is shown, while a pick from the list (`pickKeyword`) opens the one view.
+- The one view: `Ui.rootFolded` folds the root row, `takesKeys()` and `enterSection()` run the cursor
+  through the tree, the keywords and the saved queries (`Ui.pane`). `wenmarks.view` in localStorage
+  keeps the switch and 模糊 / 精確 (`keepView()`; not on the phone, cleared on sign-out).
 - Dialogs, the popup and the toasts are three regions, so a toast or a batch step never redraws an
   input.
 - The detail panel's chips remove a tag from the cursor row (`remove_tag`); with two or more
@@ -478,9 +502,10 @@ Writes (M3):
   out); `applyLayout()` sets the `#sidebar` / `#detail` widths and `hidden`, `[data-resize]` grips
   drag them, `togglePanel()` serves ⌘B / ⌥⌘B and the top bar buttons (`paneButton()`; MVP spec §8.8).
 - Side panel sections (D121): `layout.sections` holds what is open and the dragged heights;
-  `applySections()` sizes them, again whenever the saved queries or the collections change;
+  the tags and the keywords share what is left until a divider beside them sets a height (`fills()`,
+  D134). `applySections()` sizes them, again whenever the saved queries or the collections change;
   `[data-divider]` grips drag, `toggleSection()` folds. `layout.nav` is the dragged height of the
-  destinations (`#nav`, D132), null for all five; `showDestination()` scrolls the shown one into sight.
+  destinations (`#nav`, D132), null for all of them; `showDestination()` scrolls the shown one into sight.
 - Cut, Copy and Paste (⌘X, ⌘C, ⌘V): bookmarks cut in the tree view remember the tag shown and
   Paste moves them (`move_tag`); copied, or cut outside the tree view, Paste adds the tag. A cut
   tag pastes as `reparent`; a copied tag adds the target to its bookmarks (`members`). Paste goes
@@ -499,7 +524,7 @@ Writes (M3):
   Unsorted). The URL's duplicates show as it is typed and the button becomes 仍要新增; Enter in
   URL or title runs `create_bookmark`. A link the host's `safeLink` rejects keeps the form open
   with what was typed while the core's refusal toasts.
-- Empty tags (page 23): the tag menu's 新增子標籤… and the ＋ beside the sidebar's 標籤 label ask
+- Empty tags (page 23): the tag menu's 新增子標籤… and the ＋ beside the Tag tree heading ask
   for a name (a path; `/` makes levels) and run `create_tag` under the tag or at the top level.
 - Tag names (page 27, spec §8.9): the create and rename dialogs ask `tag_refusal` before they
   close; a refused name keeps the dialog with what was typed, the field framed in danger and the
@@ -514,17 +539,16 @@ Writes (M3):
 - Drag: bookmark rows and tag rows drag onto tag rows. The row under the pointer shows 移到這裡 or,
   with ⇧, + 連結 (adds the tag); a tag never drops on itself or below itself. Dropping runs the same operations
   as Paste. The drag image is the chip of page 23.
-- The keyword list (page 26) shares the query: a click or Enter on a row runs `set_keyword`
-  include, ⇧-click or ⇧Enter exclude, and either on a keyword already in the query takes it out.
+- The keyword list (pages 12, 26): a click or Enter on a row runs `set_keyword` include, ⇧-click or
+  ⇧Enter exclude; a click on a picked one takes it out, whatever its group.
   The list keeps its own cursor (`Ui.keyword`), so ↑↓ never change the query. Rows come in the
   core's order under a 第 N 層 heading per `tier`, and show its `mark` and `level`: an accent `•`
-  and a heavier name for related, a dim name at count 0. The keyword view has no move: Cut and
-  drag there link.
+  and a heavier name for related, a dim name at count 0.
 - Folding levels (D133): `layout.levels` holds the folded tiers, shown through `Ui.foldedLevels`;
   `toggleLevel()` folds. `keywordRows()` in `render.tsx` gives the rows for drawing and for the
   keys. On a heading the cursor is `Ui.level` with `Ui.keyword` null, so no keyword key acts;
   `draw()` moves the cursor there when its keyword comes into a folded level.
-- Subtree mode (page 26): with a tag shown, the list header's 只列這層 / 含子標籤 switch runs
+- Subtree mode (pages 12, 26): the list header's 只列這層 / 含子標籤 switch runs
   `set_subtree`; indirect rows are dimmed with `↳` and their `under` paths. In subtree mode, Cut and
   Paste, drag and the picker's move send `move_within`, and Del in the list sends `remove_within`
   (移除標籤) instead of deleting bookmarks.
@@ -534,6 +558,7 @@ Phone (M4, pages 11, 30–34, 43): at 700 px wide or less the host mounts the ph
 draws it through `phone.tsx` from the same snapshot and `Ui`:
 - A bottom tab bar (標籤, 收件匣 with its count, 搜尋, 健康, 設定). The tab follows the core's mode,
   except a drilled tag level, which stays with the tab it was opened from (`Ui.phoneTab`).
+- While a text search is on, a row over the list names it, with an × (D134).
 - The tree is a drill-down: a tag row runs `show_tree` and keeps the tag open (`toggle_open`), so
   its child tags are the snapshot's tree rows one level under it; the bookmarks are the list (leaf
   placement). The nav bar's back goes up one level; tapping the tree tab while on it goes to the

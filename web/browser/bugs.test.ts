@@ -9,6 +9,7 @@ import { browserTest, type Page } from "./harness.ts";
 const INBOX = "[data-act=nav][data-arg=inbox]";
 const row = (id: number) => `[data-act=row][data-arg="${id}"]`;
 const DIALOG = "[role=dialog]";
+const KEYWORD = (name: string) => `#keywords [data-act=keyword][data-arg="${name}"]`;
 // The newest two bookmarks in the inbox.
 const [A, B] = [1046, 1045];
 
@@ -203,7 +204,7 @@ for (const form of ["rename", "create", "describe", "query", "add"]) {
     await p.ready();
     if (form === "add") await p.click("[data-act=open_add]");
     else if (form === "query") {
-      await p.fill("#query", "a");
+      await p.click(KEYWORD("rust"));
       await p.click("[data-act=save_query]");
     } else {
       await p.click(TAG("閱讀"));
@@ -834,18 +835,18 @@ const D99 = { engines: ["chrome", "webkit"] as ("chrome" | "webkit")[] };
 browserTest("D99: text typed in the search box is searched for when the box is left at once", D99, async (p) => {
   await p.ready();
   await p.click(INBOX);
-  await p.fill(QUERY, "css");
+  await p.fill(QUERY, "deno");
   await p.click("#status");
-  expect(await p.value(QUERY)).toBe("css");
-  await p.gone(row(A));
-  expect(await p.value(QUERY)).toBe("css");
+  expect(await p.value(QUERY)).toBe("deno");
+  await p.gone(row(A - 1));
+  expect(await p.value(QUERY)).toBe("deno");
   // The ✕ and Esc still win over text that has not run.
   await p.fill(QUERY, "rust");
   await p.click("#query-clear");
   await p.settle();
   expect(await p.value(QUERY)).toBe("");
   await p.see(row(A));
-  await p.fill(QUERY, "rust");
+  await p.fill(QUERY, "nowhere");
   await p.press("Escape");
   await p.settle();
   expect(await p.value(QUERY)).toBe("");
@@ -863,18 +864,16 @@ browserTest("D99: a tag clicked right after typing opens with the search", D99, 
   await p.ready();
   await p.click(TAG("開發"));
   // The first tag, which the search leaves in its place.
-  await p.fill(QUERY, "工作");
+  await p.fill(QUERY, "範例");
   await p.click(TAG("工作"));
   await p.idle();
   expect(await p.text("#head")).toContain("工作");
-  expect(await p.value(QUERY)).toBe("工作");
+  expect(await p.value(QUERY)).toBe("範例");
 });
 
-browserTest("D99: a query saved right after typing is the typed one, and opening it wins over typed text", D99, async (p) => {
+browserTest("D99: opening a saved query wins over typed text", D99, async (p) => {
   await p.ready();
-  await p.fill(QUERY, "css");
-  await p.see("[data-act=save_query]");
-  await p.fill(QUERY, "rust");
+  await p.click(KEYWORD("rust"));
   await p.click("[data-act=save_query]");
   await p.fill("#dialog-input", "mine");
   await p.click(`${DIALOG} [data-act=confirm]`);
@@ -882,10 +881,12 @@ browserTest("D99: a query saved right after typing is the typed one, and opening
   const note = await p.eval(() => window.fakeRaindrop.items().find((i) => i.link.endsWith("/tag-catalog")).note);
   expect(JSON.parse(note).queries).toEqual({ mine: "rust" });
   await p.gone(DIALOG);
-  await p.fill(QUERY, "rus");
+  await p.click("[data-act=toggle_section][data-arg=saved]");
+  await p.click(KEYWORD("web"));
+  await p.fill(QUERY, "typed");
   await p.click('[data-act=saved][data-arg="mine"]');
   await p.idle();
-  expect(await p.value(QUERY)).toBe("rust");
+  expect(await p.filters()).toBe('rust ""');
 });
 
 browserTest("D99: the phone keeps a search typed right before another tab or a keyword", { ...D99, phone: true }, async (p) => {
@@ -910,15 +911,15 @@ browserTest("D99: the phone keeps a search typed right before another tab or a k
 browserTest("D99: a slow click right after typing is not lost when the search runs during it", {}, async (p) => {
   await p.ready();
   await p.click(TAG("開發"));
-  await p.fill(QUERY, "工作");
+  await p.fill(QUERY, "範例");
   await p.clickSlowly(TAG("工作"), () => p.idle());
   await p.idle();
   expect(await p.text("#head")).toContain("工作");
-  expect(await p.value(QUERY)).toBe("工作");
+  expect(await p.value(QUERY)).toBe("範例");
   // A press that never ends, as after a drag whose source left the page, does not hold up a search.
   await p.eval(() => document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })));
-  await p.fill(QUERY, "rust");
-  await p.see(TAG("閱讀"));
+  await p.fill(QUERY, "nowhere");
+  await p.gone(TAG("閱讀"));
 });
 
 for (const rebuilt of [false, true]) {
@@ -976,8 +977,7 @@ const SAVED = '#saved [data-act=saved][data-arg="mine"]';
 
 async function deleteSavedOnFullDisk(p: Page): Promise<void> {
   await p.ready();
-  await p.fill("#query", "nowhere");
-  await p.idle();
+  await p.click(KEYWORD("rust"));
   await p.click("[data-act=save_query]");
   await p.fill("#dialog-input", "mine");
   await p.click("[role=dialog] [data-act=confirm]");

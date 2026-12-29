@@ -229,6 +229,22 @@ export function body(snap: Snapshot, ui: R.Ui): Markup {
   if (kind === "connect") return connect(ui);
   if (kind === "settings") return settings(snap, ui);
   if (kind === "health") return health(snap, ui);
+  return snap.view.text === "" ? list(snap, ui) : <>{textRow(snap)}{list(snap, ui)}</>;
+}
+
+/// The text search, which the phone's box does not show (D134).
+function textRow(snap: Snapshot): Markup {
+  return (
+    <div class="flex min-h-11 items-center gap-2 border-b border-border bg-pane pl-4 text-phone-caption text-muted">
+      <span class="min-w-0 flex-1 truncate">{S.textRow(snap.view.text)}</span>
+      <button type="button" class="flex size-11 shrink-0 items-center justify-center" data-act="clear_text" aria-label={S.clearFilters}>
+        <Icon name="close" size="size-5" />
+      </button>
+    </div>
+  );
+}
+
+function list(snap: Snapshot, ui: R.Ui): Markup {
   const t = tab(snap, ui);
   const error = snap.query_error === null
     ? ""

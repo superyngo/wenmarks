@@ -43,6 +43,8 @@ struct Slot {
     rec: Bookmark,
     /// Distinct tags the record's strings map to.
     nodes: Vec<NodeId>,
+    /// The fields the text search reads, folded (`text::folded`).
+    text: String,
 }
 
 #[derive(Clone, Debug)]
@@ -146,7 +148,8 @@ impl Pool {
         self.unlink_all(ix, &old);
         let nodes = self.nodes_for(&rec.tags);
         self.link_all(ix, &nodes);
-        self.slots[ix as usize] = Some(Slot { rec, nodes });
+        let text = crate::text::folded(&rec);
+        self.slots[ix as usize] = Some(Slot { rec, nodes, text });
         for n in old {
             self.prune(n);
         }
@@ -481,6 +484,14 @@ impl Pool {
 
     pub fn get(&self, id: BookmarkId) -> Option<&Bookmark> {
         self.record(self.ix_of(id)?)
+    }
+
+    /// What the text search reads of a bookmark; empty for a free index.
+    pub fn text(&self, ix: Ix) -> &str {
+        self.slots
+            .get(ix as usize)
+            .and_then(|s| s.as_ref())
+            .map_or("", |s| &s.text)
     }
 
     /// Records carrying the Tag catalog's link, outside the pool.

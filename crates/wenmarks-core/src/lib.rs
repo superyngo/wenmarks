@@ -17,4 +17,5 @@ pub mod record;
 pub mod session;
 pub mod strings;
 pub mod sync;
+pub mod text;
 pub mod views;

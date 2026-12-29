@@ -109,7 +109,9 @@ export type Intent =
   | { intent: "toggle_pivot"; path: string[] }
   | { intent: "toggle_open"; tag: TagPath }
   | { intent: "set_keyword"; name: string; mark: Mark }
-  | { intent: "toggle_path"; tag: string }
+  | { intent: "drop_term"; term: string }
+  | { intent: "set_text"; text: string; exact: boolean }
+  | { intent: "clear_filters" }
   | { intent: "set_subtree"; on: boolean }
   | { intent: "set_query"; query: string }
   | { intent: "set_collection"; id: CollectionId | null }
@@ -158,6 +160,8 @@ export type View = {
   mode: Mode;
   tag: TagPath | null;
   query: string;
+  text: string;
+  exact: boolean;
   collection: CollectionId | null;
   open: TagPath[];
   selection: BookmarkId[];
@@ -188,10 +192,12 @@ export type TreeRow = {
   expanded: boolean;
   description: string | null;
 };
-/// `views::Completion`, from `Session.complete` (the tag picker).
+/// `views::Completion`, from `Session.complete` (the tag picker), or a keyword from `Session.suggest`.
 export type Completion = { path: TagPath; count: number };
 /// `query::Mark`: how the query names a keyword (spec §8.2).
-export type Mark = "none" | "include" | "exclude";
+export type Mark = "none" | "include" | "any" | "exclude";
+/// `query::Chip`: one term of the query; `plain` ones are keywords.
+export type Chip = { name: string; mark: Mark; plain: boolean };
 /// `views::KeywordLevel`: how a keyword shows against the query (spec §8.2).
 export type KeywordLevel = "include" | "exclude" | "related" | "normal" | "dim";
 export type KeywordRow = {
@@ -260,8 +266,12 @@ export type Snapshot = {
   warning: Warning | null;
   view: View;
   query_error: string | null;
+  chips: Chip[];
+  root_count: number;
+  /// Bookmarks in the shown place's subtree that pass the filters, listed or not.
+  matches: number;
   tree: TreeRow[];
-  /// The shown tag's child tags under 只列這層 (D42).
+  /// The child tags of the shown tag or the root under 只列這層 (D42).
   folders: TreeRow[];
   keywords: KeywordRow[];
   list: Bookmark[];
@@ -295,6 +305,9 @@ export const SNAPSHOT_KEYS = {
   warning: true,
   view: true,
   query_error: true,
+  chips: true,
+  root_count: true,
+  matches: true,
   tree: true,
   folders: true,
   keywords: true,

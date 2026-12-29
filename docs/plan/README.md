@@ -12,4 +12,4 @@ beyond the 10 most recent are in [BACKLOG-done.md](BACKLOG-done.md).
 | [2026-12-29-public-repo.md](2026-12-29-public-repo.md) | BACKLOG D130 | Done 2026-12-29 |
 | [2026-12-29-destinations-divider.md](2026-12-29-destinations-divider.md) | BACKLOG D132 | Done 2026-12-29 |
 | [2026-12-29-keyword-level-folding.md](2026-12-29-keyword-level-folding.md) | BACKLOG D133 | Done 2026-12-29 |
-| [2026-12-29-single-view.md](2026-12-29-single-view.md) | BACKLOG D134 | Approved 2026-12-29; steps 1 and 2 under way |
+| [2026-12-29-single-view.md](2026-12-29-single-view.md) | BACKLOG D134 | Approved 2026-12-29; steps 1 to 3 done, 4 waits for the owner's JSON export |

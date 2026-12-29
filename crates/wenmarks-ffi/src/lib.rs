@@ -1,5 +1,5 @@
 //! wasm-bindgen surface of `wenmarks-core` (MVP plan M1.11): `new`, `dispatch` and `snapshot`, and
-//! the queries the forms ask (M3): `complete`, `members`, `duplicates`, `bookmarks`, `tag_refusal`,
+//! the queries the forms ask (M3): `complete`, `suggest`, `members`, `duplicates`, `bookmarks`, `tag_refusal`,
 //! and the backup file `export`.
 //! Intents come in and snapshots go out as plain JS objects through `serde-wasm-bindgen`.
 //! Holds no logic.
@@ -41,6 +41,11 @@ impl Session {
     /// Tag-picker completions: `[{ path, count }]`.
     pub fn complete(&self, text: &str, limit: usize) -> Result<JsValue, JsError> {
         to_js(&self.0.complete(text, limit))
+    }
+
+    /// Keywords offered in the search box (D134): `[{ path, count }]`.
+    pub fn suggest(&self, text: &str, limit: usize) -> Result<JsValue, JsError> {
+        to_js(&self.0.suggest(text, limit))
     }
 
     /// The JSON backup file (spec §8.7) at epoch milliseconds `now`.
