@@ -3,6 +3,7 @@
 // D103, `3d2ddee` for D99, D104 and D105, `43b3ad7` for D108, D111 and D112,
 // `63df55f` for D109, D110 and D113, `f1e5271` for D116, `f634af7` for D120, `39b333b` for D125,
 // `025c447` for D136, `3a7434a` for D137 and D138,
+// `2b3da71` for D135 and D139,
 // `13e88b8` for the others.
 import { expect } from "bun:test";
 import { browserTest, type Page } from "./harness.ts";
@@ -1255,4 +1256,62 @@ browserTest("D137: a tag whose name holds / is named whole on 移除, and is not
     }, from);
   expect(await taken(`#side [data-act=tag]${tag("P\\/Q")}`)).toBe(false);
   expect(await taken(`#list [data-act=folder]${tag("P\\/Q/y")}`)).toBe(true);
+});
+
+/// The lowest contrast of the shown `selector` elements' own text on their own fill, light and dark.
+const contrast = (p: Page, selector: string) =>
+  p.eval((s) => {
+    const light = (rgb: string) => {
+      const [r, g, b] = (rgb.match(/[\d.]+/g) ?? []).map((v) => {
+        const c = Number(v) / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+    };
+    return [false, true].map((dark) => {
+      document.documentElement.classList.toggle("theme-dark", dark);
+      return Math.min(...[...document.querySelectorAll(s)].filter((e) => e.getClientRects().length > 0).map((e) => {
+        const { color, backgroundColor } = getComputedStyle(e);
+        const [low, high] = [light(color), light(backgroundColor)].sort((a, b) => a - b);
+        return (high! + 0.05) / (low! + 0.05);
+      }));
+    });
+  }, selector);
+
+async function readable(p: Page, selector: string): Promise<void> {
+  await p.see(selector);
+  for (const ratio of await contrast(p, selector)) {
+    expect(ratio).toBeGreaterThanOrEqual(4.5);
+    expect(ratio).toBeLessThan(21);
+  }
+}
+
+browserTest("D135: the text of a tag chip reaches 4.5:1 in both themes", { engines: ["chrome", "webkit"] }, async (p) => {
+  await p.ready();
+  await p.click(TAG("開發"));
+  await p.click("[data-act=subtree][data-arg=on]");
+  await readable(p, "#list [data-act=chip]");
+  await p.click("#list [data-act=row]");
+  await readable(p, "#detail .rounded-chip:has([data-act=remove_tag])");
+});
+
+browserTest("D135: the text of a tag chip reaches 4.5:1 in both themes, on the phone", {
+  phone: true, engines: ["chrome", "webkit"],
+}, async (p) => {
+  await p.ready();
+  await p.click('[data-act=drill][data-arg="開發"]');
+  await p.click("[data-act=subtree][data-arg=on]");
+  await readable(p, "[data-row] .rounded-chip");
+  await p.click("[data-act=row_more]");
+  await p.click("[data-act=pmenu][data-arg=edit]");
+  await readable(p, "[role=dialog] .rounded-chip:has([data-act=edit_untag])");
+});
+
+browserTest("D139: the text of a selected row reaches 4.5:1 in both themes", { engines: ["chrome", "webkit"] }, async (p) => {
+  await p.ready();
+  await p.click(INBOX);
+  await readable(p, "#sidebar [data-act=nav][aria-current=page]");
+  await p.click("[data-act=toggle_section][data-arg=facet]");
+  await p.click("#facet [data-act=collection]");
+  await readable(p, "#facet [data-act=collection].bg-selected");
 });

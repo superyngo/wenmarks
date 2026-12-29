@@ -6,7 +6,6 @@ Status: In progress
 | ID | Opened | Verified | Pri | Finding | Evidence | Effort | Acceptance |
 |---|---|---|---|---|---|---|---|
 | D131 | 2026-12-29 | 2026-12-29 | P4 | The app has no link to the privacy document; the owner put it off | [PRIVACY.md](../../PRIVACY.md), [plan](2026-12-29-public-repo.md) | S | A link in the app's settings opens it |
-| D135 | 2026-12-29 | 2026-12-29 | P4 | The text of every tag chip has less contrast than the 4.5:1 this repo aims at: `accent` on `accentSoft` is 4.12 light, 3.97 dark | Computed from the tokens while drawing D134; `TagChip` in `design/system/components/tag.tsx` | S | Tag chip text reaches 4.5:1 in both themes, in the design and the app |
 
 
 ## Pending verification
@@ -27,6 +26,8 @@ Status: In progress
 ## Done
 | ID | Finding | Closed by |
 |---|---|---|
+| D139 | The text of a selected row (sidebar destination, collection) had less contrast than 4.5:1: 3.86 light, 3.39 dark | Fixed 2026-12-29 with D135's `accentOnSoft`: 4.60 light, 4.78 dark. The browser test measures both themes; it fails on the build of `2b3da71` in Chrome and WebKit and passes on the fixed one |
+| D135 | The text of every tag chip had less contrast than 4.5:1: `accent` on `accentSoft` was 4.12 light, 3.97 dark | Fixed 2026-12-29: a new role `accentOnSoft` (`#2563cc` light, `#78a4f4` dark) for accent text on a soft fill: 4.90 light, 5.59 dark, in the design and the app. The browser tests measure desktop and phone chips in both themes; they fail on the build of `2b3da71` in Chrome and WebKit and pass on the fixed one. The dim `/` between segments is unchanged |
 | D138 | Desktop: 描述… on a tag row of the list opened empty when its parent was closed in the Tag tree, and 儲存 then cleared the description | Fixed 2026-12-29: `askDescribe()` also reads the list's own tag rows. The browser test fails on the build of `3a7434a` in Chrome and WebKit and passes on the fixed one, over the fake. The phone did not have it |
 | D137 | For a tag whose name holds an escaped `/`, the detail panel's button said 移除「O」 at `m/I\/O`, and a top-level tag `I\/O` could be dropped on root, where it already is | Fixed 2026-12-29: both read the tag's segments. The browser test fails in Chrome and WebKit without each of the two fixes and passes with them, over the fake |
 | D134 | The owner found the two views (標籤樹, 關鍵字) not intuitive and proposed one view where the tree and the keywords stack as filters | Done 2026-12-29: [ADR 0008](../adr/0008-one-view-with-stacked-filters.md), [spec](../spec/2026-12-29-single-view.md), on the desktop per [plan](2026-12-29-single-view.md) and on the phone per [plan](2026-12-29-phone-one-view.md). Browser tests in Chrome and WebKit, desktop and phone, over the fake |
@@ -35,5 +36,3 @@ Status: In progress
 | D132 | Desktop: the destinations at the top of the left panel had a fixed height (owner) | Done 2026-12-29 per [plan](2026-12-29-destinations-divider.md): a divider over the tags moves the height, 82 to 164 px, the block scrolls and keeps the shown destination in sight, a double-click resets, kept per device. Browser tests in Chrome and WebKit fail before and pass now; dragged, scrolled and reset with real mouse input in Chrome, over the fake |
 | D130 | The owner reconsidered making the repo public (after D128) | Done 2026-12-29 per [plan](2026-12-29-public-repo.md): public with a new history, MIT; the old repo is archived and private |
 | D129 | The owner wanted another way to gather resources from other services | Owner 2026-12-28: collecting is not work of this repo. Nothing changes here |
-| D128 | The owner considered making the repo public | Owner 2026-12-28: stays private; what it would take is in the [evaluation](../audit/2026-12-28-public-repo-evaluation.md) |
-| D127 | The local service was retired (owner), so `scripts/deploy` published nothing and still exited 0 | Done 2026-12-28 per [plan](2026-12-28-publish-only-deploy.md): it publishes to the public address only, with `cf` (ADR 0006) |

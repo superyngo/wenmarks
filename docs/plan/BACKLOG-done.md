@@ -4,6 +4,8 @@ Older Done rows moved verbatim from [BACKLOG.md](BACKLOG.md) (`docs.backlog-arch
 
 | ID | Finding | Closed by |
 |---|---|---|
+| D128 | The owner considered making the repo public | Owner 2026-12-28: stays private; what it would take is in the [evaluation](../audit/2026-12-28-public-repo-evaluation.md) |
+| D127 | The local service was retired (owner), so `scripts/deploy` published nothing and still exited 0 | Done 2026-12-28 per [plan](2026-12-28-publish-only-deploy.md): it publishes to the public address only, with `cf` (ADR 0006) |
 | D126 | The web app still had code that `ui-design` before 1.3.0 took from `waterblower/opencut`, a repo with no license | Done 2026-12-26 per [plan](2026-12-26-web-runtime-and-stylesheet.md): the app uses the runtime of `design/system/`, and the stylesheet part of `web/build.ts` is written again. The old code stays in the git history, which matters only if this repo is made public |
 | D125 | Desktop: the status line said 同步中 without a percentage during a full comparison; the phone showed it | Fixed 2026-12-26: `status` in `render.tsx` adds `line.meter`, as the phone does. A browser test in Chrome and WebKit fails on the build of `5c808c1` and passes on the fixed one, over the fake |
 | D124 | Two skills were newer than the versions this repo was checked against | Checked 2026-12-26: `rust-crossplatform-app` 1.3.0 has nothing that applies here; the `sync` rules of `wens-dev-principles` 2.6.0 are met but one, D125 ([check](../audit/2026-12-26-skill-versions-check.md)) |

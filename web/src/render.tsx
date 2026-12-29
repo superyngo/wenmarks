@@ -651,7 +651,7 @@ export function facet(snap: Snapshot): Markup {
       {snap.collections.map((c) => (
         <div
           class={`flex h-7 shrink-0 cursor-default items-center gap-2 rounded-control px-2 text-body ${
-            on === c.id ? "bg-selected text-accent" : "hover:bg-hover"
+            on === c.id ? "bg-selected text-accent-on-soft" : "hover:bg-hover"
           }`}
           data-act="collection"
           data-arg={String(c.id)}

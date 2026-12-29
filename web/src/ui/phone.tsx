@@ -77,7 +77,7 @@ export function PhoneCount(props: { value: number }): Markup {
 
 export function PhoneChip(props: { path: string }): Markup {
   return (
-    <span class="inline-flex h-7 shrink-0 items-center gap-0.5 rounded-chip bg-accent-soft px-2 text-phone-caption text-accent">
+    <span class="inline-flex h-7 shrink-0 items-center gap-0.5 rounded-chip bg-accent-soft px-2 text-phone-caption text-accent-on-soft">
       {tagSegments(props.path).map((segment, index) => (
         <>
           {index > 0 ? <span class="text-dim">/</span> : ""}
@@ -544,7 +544,7 @@ export function PhoneTagsField(
       <span class="text-phone-caption font-medium text-muted">{props.label}</span>
       <div class="flex flex-wrap items-center gap-1.5">
         {props.tags.map((tag) => (
-          <span class="inline-flex h-8 items-center gap-1 rounded-chip bg-accent-soft pl-2 text-phone-caption text-accent">
+          <span class="inline-flex h-8 items-center gap-1 rounded-chip bg-accent-soft pl-2 text-phone-caption text-accent-on-soft">
             {tagSegments(tag).map((segment, index) => (
               <>
                 {index > 0 ? <span class="text-dim">/</span> : ""}

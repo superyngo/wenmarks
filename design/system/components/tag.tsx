@@ -26,9 +26,9 @@ function fill(state: ChipState): string {
   switch (state) {
     case "default":
     case "removable":
-      return "bg-accent-soft text-accent";
+      return "bg-accent-soft text-accent-on-soft";
     case "hover":
-      return "bg-selected text-accent";
+      return "bg-selected text-accent-on-soft";
     case "selected":
       return "bg-accent-fill text-accent-ink";
   }

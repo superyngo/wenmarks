@@ -23,6 +23,8 @@ export const COLOR = {
   accentFill: "#2f6fde",
   accentInk: "#ffffff",
   accentSoft: "#e8f0fd",
+  // Accent text on `accentSoft` or `selected`, where `accent` is below 4.5:1.
+  accentOnSoft: "#2563cc",
   focus: "#2f6fde",
   danger: "#c4382f",
   dangerFill: "#c4382f",
@@ -50,6 +52,7 @@ export const COLOR_DARK = {
   accentFill: "#2f6bd8",
   accentInk: "#ffffff",
   accentSoft: "#1e2c47",
+  accentOnSoft: "#78a4f4",
   focus: "#6b9bf2",
   danger: "#f0675c",
   dangerFill: "#cc4036",
