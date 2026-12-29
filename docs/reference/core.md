@@ -109,7 +109,7 @@ removed (for the confirmation, spec §7.6, and the done toast).
 | `EditBookmark` | Sets title, link and note (`Edit::fields`); the link must be `http(s)://` and non-empty (`check_link`, else `BadLink`); the same values change nothing; tags change only through the tag operations |
 | `CreateBookmark` | Adds a bookmark (`Edit::created`): the link checked as for an edit, the tags validated and case-fold deduplicated, an empty title left for the backend to parse; no tags puts it in the Inbox. It enters the pool when the backend returns it with its id |
 | `CleanupEmpty` | Drops the catalog entries of every tag with no bookmark at it or below (`empty_tags`); refused (`NothingEmpty`) when there is none; `Edit::tags_removed` counts the tags |
-| `SaveQuery`, `RenameQuery`, `DeleteQuery` | Saved queries (`Pool::queries`, `Edit::queries`): the name trimmed and NFC; an unreadable or blank query and a rename onto an existing name are refused; `Snapshot::saved` counts each over all bookmarks and lists the parts that name no tag (`missing`, by `query::missing`; empty until the first pull ends) |
+| `SaveQuery`, `RenameQuery`, `DeleteQuery` | Saved queries (`Pool::queries`, `Edit::queries`), each a `catalog::SavedFilter { q, in, text, exact }`: the name trimmed and NFC; an unreadable or blank query and a rename onto an existing name are refused; `Snapshot::saved` counts each over all bookmarks, its place's subtree included, and lists the place that is gone and the parts that name no tag (`missing`, by `query::missing`; empty until the first pull ends) |
 | `SetLang`, `SetTheme` | One account setting (`Edit::setting`, spec §8.10), `null` for 跟瀏覽器 / 跟系統; written as a catalog call only |
 
 - Strings the operation does not touch stay exactly as stored. A rewritten string is the escaped
@@ -125,7 +125,9 @@ removed (for the confirmation, spec §7.6, and the done toast).
   a row that is gone falls back to its longest part that exists.
 - The catalog is `{"version":1,"tags":{...},"settings":{"lang":…,"theme":…},"queries":{...}}`,
   compact, keys sorted; `queries`, `settings` and its keys are left out at their defaults. `catalog::parse` gives a
-  `Catalog { entries, settings, queries }`, skipping a setting value it does not know. A write
+  `Catalog { entries, settings, queries }`, skipping a setting value or a shape of saved query it does not know.
+  A saved query of keywords alone is a string, any other an object of its parts in use. The local `CatalogStore`
+  keeps the strings in `queries` and the objects in `filters`, so an older client still starts on it. A write
   (`catalog::merge`) applies its changes onto the stored note, so top-level keys, tag keys and
   setting keys this client does not know stay as they were. An edit that changes the catalog is
   refused when the new `note` would pass 10,000 UTF-16 units.

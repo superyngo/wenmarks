@@ -31,7 +31,7 @@ import {
 } from "./ui/phone.tsx";
 import * as R from "./render.tsx";
 import { APP_NAME, num, PHONE, S } from "./strings.ts";
-import type { Bookmark, ConfirmEffect, Snapshot, TreeRow } from "./types.ts";
+import type { Bookmark, ConfirmEffect, SavedFilter, Snapshot, TreeRow } from "./types.ts";
 
 export type PhoneTabKey = "tree" | "inbox" | "search" | "health" | "settings";
 
@@ -102,7 +102,7 @@ export function nav(snap: Snapshot, ui: R.Ui): Markup {
       const save = R.canSaveQuery(snap)
         ? <button type="button" class="flex h-11 items-center px-2" data-act="save_query">{S.saveQueryTitle}</button>
         : undefined;
-      return <PhoneNavBar title={root} trailing={save} large={snap.view.query.trim() === ""} />;
+      return <PhoneNavBar title={root} trailing={save} large={!searching(snap)} />;
     }
     const add = snap.can_edit
       ? (
@@ -175,7 +175,7 @@ export function search(snap: Snapshot, ui: R.Ui): Markup | "" {
 
 /// The list / tree / keyword switch, shown at the search root while a query is typed (page 35).
 export function segments(snap: Snapshot, ui: R.Ui): Markup | "" {
-  if (tab(snap, ui) !== "search" || snap.pivot !== null || level(snap) !== null || snap.view.query.trim() === "") return "";
+  if (tab(snap, ui) !== "search" || snap.pivot !== null || level(snap) !== null || !searching(snap)) return "";
   return (
     <div class="flex h-8 items-center">
       <div class="flex-1">
@@ -253,7 +253,7 @@ function list(snap: Snapshot, ui: R.Ui): Markup {
   const tag = level(snap);
   if (t === "search" && snap.pivot !== null) return <>{error}{pivot(snap, ui, snap.pivot)}</>;
   if (t === "search" && tag === null) {
-    if (snap.view.query.trim() === "" || ui.searchAs === "keywords") {
+    if (!searching(snap) || ui.searchAs === "keywords") {
       return (
         <>
           {error}
@@ -354,11 +354,18 @@ function pivot(snap: Snapshot, ui: R.Ui, shown: NonNullable<Snapshot["pivot"]>):
   );
 }
 
-/// The search tab's query: the view's while on that tab, else the one put aside (D70).
-export function searchQuery(snap: Snapshot, ui: R.Ui): { query: string; bad: boolean } {
-  return tab(snap, ui) === "search"
-    ? { query: snap.view.query, bad: snap.query_error !== null }
-    : { query: ui.searchQuery, bad: ui.searchBad };
+/// The search tab shows results: keywords are on, or the text of a saved query (D134).
+function searching(snap: Snapshot): boolean {
+  return snap.view.query.trim() !== "" || snap.view.text.trim() !== "";
+}
+
+/// What a saved query is updated to, or null when there is nothing to keep: the view's filters,
+/// with the search tab's query while on another tab (D70).
+export function currentFilter(snap: Snapshot, ui: R.Ui): SavedFilter | null {
+  const aside = tab(snap, ui) !== "search";
+  const now = { ...R.shownFilter(snap), ...(aside ? { q: ui.searchQuery } : {}) };
+  const bad = aside ? ui.searchBad : snap.query_error !== null;
+  return bad || (now.q?.trim() === "" && now.text?.trim() === "") ? null : now;
 }
 
 /// The drilled finding's place in this snapshot's health list, or -1 once it is gone.
@@ -695,7 +702,7 @@ export function menuItems(snap: Snapshot, ui: R.Ui): PhoneMenuItem[] {
   if (m.kind === "saved") {
     return [
       { key: "rename", label: S.menuRename, disabled: off },
-      { key: "update", label: S.updateQuery, disabled: off || searchQuery(snap, ui).query.trim() === "" || searchQuery(snap, ui).bad },
+      { key: "update", label: S.updateQuery, disabled: off || currentFilter(snap, ui) === null },
       "separator",
       { key: "delete", label: S.deleteQuery, tone: "danger", disabled: off },
     ];

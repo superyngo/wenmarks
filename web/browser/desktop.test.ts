@@ -1031,3 +1031,104 @@ for (const phone of [false, true]) {
     }
   });
 }
+
+/// Opens a row's own menu.
+const menuOf = (p: Page, row: string) =>
+  p.eval((s) => {
+    const el = document.querySelector(s) as Element;
+    const { x, y } = el.getBoundingClientRect();
+    el.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: x + 20, clientY: y + 8 }));
+  }, row);
+
+/// The names and the stored form of the saved queries on the server.
+const stored = (p: Page) =>
+  p.eval(() => JSON.parse(window.fakeRaindrop.items().find((i) => i.link.endsWith("/tag-catalog"))?.note ?? "{}").queries);
+
+browserTest("a saved query keeps the place, the keywords, the text and 精確 (D134)", { engines: ["chrome", "webkit"] }, async (p) => {
+  await p.ready();
+  await p.click('#side [data-act=tag][data-arg="開發"]');
+  await p.click('[data-act=subtree][data-arg=on]');
+  await p.click(keyword("rust"));
+  await p.click("[data-act=exact][data-arg=on]");
+  await p.fill("#query", "範例");
+  await p.click("[data-act=save_query]");
+  await p.see("#dialog-input");
+  expect(await p.text("[role=dialog]")).toContain("查詢：開發 · rust · 文字：「範例」 · 精確");
+  await p.fill("#dialog-input", "mine");
+  await p.click(CONFIRM);
+  await p.gone("[role=dialog]");
+  await p.see(MINE);
+  expect(await stored(p)).toEqual({ mine: { q: "rust", in: "開發", text: "範例", exact: true } });
+  const listed = await p.text("#head");
+  const count = await p.text(`${MINE} .tabular-nums`);
+  expect(Number(count)).toBeGreaterThan(0);
+  expect(listed).toContain(`${count} 個書籤`);
+
+  // Elsewhere, with other filters: opening it replaces them all, and leaves the switch alone.
+  await p.click(CLEAR);
+  await p.click("[data-act=exact][data-arg=off]");
+  await p.click('#side [data-act=tag][data-arg="工作"]');
+  await p.click('[data-act=subtree][data-arg=off]');
+  await p.click(keyword("web"));
+  await p.click(head("saved"));
+  await p.click(MINE);
+  await p.idle();
+  expect(await p.filters()).toBe('rust "範例"');
+  expect(await p.text("#head")).toContain("開發");
+  const on = () => p.eval(() => ["subtree", "exact"].map((a) => document.querySelector<HTMLElement>(`[data-act=${a}].shadow-frame`)?.dataset.arg));
+  expect(await on()).toEqual(["off", "on"]);
+
+  // The menu puts the view of now in its place: keywords alone are a string again; undo and redo.
+  const now = async (want: unknown) => {
+    await p.until((w) => JSON.stringify(JSON.parse(window.fakeRaindrop.items().find((i) => i.link.endsWith("/tag-catalog")).note).queries.mine) === w, JSON.stringify(want));
+  };
+  const kept = { exact: true, in: "開發", q: "rust", text: "範例" };
+  await now(kept);
+  await p.click(CLEAR);
+  await p.click(ROOT);
+  await p.click(keyword("web"));
+  await menuOf(p, MINE);
+  await p.click("[data-act=menu][data-arg=update]");
+  await now("web");
+  await p.eval(() => (document.activeElement as HTMLElement | null)?.blur());
+  await p.press("z", "Meta");
+  await now(kept);
+  await p.press("z", "Meta", "Shift");
+  await now("web");
+  await p.idle();
+  await p.press("z", "Meta");
+  await now(kept);
+  await p.idle();
+
+  // It is still there from this device's own store.
+  await p.load();
+  await p.see(MINE);
+  expect(await p.eval((s) => (document.querySelector(s) as HTMLElement).title, MINE)).toBe("開發 · rust · 文字：「範例」 · 精確");
+});
+
+browserTest("a saved query whose place is gone names it and shows no bookmark (D134)", { engines: ["chrome", "webkit"] }, async (p) => {
+  await p.ready();
+  await p.click('#side [data-act=tag][data-arg="工作"]');
+  await p.fill("#query", "範例");
+  await p.click("[data-act=save_query]");
+  await p.fill("#dialog-input", "mine");
+  await p.click(CONFIRM);
+  await p.gone("[role=dialog]");
+  await p.see(MINE);
+  await p.click(CLEAR);
+  await p.click('#side [data-act=tag][data-arg="工作"]');
+  await menuOf(p, '#side [data-act=tag][data-arg="工作"]');
+  await p.click("[data-act=menu][data-arg=rename]");
+  await p.fill("#dialog-input", "上班");
+  await p.click(CONFIRM);
+  await p.gone("#dialog-input");
+  await p.click(head("saved"));
+  await p.until((s) => document.querySelector<HTMLElement>(s)?.innerText.includes("找不到：工作"), MINE);
+  await p.click(MINE);
+  await p.idle();
+  for (const on of ["on", "off"]) {
+    await p.click(`[data-act=subtree][data-arg=${on}]`);
+    expect(await p.eval(() => document.querySelectorAll("#list [data-act=row], #list [data-act=folder]").length)).toBe(0);
+    expect(await p.text("#body")).toContain("清除篩選");
+  }
+});

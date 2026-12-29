@@ -15,7 +15,7 @@ Terms for this repo's own domain vocabulary.
 | **Empty tag** | A **Tag** with no **Bookmark** under it, kept because it is listed in the **Tag catalog** |
 | **Tag catalog** | The client's record of declared **Tags** and their descriptions; it is what keeps an **Empty tag** alive. _Avoid_: meta raindrop (that is how the Raindrop backend stores it) |
 | **Collection** | The one group a **Bookmark** belongs to in the backend (a Raindrop collection, a Karakeep list); in wenmarks a read-only filter, never a classification. _Avoid_: folder |
-| **Saved query** | A query kept under a name in the **Tag catalog**, listed with its current count. UI 已存查詢. _Avoid_: smart folder |
+| **Saved query** | The keywords, text and place kept under a name in the **Tag catalog**, listed with their current count. UI 已存查詢. _Avoid_: smart folder |
 | **Pivot** | Every tag holding one keyword, re-rooted at it with their descendants merged. UI 彙整. A pivot row is not a **Tag** |
 | **Chip** | A picked **Keyword** in the desktop search bar, its group told by its look. The path tags on a bookmark row are tag chips |
 | **Any group** | The picked **Keywords** of which a **Bookmark** needs at least one. UI 任一. _Avoid_: OR group |

@@ -18,7 +18,7 @@ use crate::backend::{
 };
 use crate::catalog::{
     self, CATALOG_COLLECTION, CATALOG_LIMIT, CATALOG_LINK, CATALOG_TITLE, CatalogError, Queries,
-    Setting, Settings, TagEntry,
+    SavedFilter, Setting, Settings, TagEntry,
 };
 use crate::health::normalize_url;
 use crate::ops::{Edit, Op, Record, Refusal, plan};
@@ -76,9 +76,13 @@ pub struct CatalogStore {
     /// The account's settings (spec §8.10).
     #[serde(default)]
     pub settings: Settings,
-    /// Saved queries by name.
+    /// Saved queries of keywords alone, by name.
     #[serde(default)]
-    pub queries: Queries,
+    pub queries: BTreeMap<String, String>,
+    /// The other saved queries. They stay out of `queries`, as a client from before them (a
+    /// rollback, an old tab) could not start on an object there.
+    #[serde(default)]
+    pub filters: Queries,
 }
 
 /// A problem with the Tag catalog the owner sees.
@@ -191,7 +195,10 @@ impl Cache {
         sync: SyncState,
     ) -> Self {
         let mut pool = Pool::load(records, catalog.entries);
-        pool.set_queries(catalog.queries);
+        let plain = catalog.queries.iter();
+        let mut queries: Queries = plain.map(|(n, q)| (n.clone(), q.as_str().into())).collect();
+        queries.extend(catalog.filters);
+        pool.set_queries(queries);
         Cache {
             pool,
             collections: collections.into_iter().map(|c| (c.id, c)).collect(),
@@ -216,11 +223,14 @@ impl Cache {
     }
 
     pub fn catalog_store(&self) -> CatalogStore {
+        let (plain, filters): (Queries, Queries) =
+            (self.pool.queries().clone().into_iter()).partition(|(_, f)| f.is_plain());
         CatalogStore {
             meta: self.meta,
             entries: self.pool.entries(),
             settings: self.settings,
-            queries: self.pool.queries().clone(),
+            queries: plain.into_iter().map(|(n, f)| (n, f.q)).collect(),
+            filters,
         }
     }
 
@@ -757,7 +767,7 @@ enum CatStep {
 pub struct CatalogJob {
     changes: BTreeMap<TagPath, Option<TagEntry>>,
     setting: Option<Setting>,
-    queries: BTreeMap<String, Option<String>>,
+    queries: BTreeMap<String, Option<SavedFilter>>,
     recreate: bool,
     step: CatStep,
     done: bool,
@@ -768,7 +778,7 @@ fn merged(
     base: &str,
     changes: &BTreeMap<TagPath, Option<TagEntry>>,
     setting: Option<Setting>,
-    queries: &BTreeMap<String, Option<String>>,
+    queries: &BTreeMap<String, Option<SavedFilter>>,
 ) -> Result<String, SyncError> {
     let note = catalog::merge(base, changes, setting, queries).map_err(unreadable)?;
     let len = catalog::note_len(&note);
@@ -782,7 +792,7 @@ impl CatalogJob {
     fn change(
         changes: BTreeMap<TagPath, Option<TagEntry>>,
         setting: Option<Setting>,
-        queries: BTreeMap<String, Option<String>>,
+        queries: BTreeMap<String, Option<SavedFilter>>,
     ) -> Self {
         CatalogJob {
             changes,

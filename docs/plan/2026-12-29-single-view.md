@@ -116,7 +116,7 @@ Each step leaves a working app and ends with the checks, CHANGELOG, docs, one co
 | 7. Phone | Its own mock-up, for review, then its own plan; `Mode::Keywords` goes after it | — |
 
 Changed 2026-12-29: steps 1 to 3 went out together. With the text search ready, a step 2 that still read the
-old grammar in the box would only have been thrown away. Step 5 went before step 4, which waits for the owner's JSON export.
+old grammar in the box would only have been thrown away. Step 5 went before step 4, which waited for the owner's JSON export (done 2026-12-29).
 
 Each of steps 2 to 5 updates the documents it touches; step 6 is what is left.
 

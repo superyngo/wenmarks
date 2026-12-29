@@ -42,7 +42,7 @@ import {
 } from "./ui/parts.tsx";
 import { type Sort, SORTS } from "./sort.ts";
 import { browserLang, HINTS, LANG_NAMES, LANGS, NAV, num, PHONE, S } from "./strings.ts";
-import type { Bookmark, Completion, ConfirmEffect, Mark, Snapshot, ToastAction, Tone } from "./types.ts";
+import type { Bookmark, Completion, ConfirmEffect, Mark, SavedFilter, Snapshot, ToastAction, Tone } from "./types.ts";
 
 export type Pane = "tree" | "keywords" | "list";
 export type Screen = "main" | "settings";
@@ -589,7 +589,7 @@ export function savedSide(snap: Snapshot, ui: Ui): Markup {
           }`}
           data-act="saved"
           data-arg={q.name}
-          title={q.missing.length > 0 ? `${q.query}\n${S.queryMissing(q.missing)}` : q.query}
+          title={q.missing.length > 0 ? `${filterText(q.query)}\n${S.queryMissing(q.missing)}` : filterText(q.query)}
         >
           <span class="flex h-7 w-full items-center gap-1">
             <span class={`flex size-4 shrink-0 items-center justify-center ${q.missing.length > 0 ? "text-warn" : "text-muted"}`}>
@@ -741,10 +741,20 @@ export function head(snap: Snapshot, ui: Ui): Markup {
   );
 }
 
-/// Keywords that read can be saved, on the views that share them; not with a text search on, which a
-/// saved query cannot hold yet (D134).
+/// What a saved query keeps of the view (D134).
+export function shownFilter({ view: v }: Snapshot): SavedFilter {
+  return { q: v.query, in: (v.mode === "tree" ? v.tag : null) ?? undefined, text: v.text, exact: v.exact };
+}
+
+/// A saved query in words: the place, the keywords, the text.
+export function filterText(f: SavedFilter): string {
+  const text = f.text?.trim() ? [S.textRow(f.text.trim()), f.exact ? S.exact : ""] : [];
+  return [f.in, f.q?.trim(), ...text].filter(Boolean).join(" · ");
+}
+
+/// Keywords that read, or a text, can be saved, on the views that share them.
 export function canSaveQuery(snap: Snapshot): boolean {
-  return snap.can_edit && snap.view.query.trim() !== "" && snap.query_error === null && snap.view.text.trim() === "" &&
+  return snap.can_edit && (snap.view.query.trim() !== "" || snap.view.text.trim() !== "") && snap.query_error === null &&
     (snap.view.mode === "tree" || snap.view.mode === "keywords");
 }
 
@@ -1493,7 +1503,7 @@ export function queryText(snap: Snapshot, d: Extract<HostDialog, { host: "query"
       confirm: taken === undefined ? S.save : S.overwrite,
       label: S.queryName,
       value: d.name,
-      note: taken === undefined ? `${S.queryLine(snap.view.query)} · ${S.queryCalls}` : S.queryTaken(taken.query),
+      note: taken === undefined ? `${S.queryLine(filterText(shownFilter(snap)))} · ${S.queryCalls}` : S.queryTaken(filterText(taken.query)),
     };
 }
 

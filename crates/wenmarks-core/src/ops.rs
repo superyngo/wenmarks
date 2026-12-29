@@ -22,7 +22,7 @@ use roaring::RoaringBitmap;
 use serde::{Deserialize, Serialize};
 
 use crate::backend::NewBookmark;
-use crate::catalog::{self, CATALOG_LIMIT, Setting, Settings, TagEntry, Theme};
+use crate::catalog::{self, CATALOG_LIMIT, SavedFilter, Setting, Settings, TagEntry, Theme};
 use crate::path::{PathError, TagPath, UNTAGGED, fold, normalize_segment, segment_problem};
 use crate::pool::{Ix, NodeId, Pool};
 use crate::query::find_all;
@@ -103,7 +103,7 @@ pub enum Op {
     /// Save a query under a name, replacing one of that name (`view.derived`).
     SaveQuery {
         name: String,
-        query: String,
+        query: SavedFilter,
     },
     RenameQuery {
         from: String,
@@ -164,9 +164,9 @@ pub struct Record {
     pub label: String,
     /// Each bookmark: its tags before and after.
     pub tags: Vec<(BookmarkId, Vec<String>, Vec<String>)>,
-    /// Each saved query touched: its text before and after.
+    /// Each saved query touched: what it kept before and after.
     #[serde(default)]
-    pub queries: Vec<(String, Option<String>, Option<String>)>,
+    pub queries: Vec<(String, Option<SavedFilter>, Option<SavedFilter>)>,
     /// Each catalog path: its entry before and after.
     pub entries: Vec<(TagPath, Option<TagEntry>, Option<TagEntry>)>,
     /// A bookmark's own fields before and after.
@@ -280,7 +280,7 @@ pub struct Edit {
     pub entries: BTreeMap<TagPath, Option<TagEntry>>,
     /// Saved query changes: `Some` sets one, `None` deletes it.
     #[serde(default)]
-    pub queries: BTreeMap<String, Option<String>>,
+    pub queries: BTreeMap<String, Option<SavedFilter>>,
     /// Bookmarks this edit sends to the Inbox.
     pub to_inbox: usize,
     /// Bookmarks this edit takes out of the Inbox (their first path tag).
@@ -537,7 +537,7 @@ struct Draft<'a> {
     /// Existing tags the edit may empty without meaning to remove them.
     keep: Vec<TagPath>,
     tags_removed: usize,
-    queries: BTreeMap<String, Option<String>>,
+    queries: BTreeMap<String, Option<SavedFilter>>,
 }
 
 impl<'a> Draft<'a> {
@@ -746,9 +746,9 @@ fn query_name(name: &str) -> Result<String, Refusal> {
     }
 }
 
-fn saved_query(pool: &Pool, name: &str) -> Result<String, Refusal> {
-    let text = pool.queries().get(name).cloned();
-    text.ok_or_else(|| Refusal::NoSuchQuery { name: name.into() })
+fn saved_query(pool: &Pool, name: &str) -> Result<SavedFilter, Refusal> {
+    let kept = pool.queries().get(name).cloned();
+    kept.ok_or_else(|| Refusal::NoSuchQuery { name: name.into() })
 }
 
 /// Checks an operation and returns the edit it makes, or why it is refused.
@@ -965,23 +965,29 @@ pub fn plan(pool: &Pool, op: &Op) -> Result<Edit, Refusal> {
             let empty: BTreeSet<TagPath> = empty.into_iter().collect();
             d.after.retain(|p, _| !empty.contains(p));
         }
-        Op::SaveQuery { name, query: text } => {
+        Op::SaveQuery { name, query } => {
             let name = query_name(name)?;
-            let text = text.trim();
-            if text.is_empty() || crate::query::query(pool, text).is_err() {
+            let (q, text) = (query.q.trim(), query.text.trim());
+            if q.is_empty() && text.is_empty() || crate::query::query(pool, q).is_err() {
                 return Err(Refusal::BadQuery);
             }
-            d.queries.insert(name, Some(text.to_string()));
+            let kept = SavedFilter {
+                q: q.to_string(),
+                place: query.place.clone(),
+                text: text.to_string(),
+                exact: query.exact && !text.is_empty(),
+            };
+            d.queries.insert(name, Some(kept));
         }
         Op::RenameQuery { from, to } => {
-            let text = saved_query(pool, from)?;
+            let kept = saved_query(pool, from)?;
             let to = query_name(to)?;
             if &to != from {
                 if pool.queries().contains_key(&to) {
                     return Err(Refusal::QueryExists { name: to });
                 }
                 d.queries.insert(from.clone(), None);
-                d.queries.insert(to, Some(text));
+                d.queries.insert(to, Some(kept));
             }
         }
         Op::DeleteQuery { name } => {

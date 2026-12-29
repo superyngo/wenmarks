@@ -345,9 +345,9 @@ pub struct HealthView {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SavedQuery {
     pub name: String,
-    pub query: String,
+    pub query: catalog::SavedFilter,
     pub count: u64,
-    /// The parts of the query that name no tag (`view.saved-query`); empty until the first pull ends.
+    /// The place and the parts of the query that name no tag (`view.saved-query`); empty until the first pull ends.
     pub missing: Vec<String>,
 }
 
@@ -1624,6 +1624,22 @@ impl Session {
             .unwrap_or_default()
     }
 
+    /// How many bookmarks a saved query matches, its place's subtree included. A place that is gone
+    /// has none.
+    fn saved_count(&self, kept: &catalog::SavedFilter) -> u64 {
+        let pool = &self.cache.pool;
+        let Ok(mut set) = query(pool, &kept.q) else {
+            return 0;
+        };
+        if let Some(place) = &kept.place {
+            set &= self.subtree(place);
+        }
+        if let Some(found) = crate::text::search(pool, &kept.text, kept.exact) {
+            set &= found;
+        }
+        set.len()
+    }
+
     /// Keywords offered while a text is typed (D134). They count what picking one would leave: the
     /// place, the keywords and the collection, without that text.
     pub fn suggest(&self, text: &str, limit: usize) -> Vec<views::Completion> {
@@ -1762,12 +1778,17 @@ impl Session {
             saved: pool
                 .queries()
                 .iter()
-                .map(|(name, text)| SavedQuery {
+                .map(|(name, kept)| SavedQuery {
                     name: name.clone(),
-                    query: text.clone(),
-                    count: query(pool, text).map_or(0, |set| set.len()),
+                    query: kept.clone(),
+                    count: self.saved_count(kept),
                     missing: match self.cache.sync_state().last_pull {
-                        Some(_) => crate::query::missing(pool, text),
+                        Some(_) => {
+                            let gone = kept.place.iter().filter(|p| pool.find(p).is_none());
+                            let mut all: Vec<String> = gone.map(TagPath::format).collect();
+                            all.extend(crate::query::missing(pool, &kept.q));
+                            all
+                        }
                         None => Vec::new(),
                     },
                 })
@@ -2311,7 +2332,7 @@ mod tests {
             let saved = h.s.snapshot().saved;
             saved
                 .into_iter()
-                .map(|q| (q.name, q.query, q.count))
+                .map(|q| (q.name, q.query.q, q.count))
                 .collect::<Vec<_>>()
         };
         let rust = tagged(&h, "dev/rust").len() as u64;
@@ -2366,6 +2387,96 @@ mod tests {
     }
 
     #[test]
+    fn a_saved_query_keeps_place_and_text() {
+        let mut h = Host::new(seeded());
+        h.load();
+        let kept = |q: &str, place: Option<&str>, text: &str, exact: bool| catalog::SavedFilter {
+            q: q.into(),
+            place: place.map(p),
+            text: text.into(),
+            exact,
+        };
+        let save = |name: &str, query| Op::SaveQuery {
+            name: name.into(),
+            query,
+        };
+        let saved = |h: &Host| h.s.snapshot().saved[0].clone();
+        let full = kept("-life", Some("dev"), "example", true);
+        h.run(save("q", kept(" -life ", Some("dev"), " example ", true)));
+        assert_eq!(saved(&h).query, full, "trimmed");
+        assert_eq!(h.catalog.queries, BTreeMap::new());
+        assert_eq!(h.catalog.filters, [("q".into(), full.clone())].into());
+
+        // The count is what opening it lists with the whole subtree, whatever is shown now.
+        let count = saved(&h).count;
+        for intent in [
+            Intent::ShowTree {
+                tag: Some(p("dev")),
+            },
+            Intent::SetSubtree { on: true },
+            Intent::SetQuery {
+                query: "-life".into(),
+            },
+            Intent::SetText {
+                text: "example".into(),
+                exact: true,
+            },
+        ] {
+            h.s.dispatch(intent);
+        }
+        assert!(count > 0);
+        assert_eq!(h.s.snapshot().list.len() as u64, count);
+
+        // 精確 is of the text; keywords alone stay a string.
+        h.run(save("q", kept("rust", None, " ", true)));
+        assert_eq!(saved(&h).query, "rust".into());
+        assert_eq!(h.catalog.queries, [("q".into(), "rust".into())].into());
+        undo(&mut h);
+        assert_eq!(saved(&h).query, full);
+        redo(&mut h);
+        assert_eq!(saved(&h).query, "rust".into());
+        undo(&mut h);
+        h.run(save("empty", kept(" ", Some("dev"), " ", false)));
+        assert_eq!(h.s.snapshot().saved.len(), 1, "a place alone is no query");
+
+        // A place that is gone is named, and never shows more.
+        h.run(Op::Rename {
+            tag: p("dev"),
+            name: "code".into(),
+        });
+        assert_eq!(
+            (saved(&h).count, saved(&h).missing),
+            (0, vec!["dev".to_string()])
+        );
+        for on in [false, true] {
+            h.s.dispatch(Intent::SetSubtree { on });
+            h.s.dispatch(Intent::ShowTree {
+                tag: Some(p("dev")),
+            });
+            let snap = h.s.snapshot();
+            assert_eq!(
+                (snap.list.len(), snap.folders.len(), snap.matches),
+                (0, 0, 0)
+            );
+        }
+
+        // A reload reads both stores.
+        let catalog: CatalogStore =
+            serde_json::from_str(&serde_json::to_string(&h.catalog).unwrap()).unwrap();
+        let mut s = Session::new();
+        s.dispatch(Intent::Load {
+            now: h.now(),
+            has_token: true,
+            online: true,
+            bookmarks: h.bookmarks.values().cloned().collect(),
+            collections: h.collections.clone(),
+            catalog,
+            sync: h.sync.clone(),
+        });
+        assert_eq!(s.snapshot().saved[0].query, full);
+    }
+
+    #[test]
     fn a_saved_query_names_its_missing_tags_until_undo() {
         let mut h = Host::new(seeded());
         h.load();
@@ -2380,7 +2491,7 @@ mod tests {
             name: "crab".into(),
         });
         assert_eq!(missing(&h), ["rust"]);
-        assert_eq!(h.s.snapshot().saved[0].query, "dev -rust life/travel");
+        assert_eq!(h.s.snapshot().saved[0].query.q, "dev -rust life/travel");
         let load = |sync: SyncState| Intent::Load {
             now: h.now(),
             has_token: true,
@@ -4006,6 +4117,7 @@ mod tests {
                     entries: BTreeMap::from([(p("e"), TagEntry::default())]),
                     settings: Default::default(),
                     queries: Default::default(),
+                    filters: Default::default(),
                 },
                 sync: SyncState {
                     last_pull: Some("2026-12-17T00:00:00.000Z".into()),

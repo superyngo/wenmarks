@@ -1,6 +1,6 @@
 # Spec: one view (D134)
 
-Status: Approved 2026-12-29. Built: §1 to §4, §6 and §7; not yet: §5 but for the last row of the phone. Decision: [ADR 0008](../adr/0008-one-view-with-stacked-filters.md); look: design page
+Status: Approved 2026-12-29. Built: all. Decision: [ADR 0008](../adr/0008-one-view-with-stacked-filters.md); look: design page
 `12-desktop-one-view`; steps: [plan](../plan/2026-12-29-single-view.md).
 
 Desktop only. It changes these parts of the [MVP spec](2026-12-17-mvp.md); what is not named here stays.
@@ -101,12 +101,15 @@ A tag with no hit is pruned, except the selected place and its ancestors, which 
 
 - 儲存查詢… shows while keywords or text are on. It keeps the place, the keywords, the text and 模糊 / 精確,
   not the switch, the order or the collection.
-- In the catalog a query of keywords alone stays a string. Otherwise it is an object with the parts in use:
+- In the catalog a query of keywords alone stays a string. Otherwise it is an object with the parts in use (`exact`
+  only with a text):
   `{ "q": "rust -待讀", "in": "開發/rust", "text": "設計", "exact": true }`.
-- Opening one replaces place, keywords, text and 模糊 / 精確; without a place it opens at root. The switch stays.
+- Opening one replaces place, keywords, text and 模糊 / 精確; without a place it opens at root. The switch stays,
+  and so does 模糊 / 精確 when it has no text.
 - Its count is every bookmark that matches, the place's subtree included, whatever is on screen.
 - A place that is gone is marked like a missing term (D115). Opening it shows no bookmark, never more.
-- Phone: these queries are listed and open too. One with a place opens that level. While text is on, a row
+- Phone: these queries are listed and open too. One with a place opens that level; one of text alone lists
+  its bookmarks. While text is on, a row
   over the list says 文字：「設計」 with ×, as the phone's box does not show it. The row also shows when a
   desktop window is narrowed to the phone layout.
 
@@ -133,4 +136,5 @@ Chinese text. 關鍵字 stays. English changes only the heading; 日本語 keeps
 - Speed, in the built wasm with 10,000 bookmarks: a keystroke's `dispatch` takes under 100 ms, and no other
   step more than 1.5 times what it takes before the change, or 5 ms. Measured 2026-12-29: a keystroke
   1 to 17 ms, by the length of the list; load 78 ms (69 before); a tag 0.3 ms (0.1 before).
+  Each saved query with a text adds about 0.5 ms to every step.
 - Browser: each row of §2 to §6 on the built client in Chrome and WebKit.

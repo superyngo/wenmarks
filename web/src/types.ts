@@ -30,9 +30,11 @@ export type TagEntry = { description?: string };
 export type Lang = "zh-Hant" | "zh-Hans" | "en" | "ja";
 export type Theme = "light" | "dark";
 export type Settings = { lang: Lang | null; theme: Theme | null };
-export type CatalogStore = { meta: BookmarkId | null; entries: Record<TagPath, TagEntry>; settings?: Settings; queries?: Record<string, string> };
+export type CatalogStore = { meta: BookmarkId | null; entries: Record<TagPath, TagEntry>; settings?: Settings; queries?: Record<string, string>; filters?: Record<string, SavedFilter> };
+/// `catalog::SavedFilter`: the parts in use.
+export type SavedFilter = { q?: string; in?: TagPath; text?: string; exact?: boolean };
 /// `session::SavedQuery`.
-export type SavedQuery = { name: string; query: string; count: number; missing: string[] };
+export type SavedQuery = { name: string; query: SavedFilter; count: number; missing: string[] };
 export type SyncState = { lastPull: string | null; lastDelta: string | null; lastReconcile: string | null; superseded?: [number, { before: string; at: string }][] };
 
 export type Tone = "info" | "warn" | "danger";
@@ -55,7 +57,7 @@ export type Op =
   | { op: "merge"; from: TagPath; into: TagPath }
   | { op: "delete_tag"; tag: TagPath }
   | { op: "cleanup_empty" }
-  | { op: "save_query"; name: string; query: string }
+  | { op: "save_query"; name: string; query: SavedFilter }
   | { op: "rename_query"; from: string; to: string }
   | { op: "delete_query"; name: string }
   | { op: "delete_bookmarks"; ids: BookmarkId[] }

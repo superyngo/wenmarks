@@ -68,3 +68,41 @@ browserTest("a saved query names its missing tag on both tabs (D115)", BOTH, asy
   await p.see('[data-act=drill][data-arg="工作"]');
   expect(await p.text(saved)).toContain("找不到：gone");
 });
+
+/// The catalog as another device writes it.
+const SAVED_ELSEWHERE = `{"version":1,"tags":{},"queries":{"odd":{"v":2},"place":{"in":"開發","q":"rust","text":"範例"},"text":{"text":"範例"}}}`;
+
+browserTest("the phone opens saved queries with a place or a text (D134)", BOTH, async (p) => {
+  const saved = (name: string) => `[data-act=saved][data-arg="${name}"]`;
+  await p.ready();
+  await p.click("[data-act=tab][data-arg=search]");
+  await p.fill("#query", "rust");
+  await p.click("[data-act=save_query]");
+  await p.fill("#dialog-input", "mine");
+  await p.click(CONFIRM);
+  await p.gone("[role=dialog]");
+  await p.until(() => window.fakeRaindrop.items().some((i) => i.link.endsWith("/tag-catalog")));
+  const catalog = await p.eval(() => window.fakeRaindrop.items().find((i) => i.link.endsWith("/tag-catalog"))._id);
+  await p.elsewhere(catalog, { note: SAVED_ELSEWHERE });
+  await p.load();
+  await p.see(saved("place"));
+  expect(await p.eval(() => document.querySelectorAll("[data-act=saved]").length)).toBe(2);
+  const count = await p.text(`${saved("text")} .tabular-nums`);
+
+  // One with a place opens that level, under the row with its text.
+  await p.click(saved("place"));
+  await p.shows("#p-nav", "開發");
+  await p.shows("#p-body", "文字：「範例」");
+  expect(await p.value("#query")).toBe("rust");
+
+  // Text alone: the results, not the keyword list; × takes the text off.
+  await p.click("[data-act=tab][data-arg=tree]");
+  await p.click("[data-act=tab][data-arg=tree]");
+  await p.click(saved("text"));
+  await p.see("#p-seg [data-act=search_as]");
+  expect(await p.text("#p-seg")).toContain(count);
+  await p.see("#p-body [data-act=row_more]");
+  expect(await p.value("#query")).toBe("");
+  await p.click("[data-act=clear_text]");
+  await p.see("#p-body [data-act=keyword]");
+});

@@ -68,8 +68,58 @@ impl Setting {
     }
 }
 
+/// What a saved query keeps (D134): the place, the keywords, the text and whether it is 精確.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SavedFilter {
+    /// The keywords, in the query grammar.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub q: String,
+    #[serde(default, rename = "in", skip_serializing_if = "Option::is_none")]
+    pub place: Option<TagPath>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub text: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub exact: bool,
+}
+
+impl From<&str> for SavedFilter {
+    fn from(q: &str) -> Self {
+        SavedFilter {
+            q: q.into(),
+            ..Default::default()
+        }
+    }
+}
+
+impl SavedFilter {
+    /// Keywords alone, which every version of the client reads.
+    pub fn is_plain(&self) -> bool {
+        self.place.is_none() && self.text.is_empty()
+    }
+
+    /// A stored query: a string of keywords, or an object with the parts in use. `None` for any
+    /// other shape, which is kept but not listed.
+    fn read(v: Value) -> Option<Self> {
+        match v {
+            Value::String(q) => Some(q.as_str().into()),
+            v => serde_json::from_value(v)
+                .ok()
+                .filter(|f: &SavedFilter| !(f.q.is_empty() && f.text.is_empty())),
+        }
+    }
+
+    fn stored(&self) -> Value {
+        if self.is_plain() {
+            Value::from(self.q.as_str())
+        } else {
+            serde_json::to_value(self).expect("a saved query")
+        }
+    }
+}
+
 /// Saved queries by name (`view.derived`).
-pub type Queries = BTreeMap<String, String>;
+pub type Queries = BTreeMap<String, SavedFilter>;
 
 /// A parsed catalog: its entries, settings and saved queries.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -151,7 +201,7 @@ pub fn parse(note: &str) -> Result<Catalog, CatalogError> {
         queries: j
             .queries
             .into_iter()
-            .filter_map(|(k, v)| Some((k, v.as_str()?.to_string())))
+            .filter_map(|(k, v)| Some((k, SavedFilter::read(v)?)))
             .collect(),
     })
 }
@@ -172,7 +222,7 @@ pub fn serialize(
     j.set(Setting::Theme(settings.theme));
     j.queries = queries
         .iter()
-        .map(|(n, q)| (n.clone(), Value::from(q.as_str())))
+        .map(|(n, q)| (n.clone(), q.stored()))
         .collect();
     serde_json::to_string(&j).expect("catalog serializes")
 }
@@ -183,12 +233,12 @@ pub fn merge(
     note: &str,
     changes: &BTreeMap<TagPath, Option<TagEntry>>,
     setting: Option<Setting>,
-    queries: &BTreeMap<String, Option<String>>,
+    queries: &BTreeMap<String, Option<SavedFilter>>,
 ) -> Result<String, CatalogError> {
     let mut j = Json::read(note)?;
     for (name, q) in queries {
         match q {
-            Some(q) => j.queries.insert(name.clone(), Value::from(q.as_str())),
+            Some(q) => j.queries.insert(name.clone(), q.stored()),
             None => j.queries.remove(name),
         };
     }
@@ -315,6 +365,45 @@ mod tests {
         assert_eq!(
             out,
             r#"{"version":1,"tags":{},"queries":{"new":"rust -async","odd":{"v":2}}}"#
+        );
+    }
+
+    #[test]
+    fn a_saved_query_is_a_string_or_an_object_of_the_parts_in_use() {
+        let full = SavedFilter {
+            q: "rust -待讀".into(),
+            place: TagPath::parse("開發/rust").ok(),
+            text: "設計".into(),
+            exact: true,
+        };
+        let text = SavedFilter {
+            text: "a|b \"c\"".into(),
+            ..Default::default()
+        };
+        let queries: Queries = [
+            ("full".into(), full),
+            ("plain".into(), "rust wasm|async".into()),
+            ("text".into(), text),
+        ]
+        .into();
+        let note = serialize(&BTreeMap::new(), &Settings::default(), &queries);
+        let want = concat!(
+            r#"{"version":1,"tags":{},"queries":{"#,
+            r#""full":{"exact":true,"in":"開發/rust","q":"rust -待讀","text":"設計"},"#,
+            r#""plain":"rust wasm|async","text":{"text":"a|b \"c\""}}}"#
+        );
+        assert_eq!(note, want);
+        assert_eq!(parse(&note).unwrap().queries, queries);
+        let changes = queries.into_iter().map(|(n, q)| (n, Some(q))).collect();
+        let merged = merge("", &BTreeMap::new(), None, &changes).unwrap();
+        assert_eq!(merged, want, "a write stores the same shapes");
+
+        // Shapes of another version are not listed, and a write keeps them.
+        let odd = r#"{"version":1,"tags":{},"queries":{"a":{"q":"x","sort":"old"},"b":{},"c":{"in":"a"},"d":{"in":3,"q":"x"},"e":7}}"#;
+        assert!(parse(odd).unwrap().queries.is_empty());
+        assert_eq!(
+            merge(odd, &BTreeMap::new(), None, &BTreeMap::new()).unwrap(),
+            odd
         );
     }
 }

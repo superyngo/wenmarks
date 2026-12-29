@@ -1432,7 +1432,7 @@ function confirmQuery(d: Extract<R.HostDialog, { host: "query" }>, value: string
       focusSaved(d.rename);
     }
   } else if (exists && d.taken !== name) keepDialog({ ...d, name: value, taken: name });
-  else submit({ op: "save_query", name, query: snap.view.query });
+  else submit({ op: "save_query", name, query: R.shownFilter(snap) });
   return true;
 }
 
@@ -1447,8 +1447,8 @@ function askQuery(rename?: string): void {
   render();
 }
 
-/// Opens a saved query (page 28) at the root, in place of the filters that were on. On the phone the
-/// search tab shows it.
+/// Opens a saved query (page 28) in its place, else at the root, instead of the filters that were on.
+/// On the phone the search tab shows it. One without text leaves 模糊 / 精確 as it is.
 function openSaved(name: string): void {
   const saved = snap.saved.find((q) => q.name === name);
   if (saved === undefined) return;
@@ -1460,14 +1460,21 @@ function openSaved(name: string): void {
   ui.phoneTab = "search";
   ui.searchAs = "list";
   clearFilters();
-  dispatch(ui.phone ? { intent: "show_keywords" } : { intent: "show_tree", tag: null });
-  setQuery(saved.query);
+  const { q = "", in: place, text = "", exact = false } = saved.query;
+  if (!ui.phone) dispatch({ intent: "show_tree", tag: place ?? null });
+  else if (place !== undefined) drill(place);
+  else dispatch({ intent: "show_keywords" });
+  setQuery(q);
+  if (text !== "") dispatch({ intent: "set_text", text, exact });
 }
 
 function runSavedMenu(key: string, name: string): void {
   runTyped();
   if (key === "rename") return askQuery(name);
-  if (key === "update") return runOp({ op: "save_query", name, query: ui.phone ? P.searchQuery(snap, ui).query : snap.view.query });
+  if (key === "update") {
+    const query = ui.phone ? P.currentFilter(snap, ui) : R.shownFilter(snap);
+    return query === null ? render() : runOp({ op: "save_query", name, query });
+  }
   if (key === "delete") return runOp({ op: "delete_query", name });
   render();
 }

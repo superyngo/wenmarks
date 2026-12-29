@@ -242,7 +242,7 @@ impl Pool {
     }
 
     /// Sets or clears one saved query.
-    pub fn set_query(&mut self, name: &str, query: Option<String>) {
+    pub fn set_query(&mut self, name: &str, query: Option<crate::catalog::SavedFilter>) {
         match query {
             Some(q) => self.queries.insert(name.to_string(), q),
             None => self.queries.remove(name),
