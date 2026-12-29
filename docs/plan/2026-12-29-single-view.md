@@ -120,9 +120,10 @@ old grammar in the box would only have been thrown away. Step 5 went before step
 
 Each of steps 2 to 5 updates the documents it touches; step 6 is what is left.
 
-### The phone (step 7): for the owner's review
+### The phone (step 7)
 
-Design page `13-phone-one-view`. Its own plan comes after these answers; nothing of it is in the app.
+Design page `13-phone-one-view`; the owner took all four proposals (P2: A) on 2026-12-29. Its own plan:
+[2026-12-29-phone-one-view.md](2026-12-29-phone-one-view.md).
 
 | Question | Proposed |
 |---|---|

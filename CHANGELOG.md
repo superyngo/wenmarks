@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-12-29
+- docs: plan the one view on the phone and the fix of D136 (D134, D136)
 - design: page 13 proposes the one view on the phone, for review (D134, step 7); not in the app
 - design: the desktop pages show the one view: its left panel, search bar and places; every page says "tag" (D134, step 6)
 - feat: a saved query keeps its place, keywords, text and 模糊 / 精確, and opens with them on the desktop and the phone; one whose place is gone names it (D134, step 4)
