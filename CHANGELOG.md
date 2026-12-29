@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-12-29
+- fix: the breadcrumb of a tag whose name holds `/` opens that tag, and a drop on it goes there, not to a path split at that `/` (D136)
 - docs: plan the one view on the phone and the fix of D136 (D134, D136)
 - design: page 13 proposes the one view on the phone, for review (D134, step 7); not in the app
 - design: the desktop pages show the one view: its left panel, search bar and places; every page says "tag" (D134, step 6)

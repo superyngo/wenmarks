@@ -1,7 +1,7 @@
 # One view on the phone, and the breadcrumb of an escaped tag
 
 Date: 2026-12-29
-Status: Waiting for the owner's approval. From [the single view plan](2026-12-29-single-view.md) step 7 (D134), and D136.
+Status: In progress; approved by the owner 2026-12-29. Step 1 is done. From [the single view plan](2026-12-29-single-view.md) step 7 (D134), and D136.
 
 The owner took the proposals of design page `13-phone-one-view` on 2026-12-29: one tab 書籤, keywords
 picked in a sheet (A), filters put aside on the other tabs, no typed grammar.

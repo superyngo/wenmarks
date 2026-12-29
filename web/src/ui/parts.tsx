@@ -235,6 +235,16 @@ export function tagSegments(path: string): string[] {
   return parts;
 }
 
+/// The escaped parent of an escaped path, or `null` at the top level.
+export function parentPath(path: string): string | null {
+  let cut = -1;
+  for (let i = 0; i < path.length; i++) {
+    if (path[i] === "\\") i++;
+    else if (path[i] === "/") cut = i;
+  }
+  return cut < 0 ? null : path.slice(0, cut);
+}
+
 /// A path tag. A removable chip's `×` carries the chip's action (`act`, `arg`).
 /// `open` is the act of a removable chip's text (D50); the × keeps `act`.
 export function TagChip(props: { path: string; state?: ChipState; open?: string } & Act): Markup {

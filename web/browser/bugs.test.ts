@@ -2,6 +2,7 @@
 // before its fix: `3e5eab6` for D82, D86 and D87, `5f7d2df` for D92-D95, `d4a47dc` for D97 and
 // D103, `3d2ddee` for D99, D104 and D105, `43b3ad7` for D108, D111 and D112,
 // `63df55f` for D109, D110 and D113, `f1e5271` for D116, `f634af7` for D120, `39b333b` for D125,
+// `025c447` for D136,
 // `13e88b8` for the others.
 import { expect } from "bun:test";
 import { browserTest, type Page } from "./harness.ts";
@@ -1162,4 +1163,40 @@ browserTest("D125: the desktop status line shows how far a full comparison is", 
   await p.eval(() => sessionStorage.setItem("wait", "0"));
   await p.until(() => document.querySelector("#status")?.textContent?.includes("已同步"));
   expect(await p.text("#status")).not.toContain("%");
+});
+
+browserTest("D136: a crumb of a tag whose name holds / opens that tag, and is where a drop goes", {}, async (p) => {
+  const B = 1045;
+  await p.ready();
+  const at = { collectionId: -1, lastUpdate: new Date(Date.now() + 60_000).toISOString() };
+  await p.elsewhere(A, { ...at, tags: ["m/I\\/O/x"] });
+  await p.elsewhere(B, { ...at, tags: ["P\\/Q/y"] });
+  await p.click("[data-act=nav][data-arg=settings]");
+  await p.click("[data-act=sync_now]");
+  await p.idle();
+  const crumbs = () => p.eval(() => [...document.querySelectorAll<HTMLElement>("#head .text-title")].map((e) => e.innerText));
+  const open = (arg: string) => p.eval((a) => [...document.querySelectorAll<HTMLElement>("#side [data-act=tag]")].find((e) => e.dataset.arg === a)?.click(), arg);
+  // The level under a closed tag is reached through the bookmark's own chip.
+  for (const [id, top, tag, up, names] of [
+    [A, "m", "m/I\\/O/x", "m/I\\/O", ["root", "m", "I/O"]],
+    [B, "P\\/Q", "P\\/Q/y", "P\\/Q", ["root", "P/Q"]],
+  ] as const) {
+    const visit = async () => {
+      await open(top);
+      await p.click("[data-act=subtree][data-arg=on]");
+      await p.see(row(id));
+      await p.eval((t) => [...document.querySelectorAll<HTMLElement>("#list [data-act=chip]")].find((e) => e.dataset.arg === t)?.click(), tag);
+      await p.until((n) => document.querySelectorAll("#head .text-title").length === n, names.length + 1);
+    };
+    await visit();
+    await p.eval((n) => document.querySelectorAll<HTMLElement>("#head [data-act=crumb]")[n - 1]!.click(), names.length);
+    await p.idle();
+    expect(await crumbs()).toEqual([...names]);
+    expect(await p.has(row(id))).toBe(true);
+    await visit();
+    await p.drag(row(id), `#head span:nth-of-type(${names.length * 2 - 1})`);
+    await p.until((i) => window.fakeRaindrop.log.some((c) => c.method === "PUT" && c.path.startsWith("/raindrop") && i > 0), id);
+    await p.idle();
+    expect((await p.stored(id)).tags).toEqual([up]);
+  }
 });

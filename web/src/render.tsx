@@ -24,6 +24,7 @@ import {
   type MenuItem,
   Meter,
   NavItem,
+  parentPath,
   PickerChips,
   type PickerOption,
   PickerOptions,
@@ -685,8 +686,9 @@ function crumbs(snap: Snapshot): { label: string; open?: string; act?: string }[
   }
   if (v.mode === "inbox") return [{ label: NAV.inbox }];
   if (v.tag === null) return [];
-  const segments = tagSegments(v.tag);
-  return [root, ...segments.map((label, i) => ({ label, open: i < segments.length - 1 ? segments.slice(0, i + 1).join("/") : undefined }))];
+  const above: string[] = [];
+  for (let tag = parentPath(v.tag); tag !== null; tag = parentPath(tag)) above.unshift(tag);
+  return [root, ...tagSegments(v.tag).map((label, i) => ({ label, open: above[i] }))];
 }
 
 /// The tree view lists the shown tag's whole subtree (view.subtree-mode).

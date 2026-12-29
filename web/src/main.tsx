@@ -10,7 +10,7 @@ import * as idb from "./idb.ts";
 import { Limiter } from "./limiter.ts";
 import * as R from "./render.tsx";
 import * as P from "./phone.tsx";
-import { Button, INPUT_FRAME, tagSegments } from "./ui/parts.tsx";
+import { Button, INPUT_FRAME, parentPath, tagSegments } from "./ui/parts.tsx";
 import { Icon } from "./ui/icon.tsx";
 import type { Markup } from "@app/jsx/jsx-runtime";
 import { type Sort, sorted, SORTS } from "./sort.ts";
@@ -2151,16 +2151,6 @@ function askCreate(parent: string | null): void {
 }
 
 // ---- Health offers (spec §8.6, page 25) ---------------------------------------------------------
-
-/// The escaped parent of an escaped path, or `null` at the top level.
-function parentPath(path: string): string | null {
-  let cut = -1;
-  for (let i = 0; i < path.length; i++) {
-    if (path[i] === "\\") i++;
-    else if (path[i] === "/") cut = i;
-  }
-  return cut < 0 ? null : path.slice(0, cut);
-}
 
 /// Each finding's single operation: a target picker for merge and move (the dialog the "…" names),
 /// the rename dialog for a bad name, the core's confirmation for delete, the query or the
