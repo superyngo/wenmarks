@@ -19,6 +19,8 @@ const KEYWORD_HINTS: [string, string][] = [["↑↓", "瀏覽"], ["Enter", "加�
   "Esc",
   "清除查詢",
 ]];
+/// With the cursor on the heading of a level (D133).
+const LEVEL_HINTS: [string, string][] = [["↑↓", "瀏覽"], ["Enter", "開闔"], ["Esc", "清除查詢"]];
 const TREE_HINTS: [string, string][] = [["↑↓", "瀏覽"], ["Enter", "開啟"], ["⌘X ⌘V", "移動"], ["Del", "移除標籤"]];
 
 const AT_ROOT = RUST_SUBTREE.filter((entry) => entry.under === undefined);
@@ -67,13 +69,29 @@ export default function DesktopKeywordsSubtree(): Markup {
         <Row columns={1}>
           <Figure
             title="沒有查詢 · 依層分區"
-            caption="第 1 層是最上層標籤。同一個關鍵字在好幾層出現時只列一次，放在最淺的那層；空標籤（旅行）也列出，數字 0。區塊靠標題分開，不靠顏色。"
+            caption="第 1 層是最上層標籤。同一個關鍵字在好幾層出現時只列一次，放在最淺的那層；空標籤（旅行）也列出，數字 0。區塊靠標題分開，不靠顏色。標題像標籤樹的分支一樣可以開闔，預設全部展開。"
           >
             <DesktopShell
               query={<QueryField state="empty" width="w-96" />}
               sidebar={<Sidebar active="flat" keywordStates={{ rust: "focus" }} />}
               detail={<DetailPanel bookmark={BOOKMARKS[0]} />}
               hints={KEYWORD_HINTS}
+            >
+              <ListHeader path={["全部書籤"]} count={BOOKMARKS.length} />
+              {BOOKMARKS.map((bookmark) => <BookmarkRow bookmark={bookmark} />)}
+            </DesktopShell>
+          </Figure>
+        </Row>
+        <Row columns={1}>
+          <Figure
+            title="收合第 1 層 · 游標在標題上"
+            caption="點整列標題，或游標停在標題上按 Enter、←、→，開闔這一層。↑↓ 會停在標題上，跳過收合的關鍵字。收合的層記在這台裝置上。標題不放數字：樹上的數字是書籤數，這裡會看錯。"
+          >
+            <DesktopShell
+              query={<QueryField state="empty" width="w-96" />}
+              sidebar={<Sidebar active="flat" foldedLevels={[1]} levelStates={{ 1: "focus", 2: "hover" }} />}
+              detail={<DetailPanel bookmark={BOOKMARKS[0]} />}
+              hints={LEVEL_HINTS}
             >
               <ListHeader path={["全部書籤"]} count={BOOKMARKS.length} />
               {BOOKMARKS.map((bookmark) => <BookmarkRow bookmark={bookmark} />)}
@@ -94,6 +112,24 @@ export default function DesktopKeywordsSubtree(): Markup {
                   keywordStates={{ 閱讀: "hover" }}
                 />
               }
+              detail={<DetailPanel bookmark={RUST_NOT_ASYNC[0]} />}
+              hints={KEYWORD_HINTS}
+            >
+              <ListHeader path={["查詢結果"]} count={RUST_NOT_ASYNC.length} />
+              {RUST_NOT_ASYNC.map((bookmark, index) => (
+                <BookmarkRow bookmark={bookmark} state={index === 0 ? "focus" : "default"} />
+              ))}
+            </DesktopShell>
+          </Figure>
+        </Row>
+        <Row columns={1}>
+          <Figure
+            title="查詢時收合第 2 層 · rust -async"
+            caption="有查詢時，收合的層不會自己打開；選了哪些關鍵字看查詢列。"
+          >
+            <DesktopShell
+              query={<QueryField state="filled" query="rust -async" width="w-96" />}
+              sidebar={<Sidebar active="flat" query="rust -async" foldedLevels={[2]} />}
               detail={<DetailPanel bookmark={RUST_NOT_ASYNC[0]} />}
               hints={KEYWORD_HINTS}
             >

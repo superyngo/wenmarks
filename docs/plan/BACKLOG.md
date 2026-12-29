@@ -6,7 +6,7 @@ Status: In progress
 | ID | Opened | Verified | Pri | Finding | Evidence | Effort | Acceptance |
 |---|---|---|---|---|---|---|---|
 | D131 | 2026-12-29 | 2026-12-29 | P4 | The app has no link to the privacy document; the owner put it off | [PRIVACY.md](../../PRIVACY.md), [plan](2026-12-29-public-repo.md) | S | A link in the app's settings opens it |
-| D133 | 2026-12-29 | 2026-12-29 | P4 | Desktop: the level headings of the keyword list (第 1 層, 第 2 層) are plain text; the owner asks to fold and open them like a branch of the tag tree | `side()` in `web/src/render.tsx`: `GroupLabel`; [plan](2026-12-29-keyword-level-folding.md), waits for approval | S | A level folds and opens by click and by key, and stays so after a reload |
+| D133 | 2026-12-29 | 2026-12-29 | P4 | Desktop: the level headings of the keyword list (第 1 層, 第 2 層) are plain text; the owner asks to fold and open them like a branch of the tag tree | `side()` in `web/src/render.tsx`: `GroupLabel`; [plan](2026-12-29-keyword-level-folding.md), the mock-up waits for approval | S | A level folds and opens by click and by key, and stays so after a reload |
 
 
 ## Pending verification

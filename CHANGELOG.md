@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-12-29
+- design: page 26 shows the levels of the keyword list folding like a branch of the tag tree (D133); not in the app yet
 - docs: D133 opened with a plan: fold the levels of the keyword list
 - feat: the destinations at the top of the left panel can be dragged smaller and scroll, which gives the tags more room; a double-click brings all five back (D132)
 - design: page 10 shows the destinations in the left panel dragged small, with a divider under them (D132); not in the app yet. The glossary has **Destinations**

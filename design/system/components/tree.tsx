@@ -81,6 +81,23 @@ export function PhoneTagRow(
   );
 }
 
+/// The heading of one level of the desktop keyword list: the whole row folds and opens it (D133).
+/// Its chevron sits where a keyword has its mark.
+export function LevelRow(props: { label: string; open: boolean; state?: RowState }): Markup {
+  return (
+    <div
+      class={`flex h-7 w-full items-center gap-1 rounded-control pl-1 pr-2 text-caption font-medium text-muted ${
+        rowFill(props.state ?? "default")
+      }`}
+    >
+      <span class="flex size-4 items-center justify-center text-dim">
+        <Icon name={props.open ? "chevronDown" : "chevronRight"} size="size-3.5" />
+      </span>
+      <span class="min-w-0 flex-1 truncate">{props.label}</span>
+    </div>
+  );
+}
+
 /// How a keyword sits in the query the keyword list shares with the query bar (spec §8.2).
 export type KeywordMark = "none" | "include" | "exclude";
 

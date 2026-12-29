@@ -15,7 +15,7 @@ import {
 } from "./chrome.tsx";
 import { Icon } from "./icon.tsx";
 import { Count } from "./tag.tsx";
-import { KeywordRow, PhoneTagRow, rowFill, type RowState, TreeRow } from "./tree.tsx";
+import { KeywordRow, LevelRow, PhoneTagRow, rowFill, type RowState, TreeRow } from "./tree.tsx";
 import { PhoneBookmarkRow } from "./bookmark.tsx";
 import { QueryField, TagsField, TextField } from "./field.tsx";
 import { Button, type ControlState, Segmented, type Sort, SortButton } from "./button.tsx";
@@ -27,7 +27,8 @@ export type Destination = "tree" | "flat" | "inbox" | "health" | "settings";
 /// the saved queries and the collection facet, in folding sections (D121). `states` marks rows by index (selected, focus, drop targets).
 /// `filtered` labels a tree pruned by the query (view.filtered-tree). The keyword list sits in
 /// depth sections; `query` gives it counts within the result, marks and levels, and `keywordStates`
-/// marks rows by keyword (spec §8.2). `destinations` is the dragged height of the block at the top (D132).
+/// marks rows by keyword (spec §8.2); `foldedLevels` hides the keywords of a level, `levelStates` marks
+/// its heading (D133). `destinations` is the dragged height of the block at the top (D132).
 /// The heading of one keyword section (view.keyword-tiers).
 export function levelLabel(level: number): string {
   return level === 1 ? "第 1 層 · 最上層" : `第 ${level} 層`;
@@ -81,6 +82,8 @@ export function Sidebar(
     filtered?: boolean;
     query?: string;
     keywordStates?: Record<string, RowState>;
+    foldedLevels?: number[];
+    levelStates?: Record<number, RowState>;
     saved?: SavedQuery[];
     savedStates?: Record<string, RowState>;
     pivot?: { keyword: string; rows: TreeNode[] };
@@ -127,8 +130,12 @@ export function Sidebar(
           <SidebarSection label="關鍵字" {...panel("tags")}>
             {keywordSections(props.query).map((section) => (
               <>
-                <GroupLabel label={levelLabel(section.level)} />
-                {section.rows.map((keyword) => (
+                <LevelRow
+                  label={levelLabel(section.level)}
+                  open={!props.foldedLevels?.includes(section.level)}
+                  state={props.levelStates?.[section.level]}
+                />
+                {!props.foldedLevels?.includes(section.level) && section.rows.map((keyword) => (
                   <KeywordRow
                     name={keyword.name}
                     count={keyword.count}
