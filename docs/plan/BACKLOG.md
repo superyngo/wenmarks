@@ -6,7 +6,6 @@ Status: In progress
 | ID | Opened | Verified | Pri | Finding | Evidence | Effort | Acceptance |
 |---|---|---|---|---|---|---|---|
 | D131 | 2026-12-29 | 2026-12-29 | P4 | The app has no link to the privacy document; the owner put it off | [PRIVACY.md](../../PRIVACY.md), [plan](2026-12-29-public-repo.md) | S | A link in the app's settings opens it |
-| D130 | 2026-12-29 | 2026-12-29 | P3 | The owner reconsiders making the repo public (after D128), leaning to delete the GitHub repo and start a new history | [evaluation](../audit/2026-12-28-public-repo-evaluation.md). Checked 2026-12-29: gitleaks over 266 commits, none; GitHub has no stars, forks, issues, pull requests, releases, secrets, hooks or deploy keys; tracked `*.md` cite 37 commit ids that a new history leaves dangling | S | chosen 2026-12-29: rename and archive, MIT, host names stay, pre-push scan, privacy document; the [plan](2026-12-29-public-repo.md) waits for approval |
 
 
 ## Pending verification
@@ -27,6 +26,7 @@ Status: In progress
 ## Done
 | ID | Finding | Closed by |
 |---|---|---|
+| D130 | The owner reconsidered making the repo public (after D128) | Done 2026-12-29 per [plan](2026-12-29-public-repo.md): public with a new history, MIT; the old repo is archived and private |
 | D129 | The owner wanted another way to gather resources from other services | Owner 2026-12-28: collecting is not work of this repo. Nothing changes here |
 | D128 | The owner considered making the repo public | Owner 2026-12-28: stays private; what it would take is in the [evaluation](../audit/2026-12-28-public-repo-evaluation.md) |
 | D127 | The local service was retired (owner), so `scripts/deploy` published nothing and still exited 0 | Done 2026-12-28 per [plan](2026-12-28-publish-only-deploy.md): it publishes to the public address only, with `cf` (ADR 0006) |

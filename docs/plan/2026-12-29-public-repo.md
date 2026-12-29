@@ -1,6 +1,6 @@
 # Make the repo public with a new history
 
-Date: 2026-12-29. BACKLOG: D130. Status: Approved 2026-12-29; executing. A link to the privacy document in the app is BACKLOG D131.
+Date: 2026-12-29. BACKLOG: D130. Status: approved and done 2026-12-29. A link to the privacy document in the app is BACKLOG D131.
 
 ## Owner's choices (2026-12-29)
 
@@ -68,3 +68,5 @@ repo can be made private again, but what was public may have been copied.
   `wenmarks-archive` is private and archived at that head. The new repo started from one commit with
   the same tree as the old head, without `secrets/`; gitleaks and the searches found nothing. It is
   private on GitHub. C4 waits for the owner.
+- 2026-12-29, owner said to publish. Read without a login: the repo and `LICENSE` load, the archive
+  gives 404. The local copies of the old history are in the Trash (owner); the archive holds it.
