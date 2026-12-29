@@ -10,3 +10,4 @@ beyond the 10 most recent are in [BACKLOG-done.md](BACKLOG-done.md).
 | [2026-12-17-mvp-implementation.md](2026-12-17-mvp-implementation.md) | [MVP spec](../spec/2026-12-17-mvp.md), BACKLOG T3 | Approved 2026-12-17; executing (BACKLOG M0–M4) |
 | [2026-12-28-publish-only-deploy.md](2026-12-28-publish-only-deploy.md) | BACKLOG D127 | Done 2026-12-28 |
 | [2026-12-29-public-repo.md](2026-12-29-public-repo.md) | BACKLOG D130 | Done 2026-12-29 |
+| [2026-12-29-destinations-divider.md](2026-12-29-destinations-divider.md) | BACKLOG D132 | Waits for approval |

@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-12-29
+- docs: a plan for D132, the divider under the destinations; waits for the owner
 - docs: opened D132, a divider and scrolling for the destinations in the left panel
 - docs: the repo is public with a new history; D130 closed
 - docs: the documents keep to the web client: other private repos, the owner's machines and former local hosting are removed, two audits moved out, ADR 0003 renamed
