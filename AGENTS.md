@@ -29,6 +29,7 @@ User-level instructions win a contradiction with this file, except for `conduct.
 - Personal bookmark manager: a local-first web client with path tags in tree and flat views, on a pluggable backend; Raindrop.io first ([ADR 0001](docs/adr/0001-raindrop-first-pluggable-backend.md)).
 - The tag model follows the `taganize-design` skill; backend limits live in [docs/reference/backends/](docs/reference/backends/raindrop.md).
 - Secrets: values live only in `secrets/` (gitignored); before loading, checking or committing near one, read [secrets.md](docs/reference/secrets.md) (`conduct.no-secrets`).
+- UI: a mode, scope or setting changes only when the owner switches it, never as a side effect of another action; offer a button instead (owner 2026-12-29).
 - Docs are in English; the owner is replied to in Traditional Chinese (Taiwan).
 
 ## Authorized without asking

@@ -1,7 +1,8 @@
 # One view: tree and keywords as filters that stack
 
 Date: 2026-12-29
-Status: Proposal under evaluation (BACKLOG D134); nothing is approved. No mock-up and no code yet.
+Status: Proposal under evaluation (BACKLOG D134); the owner answered four points, the whole plan is
+not approved yet. No mock-up and no code yet.
 
 ## The owner's proposal (2026-12-29)
 
@@ -28,7 +29,31 @@ After using the app, the owner finds the two views (標籤樹, 關鍵字) not in
 - `a|b` is OR inside one term. A click on a keyword handles plain terms only, not one inside an OR.
 - A saved query is stored as text, where a bare word means a keyword.
 
-## Recommendations, open for the owner
+## Owner's answers (2026-12-29)
+
+- **Scope (R1): no automatic change.** 只列這層 stays until the owner switches it, also with other
+  filters on. The owner dislikes unexpected automatic changes of this kind; it is a rule for the
+  whole app now (AGENTS.md).
+- **Groups (R3): yes**, 必須 / 任一 / 排除.
+- **Word (R7): not 分類.** The owner proposes "tags tree"; the exact wording is open, see below.
+- **Phone: yes**, later and with its own mock-up; it keeps its tabs until then.
+- **Root (R8): named `root`.** By default it lists only the first level's folder rows; the switch
+  shows everything under it.
+
+### What follows, for the owner to confirm
+
+- Correction to the first evaluation: a tag plus a keyword below it is not an empty page today. The
+  bookmarks are none, but the folder rows stay, pruned and counted by the filter (開發 + rust shows
+  the row rust).
+- Under 只列這層 a text search at root shows folder rows with their hit counts and no bookmark, and
+  an untagged hit shows nowhere. Today such a query lists every match. Recommended: a line above
+  the list, 「含子樹共 N 個書籤」 with a button that turns the switch; never by itself.
+- The switch is remembered per device, so an owner who prefers the subtree sets it once.
+- Root with the switch on lists every bookmark, untagged ones too.
+- Wording: heading "Tag tree", and "tag" in place of 標籤 in every operation (加 tag, 子 tag), so one
+  thing has one name; keywords stay 關鍵字.
+
+## Recommendations of the first evaluation
 
 | # | Point | Recommendation |
 |---|---|---|
