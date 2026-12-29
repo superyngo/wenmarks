@@ -1,6 +1,6 @@
 # Folding levels in the keyword list (D133)
 
-Status: approved 2026-12-29. Step 1 is done; steps 2–5 wait for the owner's approval of the mock-up.
+Status: approved and done 2026-12-29; the owner approved the mock-up the same day.
 
 The owner asks that the level headings of the keyword list in the left panel (第 1 層, 第 2 層, …)
 fold and open like a branch of the tag tree. Now they are plain text (`GroupLabel` in `side()`,

@@ -517,9 +517,13 @@ Writes (M3):
 - The keyword list (page 26) shares the query: a click or Enter on a row runs `set_keyword`
   include, ⇧-click or ⇧Enter exclude, and either on a keyword already in the query takes it out.
   The list keeps its own cursor (`Ui.keyword`), so ↑↓ never change the query. Rows come in the
-  core's order under a 第 N 層 label per `tier`, and show its `mark` and `level`: an accent `•`
+  core's order under a 第 N 層 heading per `tier`, and show its `mark` and `level`: an accent `•`
   and a heavier name for related, a dim name at count 0. The keyword view has no move: Cut and
   drag there link.
+- Folding levels (D133): `layout.levels` holds the folded tiers, shown through `Ui.foldedLevels`;
+  `toggleLevel()` folds. `keywordRows()` in `render.tsx` gives the rows for drawing and for the
+  keys. On a heading the cursor is `Ui.level` with `Ui.keyword` null, so no keyword key acts;
+  `draw()` moves the cursor there when its keyword comes into a folded level.
 - Subtree mode (page 26): with a tag shown, the list header's 只列這層 / 含子標籤 switch runs
   `set_subtree`; indirect rows are dimmed with `↳` and their `under` paths. In subtree mode, Cut and
   Paste, drag and the picker's move send `move_within`, and Del in the list sends `remove_within`

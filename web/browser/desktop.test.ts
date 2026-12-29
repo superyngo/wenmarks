@@ -371,7 +371,7 @@ browserTest("the side panel's keys pass over a folded section, and its first sec
   await p.click(nav("flat"));
   await p.until((s) => document.querySelector<HTMLElement>(s)?.innerText === "關鍵字", head("tags"));
   await p.press("ArrowLeft");
-  const count = await p.eval(() => document.querySelectorAll("#side [data-act=keyword]").length);
+  const count = await p.eval(() => document.querySelectorAll("#side [data-act=keyword], #side [data-act=toggle_level]").length);
   await p.click(head("saved"));
   await p.until(() => document.getElementById("saved")?.hidden);
   for (let i = 0; i <= count; i++) await p.press("ArrowDown");
@@ -382,6 +382,134 @@ browserTest("the side panel's keys pass over a folded section, and its first sec
   expect(await p.eval(() => document.querySelector("#hints")?.textContent)).toContain("排除");
   await p.press("ArrowDown");
   await p.until(() => (document.activeElement as HTMLElement | null)?.dataset.act === "saved");
+});
+
+const level = (n: number) => `#side [data-act=toggle_level][data-arg="${n}"]`;
+const keyword = (name: string) => `#side [data-act=keyword][data-arg="${name}"]`;
+/// The row the keys are on in the keyword list.
+const onRow = (p: Page, selector: string) =>
+  p.until((s) => {
+    const rows = document.querySelectorAll("#side .ring-focus");
+    return rows.length === 1 && rows[0] === document.querySelector(s);
+  }, selector);
+/// The names of a level's keywords, in the order shown; none when it is folded.
+const under = (p: Page, n: number) =>
+  p.eval((s) => {
+    const names: string[] = [];
+    let e = document.querySelector(s)?.nextElementSibling as HTMLElement | null | undefined;
+    for (; e?.dataset.act === "keyword"; e = e.nextElementSibling as HTMLElement | null) names.push(e.dataset.arg ?? "");
+    return names;
+  }, level(n));
+
+browserTest("a level of the keyword list folds with a click and stays folded after a reload and in a query (D133)", { engines: ["chrome", "webkit"] }, async (p) => {
+  await p.ready();
+  await p.click(nav("flat"));
+  await p.see(level(1));
+  const [first, second] = [await under(p, 1), await under(p, 2)];
+  expect(first.length).toBeGreaterThan(1);
+  expect(second.length).toBeGreaterThan(1);
+  await p.click(level(1));
+  await p.gone(keyword(first[0]));
+  await onRow(p, level(1));
+  expect([await under(p, 1), await under(p, 2)]).toEqual([[], second]);
+  await p.load();
+  await p.ready();
+  await p.click(nav("flat"));
+  await p.see(level(1));
+  expect([await under(p, 1), await under(p, 2)]).toEqual([[], second]);
+  await p.fill("#query", first[0]);
+  await p.until((s) => document.querySelector(s)?.textContent?.includes("查詢結果"), "#head");
+  expect(await under(p, 1)).toEqual([]);
+  expect(await p.value("#query")).toBe(first[0]);
+  await p.fill("#query", "");
+  await p.click(level(1));
+  await p.see(keyword(first[0]));
+  expect(await under(p, 1)).toEqual(first);
+});
+
+browserTest("the keys fold, open and pass over the levels of the keyword list (D133)", { engines: ["chrome", "webkit"] }, async (p) => {
+  // WebKit's `press` sends no key while nothing has the focus, and Chrome's has no F10.
+  const press = (key: string, shift?: "Shift") =>
+    p.eval((k, s) => void document.body.dispatchEvent(new KeyboardEvent("keydown", { key: k, shiftKey: s, bubbles: true, cancelable: true })), key, shift !== undefined);
+  const hint = (want: string, not: string) =>
+    p.until((w, n) => {
+      const t = document.getElementById("hints")?.textContent ?? "";
+      return t.includes(w) && !t.includes(n);
+    }, want, not);
+  await p.ready();
+  await p.click(nav("flat"));
+  await p.see(level(1));
+  const [first, second] = [await under(p, 1), await under(p, 2)];
+  await press("ArrowLeft");
+  await press("ArrowDown");
+  await onRow(p, level(1));
+  await hint("開闔", "排除");
+  await press("ArrowDown");
+  await onRow(p, keyword(first[0]));
+  await hint("排除", "開闔");
+  await press("ArrowDown");
+  await onRow(p, keyword(first[1]));
+  // ← goes to the heading, then folds it; again it does nothing.
+  await press("ArrowLeft");
+  await onRow(p, level(1));
+  expect(await under(p, 1)).toEqual(first);
+  await press("ArrowLeft");
+  await p.gone(keyword(first[0]));
+  await onRow(p, level(1));
+  await press("ArrowLeft");
+  await p.settle();
+  await onRow(p, level(1));
+  // ↑ and ↓ pass over the folded keywords.
+  await press("ArrowDown");
+  await onRow(p, level(2));
+  await press("ArrowDown");
+  await onRow(p, keyword(second[0]));
+  await press("ArrowUp");
+  await press("ArrowUp");
+  await onRow(p, level(1));
+  // → opens it, then goes to the list.
+  await press("ArrowRight");
+  await p.see(keyword(first[0]));
+  await onRow(p, level(1));
+  await press("ArrowRight");
+  await p.until(() => document.querySelector("#side .ring-focus") === null);
+  await press("ArrowLeft");
+  await onRow(p, level(1));
+  // Enter and ⇧Enter fold and open it and leave the query alone.
+  await press("Enter");
+  await p.gone(keyword(first[0]));
+  await press("Enter", "Shift");
+  await p.see(keyword(first[0]));
+  expect(await p.value("#query")).toBe("");
+  // Folding the level the cursor is in leaves no hidden keyword for the keys.
+  await press("ArrowDown");
+  await onRow(p, keyword(first[0]));
+  await p.click(level(1));
+  await onRow(p, level(1));
+  await press("F10", "Shift");
+  await p.settle();
+  expect(await p.has("[data-act=menu]")).toBe(false);
+});
+
+browserTest("a keyword picked in the phone layout gives its heading the cursor when its level is folded (D133)", {}, async (p) => {
+  await p.ready();
+  await p.click(nav("flat"));
+  await p.see(level(1));
+  const name = (await under(p, 1))[0];
+  await p.click(level(1));
+  await p.gone(keyword(name));
+  await p.resize(400, 800);
+  await p.gone("#side");
+  await p.click(`[data-act=keyword][data-arg="${name}"]`);
+  await p.until((n) => document.querySelector<HTMLInputElement>("#query")?.value === n, name);
+  await p.resize(1440, 900);
+  await p.see(level(1));
+  await p.press("ArrowLeft");
+  await onRow(p, level(1));
+  expect(await p.has(keyword(name))).toBe(false);
+  await p.press("Enter");
+  await p.see(keyword(name));
+  expect(await p.value("#query")).toBe(name);
 });
 
 browserTest("the tag tree keeps its height in a zoomed window, and the whole left panel can be reached (D118)", {}, async (p) => {

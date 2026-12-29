@@ -11,4 +11,4 @@ beyond the 10 most recent are in [BACKLOG-done.md](BACKLOG-done.md).
 | [2026-12-28-publish-only-deploy.md](2026-12-28-publish-only-deploy.md) | BACKLOG D127 | Done 2026-12-28 |
 | [2026-12-29-public-repo.md](2026-12-29-public-repo.md) | BACKLOG D130 | Done 2026-12-29 |
 | [2026-12-29-destinations-divider.md](2026-12-29-destinations-divider.md) | BACKLOG D132 | Done 2026-12-29 |
-| [2026-12-29-keyword-level-folding.md](2026-12-29-keyword-level-folding.md) | BACKLOG D133 | Approved 2026-12-29; the mock-up waits for approval |
+| [2026-12-29-keyword-level-folding.md](2026-12-29-keyword-level-folding.md) | BACKLOG D133 | Done 2026-12-29 |

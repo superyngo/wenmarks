@@ -58,6 +58,8 @@ const ui: R.Ui = {
   phoneTab: "tree",
   searchAs: "list",
   keyword: null,
+  level: null,
+  foldedLevels: [],
   searchQuery: "",
   searchBad: false,
   treeTag: null,
@@ -96,8 +98,11 @@ type Layout = Record<Side, { open: boolean; width: number }> & {
   sections: Record<Section, { open: boolean; height: number | null }>;
   /// The dragged height of the destinations; without it all five show (D132).
   nav: number | null;
+  /// The folded levels of the keyword list (D133), by number.
+  levels: number[];
 };
 const layout = loadLayout();
+ui.foldedLevels = layout.levels;
 
 function loadLayout(): Layout {
   const l: Layout = {
@@ -105,6 +110,7 @@ function loadLayout(): Layout {
     detail: { open: true, width: PANES.detail.base },
     sections: { tags: { open: true, height: null }, saved: { open: true, height: null }, facet: { open: true, height: null } },
     nav: null,
+    levels: [],
   };
   try {
     const p = JSON.parse(localStorage.getItem(LAYOUT) ?? "{}");
@@ -118,6 +124,7 @@ function loadLayout(): Layout {
       if (typeof kept?.height === "number") l.sections[s].height = kept.height;
     }
     if (typeof p.nav === "number") l.nav = navHeight(p.nav);
+    if (Array.isArray(p.levels)) l.levels = p.levels.filter((n: unknown) => typeof n === "number");
   } catch { /* defaults */ }
   return l;
 }
@@ -219,6 +226,16 @@ function showDestination(): void {
 
 function toggleSection(s: Section): void {
   layout.sections[s].open = !layout.sections[s].open;
+  applyLayout(true);
+  render();
+}
+
+/// Folds or opens a level of the keyword list; the cursor goes to its heading (D133).
+function toggleLevel(level: number): void {
+  layout.levels = layout.levels.includes(level) ? layout.levels.filter((n) => n !== level) : [...layout.levels, level];
+  ui.foldedLevels = layout.levels;
+  ui.keyword = null;
+  ui.level = level;
   applyLayout(true);
   render();
 }
@@ -790,6 +807,12 @@ function draw(): void {
   if (ui.phone) return renderPhone();
   // A hidden or folded side tree takes no keys (D36, D121).
   if (!(layout.side.open && layout.sections.tags.open) && ui.pane === "tree") ui.pane = "list";
+  // The cursor's keyword can come into a folded level, as when its tag moves; no key acts on it there.
+  const hidden = snap.keywords.find((k) => k.name === ui.keyword && ui.foldedLevels.includes(k.tier));
+  if (hidden !== undefined) {
+    ui.keyword = null;
+    ui.level = hidden.tier;
+  }
   put("status", R.status(snap, ui).html);
   const add = <Button label={S.add} icon="plus" tone="primary" state={snap.can_edit ? "default" : "disabled"} act="open_add" />;
   put("add-button", add.html);
@@ -2291,6 +2314,9 @@ function onClick(ev: MouseEvent): void {
       ui.keyword = arg;
       toggleKeyword(arg, ev.shiftKey);
       break;
+    case "toggle_level":
+      ui.pane = "tree";
+      return toggleLevel(Number(arg));
     case "toggle_side":
     case "toggle_detail":
       return togglePanel(el.dataset.act === "toggle_side" ? "side" : "detail");
@@ -2598,14 +2624,24 @@ function onTreeKey(key: string, shift: boolean): boolean {
     return true;
   }
   if (snap.view.mode === "keywords") {
-    const rows = snap.keywords;
-    const at = rows.findIndex((k) => k.name === ui.keyword);
+    const rows = R.keywordRows(snap, ui);
+    const at = rows.findIndex((r) => R.onKeywordRow(ui, r));
+    const row = rows[at];
+    const level = row !== undefined && "level" in row ? row.level : null;
+    const goTo = (r: R.KeywordListRow | undefined) => {
+      if (r === undefined) return;
+      ui.keyword = "keyword" in r ? r.keyword.name : null;
+      if ("level" in r) ui.level = r.level;
+    };
     if (key === "ArrowDown" && at === rows.length - 1 && snap.saved.length > 0 && layout.sections.saved.open) {
       $("saved")?.querySelector<HTMLElement>('[data-act="saved"]')?.focus();
     } else if (key === "ArrowDown" || key === "ArrowUp") {
-      const next = rows[Math.max(0, Math.min(rows.length - 1, at + (key === "ArrowDown" ? 1 : -1)))];
-      if (next !== undefined) ui.keyword = next.name;
-    } else if (key === "Enter" && at >= 0) toggleKeyword(rows[at].name, shift);
+      goTo(rows[Math.max(0, Math.min(rows.length - 1, at + (key === "ArrowDown" ? 1 : -1)))]);
+    } else if (key === "ArrowLeft") {
+      if (level === null) goTo(rows.slice(0, Math.max(0, at)).findLast((r) => "level" in r));
+      else if (!ui.foldedLevels.includes(level)) toggleLevel(level);
+    } else if (level !== null && (key === "Enter" || (key === "ArrowRight" && ui.foldedLevels.includes(level)))) toggleLevel(level);
+    else if (key === "Enter" && row !== undefined && "keyword" in row) toggleKeyword(row.keyword.name, shift);
     else if (key === "ArrowRight") ui.pane = "list";
     else return false;
     return true;
@@ -2803,12 +2839,13 @@ function onKey(ev: KeyboardEvent): void {
     if (handled) {
       render();
       const arg = snap.view.mode === "keywords"
-        ? ui.keyword
+        ? ui.keyword ?? (ui.level === null ? null : String(ui.level))
         : snap.pivot !== null
         ? JSON.stringify(snap.pivot.path)
         : snap.view.tag;
       if (arg !== null) {
-        $("side")?.querySelector(`[data-arg="${CSS.escape(arg)}"]`)?.scrollIntoView({ block: "nearest" });
+        const act = snap.view.mode !== "keywords" ? "" : ui.keyword === null ? "[data-act=toggle_level]" : "[data-act=keyword]";
+        $("side")?.querySelector(`${act}[data-arg="${CSS.escape(arg)}"]`)?.scrollIntoView({ block: "nearest" });
       }
     }
   } else {

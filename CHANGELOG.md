@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-12-29
+- feat: the levels of the keyword list in the left panel fold and open like a branch of the tag tree, by click and by key, and stay so on the device (D133)
 - design: page 26 shows the levels of the keyword list folding like a branch of the tag tree (D133); not in the app yet
 - docs: D133 opened with a plan: fold the levels of the keyword list
 - feat: the destinations at the top of the left panel can be dragged smaller and scroll, which gives the tags more room; a double-click brings all five back (D132)

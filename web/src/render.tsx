@@ -14,10 +14,10 @@ import {
   EditField,
   EmptyState,
   FolderRow,
-  GroupLabel,
   INPUT_FRAME,
   KeyHints,
   KeywordRow,
+  LevelRow,
   Menu,
   type MenuItem,
   Meter,
@@ -154,6 +154,10 @@ export type Ui = {
   /// The keyword row the cursor is on (the keyword list keeps its own cursor, since a keyword
   /// joins the query only on Enter or a click).
   keyword: string | null;
+  /// The level whose heading the cursor is on; it counts only while `keyword` is null (D133).
+  level: number | null;
+  /// The levels folded in the desktop keyword list, kept per device.
+  foldedLevels: number[];
   /// What the search tab held when another tab took over, and the tree tab's level.
   searchQuery: string;
   /** That query does not parse, so it cannot be saved. */
@@ -416,6 +420,21 @@ export function sideHead(snap: Snapshot, ui: Ui, open: boolean): Markup {
   );
 }
 
+/// The rows of the desktop keyword list: a heading per level, and the keywords of the open ones (D133).
+export type KeywordListRow = { level: number } | { keyword: Snapshot["keywords"][number] };
+
+export function keywordRows(snap: Snapshot, ui: Ui): KeywordListRow[] {
+  return snap.keywords.flatMap((k, i) => [
+    ...(i === 0 || snap.keywords[i - 1].tier !== k.tier ? [{ level: k.tier }] : []),
+    ...(ui.foldedLevels.includes(k.tier) ? [] : [{ keyword: k }]),
+  ]);
+}
+
+/// Whether the cursor of the keyword list is on this row.
+export function onKeywordRow(ui: Ui, row: KeywordListRow): boolean {
+  return "keyword" in row ? row.keyword.name === ui.keyword : ui.keyword === null && row.level === ui.level;
+}
+
 /// The tag tree, or the keyword list in the flat view; the row under the cursor is focused when
 /// the tree pane has focus, selected otherwise (wens-dev-principles ui.focus-visible).
 export function side(snap: Snapshot, ui: Ui): Markup {
@@ -447,20 +466,22 @@ export function side(snap: Snapshot, ui: Ui): Markup {
   if (snap.view.mode === "keywords") {
     return (
       <>
-        {snap.keywords.map((k, i) => (
-          <>
-            {i === 0 || snap.keywords[i - 1].tier !== k.tier ? <GroupLabel label={S.tier(k.tier)} /> : ""}
-            <KeywordRow
-              name={k.name}
-              count={k.count}
-              mark={k.mark}
-              level={k.level}
-              state={k.name === ui.keyword && focus ? "focus" : undefined}
-              act="keyword"
-              arg={k.name}
-            />
-          </>
-        ))}
+        {keywordRows(snap, ui).map((r) => {
+          const state = focus && onKeywordRow(ui, r) ? "focus" : undefined;
+          if ("level" in r) {
+            return (
+              <LevelRow
+                label={S.tier(r.level)}
+                open={!ui.foldedLevels.includes(r.level)}
+                state={state}
+                act="toggle_level"
+                arg={String(r.level)}
+              />
+            );
+          }
+          const k = r.keyword;
+          return <KeywordRow name={k.name} count={k.count} mark={k.mark} level={k.level} state={state} act="keyword" arg={k.name} />;
+        })}
       </>
     );
   }
@@ -1453,7 +1474,7 @@ export function hints(snap: Snapshot, ui: Ui): Markup {
     : snap.view.mode === "health"
     ? HINTS.health
     : ui.pane === "tree"
-    ? snap.view.mode === "pivot" ? HINTS.pivot : snap.view.mode === "keywords" ? HINTS.keywords : snap.can_edit ? HINTS.treeEdit : HINTS.tree
+    ? snap.view.mode === "pivot" ? HINTS.pivot : snap.view.mode === "keywords" ? ui.keyword === null && ui.level !== null ? HINTS.level : HINTS.keywords : snap.can_edit ? HINTS.treeEdit : HINTS.tree
     : snap.can_edit && folderAt(snap, ui) >= 0
     ? HINTS.listFolder
     : snap.can_edit

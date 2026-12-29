@@ -72,6 +72,26 @@ export function TreeRow(
   );
 }
 
+/// The heading of one level of the desktop keyword list (page 26): the whole row folds and opens it
+/// (D133). Its chevron sits where a keyword has its mark.
+export function LevelRow(props: { label: string; open: boolean; state?: RowState } & Act): Markup {
+  const state = props.state ?? "default";
+  return (
+    <div
+      class={`flex h-7 w-full shrink-0 cursor-default items-center gap-1 rounded-control pl-1 pr-2 text-caption font-medium text-muted ${
+        rowFill(state)
+      } ${state === "default" ? "hover:bg-hover" : ""}`}
+      data-act={props.act}
+      data-arg={props.arg}
+    >
+      <span class="flex size-4 items-center justify-center text-dim">
+        <Icon name={props.open ? "chevronDown" : "chevronRight"} size="size-3.5" />
+      </span>
+      <span class="min-w-0 flex-1 truncate">{props.label}</span>
+    </div>
+  );
+}
+
 /// How a keyword sits in the query the keyword list shares with the query bar (spec §8.2).
 export type KeywordMark = "none" | "include" | "exclude";
 
@@ -283,10 +303,6 @@ export function Segmented(props: { options: { key: string; label: string }[]; ac
       ))}
     </div>
   );
-}
-
-export function GroupLabel(props: { label: string }): Markup {
-  return <span class="shrink-0 px-2 pb-1 pt-3 text-caption font-medium text-muted">{props.label}</span>;
 }
 
 /// The key-hint footer (wens-dev-principles ui.global-keys). Content changes with the focused pane.

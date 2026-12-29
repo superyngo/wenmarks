@@ -310,6 +310,8 @@ test("only http(s) links get an href; escaped tags show unescaped", () => {
     phoneTab: "tree",
     searchAs: "list",
     keyword: null,
+    level: null,
+    foldedLevels: [],
     searchQuery: "",
     searchBad: false,
     treeTag: null,
