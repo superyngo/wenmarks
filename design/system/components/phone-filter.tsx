@@ -1,32 +1,29 @@
 // deno-lint-ignore-file jsx-key
 // The string JSX runtime renders once and never reconciles, so list items need no key.
-// The one view on the phone (D134, step 7): the search field, the chip row and the keyword sheet.
+// The one view on the phone (D134): the search field, the chip row, a level and the keyword sheet.
 import type { Child, Markup } from "@design/jsx/jsx-runtime";
-import { GroupLabel, PhoneTabBar, type Tab } from "./chrome.tsx";
+import { GroupLabel } from "./chrome.tsx";
 import { Icon } from "./icon.tsx";
-import { Segmented, SortButton } from "./button.tsx";
+import { type ControlState, Segmented, SortButton } from "./button.tsx";
+import { PhoneBookmarkRow } from "./bookmark.tsx";
 import { Count } from "./tag.tsx";
-import { type KeywordMark, PhonePlainRow } from "./tree.tsx";
+import { type KeywordMark, PhonePlainRow, PhoneTagRow } from "./tree.tsx";
 import { MODE_TITLE } from "./filter.tsx";
-import { levelLabel } from "./shell.tsx";
-import { type ChipMode, type FilterChip, type oneView, type TextMode, UNTAGGED } from "../sample.ts";
+import type { MenuItem } from "./menu.tsx";
+import { levelLabel, PhoneScreen } from "./shell.tsx";
+import {
+  type Bookmark,
+  type ChipMode,
+  type FilterChip,
+  type oneView,
+  type TextMode,
+  type TreeNode,
+  UNTAGGED,
+} from "../sample.ts";
 
-/// Four tabs: the tag tab and the search tab are one.
-const TABS: Tab[] = [
-  { icon: "tree", label: "書籤" },
-  { icon: "inbox", label: "收件匣", badge: UNTAGGED },
-  { icon: "health", label: "健康" },
-  { icon: "settings", label: "設定" },
-];
-
+/// The tab 書籤, the first of four.
 export function OneViewScreen(props: { nav: Markup; children: Child }): Markup {
-  return (
-    <>
-      {props.nav}
-      <div class="flex min-h-0 flex-1 flex-col overflow-hidden">{props.children}</div>
-      <PhoneTabBar tabs={TABS} active={0} />
-    </>
-  );
+  return <PhoneScreen nav={props.nav} tabs={0} inbox={UNTAGGED}>{props.children}</PhoneScreen>;
 }
 
 const CHIP: Record<ChipMode, string> = {
@@ -99,7 +96,9 @@ export function PhoneFilterHead(
 
 /// The line over the list: how many, 只列這層 / 含子 tag, sort. `below` is how many match with the levels
 /// under this one, when more than are listed.
-export function PhoneListLine(props: { count?: number; subtree?: boolean; below?: number }): Markup {
+export function PhoneListLine(
+  props: { count?: number; subtree?: boolean; below?: number; sortState?: ControlState },
+): Markup {
   return (
     <div class="flex shrink-0 flex-col border-b border-border">
       <div class="flex min-h-11 items-center gap-2 pl-4 pr-1">
@@ -107,7 +106,7 @@ export function PhoneListLine(props: { count?: number; subtree?: boolean; below?
           {props.count === undefined ? "" : `${props.count} 個書籤`}
         </span>
         <Segmented size="phone" options={["只列這層", "含子 tag"]} active={props.subtree ? 1 : 0} />
-        <SortButton size="phone" />
+        <SortButton size="phone" state={props.sortState} />
       </div>
       {props.below === undefined
         ? ""
@@ -118,6 +117,52 @@ export function PhoneListLine(props: { count?: number; subtree?: boolean; below?
           </div>
         )}
     </div>
+  );
+}
+
+/// One level of 書籤: the head, the line, then its child tags and the bookmarks tagged exactly here
+/// (view.leaf-placement), or with 含子 tag the whole subtree. `banner` lies under the head.
+export function PhoneLevel(
+  props: {
+    tags: TreeNode[];
+    bookmarks: Bookmark[];
+    subtree?: { bookmark: Bookmark; under?: string }[];
+    sortState?: ControlState;
+    chips?: FilterChip[];
+    banner?: Child;
+  },
+): Markup {
+  return (
+    <>
+      <PhoneFilterHead chips={props.chips} />
+      {props.banner ?? ""}
+      <PhoneListLine
+        count={(props.subtree ?? props.bookmarks).length}
+        subtree={props.subtree !== undefined}
+        sortState={props.sortState}
+      />
+      {props.subtree
+        ? props.subtree.map((entry) => <PhoneBookmarkRow bookmark={entry.bookmark} under={entry.under} />)
+        : (
+          <>
+            {props.tags.map((node) => <PhoneTagRow name={node.name} count={node.count} leaf={node.leaf} />)}
+            {props.bookmarks.map((bookmark) => <PhoneBookmarkRow bookmark={bookmark} />)}
+          </>
+        )}
+    </>
+  );
+}
+
+/// The root under 只列這層: the top-level tags; `children` are the saved queries and collections.
+export function PhoneRoot(props: { tags: TreeNode[]; banner?: Child; children?: Child }): Markup {
+  return (
+    <>
+      <PhoneFilterHead />
+      {props.banner ?? ""}
+      <PhoneListLine sortState="disabled" />
+      {props.tags.map((node) => <PhoneTagRow name={node.name} count={node.count} />)}
+      {props.children ?? ""}
+    </>
   );
 }
 
@@ -143,6 +188,18 @@ export function PhoneKeywords(props: { view: ReturnType<typeof oneView> }): Mark
       ))}
     </>
   );
+}
+
+/// The menu of a keyword or a chip: its group is checked.
+export function keywordItems(name: string, mode?: ChipMode): MenuItem[] {
+  return [
+    { label: `${MODE_TITLE.must}（全都要有）`, checked: mode === "must" },
+    { label: `${MODE_TITLE.any}（至少有一個）`, checked: mode === "any" },
+    { label: `${MODE_TITLE.not}（都不能有）`, checked: mode === "not" },
+    "separator",
+    { label: `彙整「${name}」` },
+    { label: "拿掉", tone: "danger", state: mode === undefined ? "disabled" : undefined },
+  ];
 }
 
 /// The keyword sheet: a tap puts a keyword in or takes it out, a long press offers the three groups. It

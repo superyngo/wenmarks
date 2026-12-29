@@ -1,7 +1,8 @@
 import type { Markup } from "@design/jsx/jsx-runtime";
 import { Figure, Page, Row, Section } from "../components/page.tsx";
 import { PhoneFrame } from "../components/chrome.tsx";
-import { PhoneLevel, PhoneNavBar, PhoneScreen } from "../components/shell.tsx";
+import { PhoneNavBar, PhoneScreen } from "../components/shell.tsx";
+import { PhoneLevel } from "../components/phone-filter.tsx";
 import { PhoneBookmarkRow } from "../components/bookmark.tsx";
 import { Icon } from "../components/icon.tsx";
 import { AT_RUST, INBOX, RUST_CHILDREN } from "../sample.ts";
@@ -32,12 +33,15 @@ export default function LayoutPhone(): Markup {
   return (
     <Page
       title="版面 · iPhone 12"
-      subtitle="主畫面 Web App，390×844。底部分頁列版面（2026-12-17 選定）：Tag tree 點進 開發/rust，以及收件匣多選。"
+      subtitle="主畫面 Web App，390×844。底部分頁列版面（2026-12-17 選定；2026-12-29 起四個分頁，D134）：書籤點進 開發/rust，以及收件匣多選。"
     >
-      <Section title="底部分頁列" description="tag、收件匣、搜尋、健康、設定五個分頁；樹一層一個畫面。">
+      <Section
+        title="底部分頁列"
+        description="書籤、收件匣、健康、設定四個分頁；樹一層一個畫面，每一層都能篩選（見「iPhone · 單一 view」）。"
+      >
         <Row columns={2}>
           <Figure
-            title="Tag tree › 開發 › rust"
+            title="書籤 › 開發 › rust"
             caption="iOS 慣用的結構；任何時候一點就能回收件匣。代價：分頁列佔 50px。"
           >
             <PhoneFrame>

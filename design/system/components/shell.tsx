@@ -3,7 +3,6 @@
 import type { Child, Markup } from "@design/jsx/jsx-runtime";
 import {
   DesktopFrame,
-  GroupLabel,
   KeyHints,
   NavItem,
   type Panels,
@@ -15,9 +14,8 @@ import {
 } from "./chrome.tsx";
 import { Icon } from "./icon.tsx";
 import { Count } from "./tag.tsx";
-import { KeywordRow, LevelRow, PhoneTagRow, rowFill, type RowState, TreeRow } from "./tree.tsx";
-import { PhoneBookmarkRow } from "./bookmark.tsx";
-import { QueryField, TagsField, TextField } from "./field.tsx";
+import { KeywordRow, LevelRow, rowFill, type RowState, TreeRow } from "./tree.tsx";
+import { TagsField, TextField } from "./field.tsx";
 import { Button, type ControlState, Segmented, type Sort, SortButton } from "./button.tsx";
 import {
   type Bookmark,
@@ -368,9 +366,8 @@ function BookmarkForm(props: { bookmark: Bookmark; url?: string; excerpt?: strin
 }
 
 export const PHONE_TABS: Tab[] = [
-  { icon: "tree", label: "tag" },
+  { icon: "tree", label: "書籤" },
   { icon: "inbox", label: "收件匣", badge: 37 },
-  { icon: "search", label: "搜尋" },
   { icon: "health", label: "健康" },
   { icon: "settings", label: "設定" },
 ];
@@ -392,31 +389,6 @@ export function PhoneScreen(
   );
 }
 
-/// One drill-down level of the phone tree: child tags, then the bookmarks tagged exactly here
-/// (view.leaf-placement).
-export function PhoneLevel(
-  props: {
-    tags: TreeNode[];
-    bookmarks: Bookmark[];
-    subtree?: { bookmark: Bookmark; under?: string }[];
-    sortState?: ControlState;
-  },
-): Markup {
-  return (
-    <>
-      <GroupLabel label="子 tag" size="phone" />
-      {props.tags.map((node) => <PhoneTagRow name={node.name} count={node.count} leaf={node.leaf} />)}
-      <div class="flex min-h-11 items-center justify-end gap-1 pr-1">
-        <Segmented options={["只列這層", "含子 tag"]} active={props.subtree ? 1 : 0} size="phone" />
-        <SortButton size="phone" state={props.sortState} />
-      </div>
-      {props.subtree
-        ? props.subtree.map((entry) => <PhoneBookmarkRow bookmark={entry.bookmark} under={entry.under} />)
-        : props.bookmarks.map((bookmark) => <PhoneBookmarkRow bookmark={bookmark} />)}
-    </>
-  );
-}
-
 export { PhoneNavBar };
 
 /// The Inbox nav bar's actions outside selecting.
@@ -426,32 +398,5 @@ export function InboxActions(props: { sortState?: ControlState }): Markup {
       <SortButton size="phone" state={props.sortState} />
       <span class="px-2">選取</span>
     </span>
-  );
-}
-
-/// The phone search screen top: query field, then the list / tree switch for results.
-/// With a query, 關鍵字 lists the keywords of the result to narrow it (spec §8.2).
-export function PhoneSearchHead(
-  props: { query?: string; mode?: "list" | "tree" | "keywords"; count?: number; sortState?: ControlState },
-): Markup {
-  return (
-    <div class="flex shrink-0 flex-col gap-2 border-b border-border bg-pane px-4 pb-3">
-      <QueryField state={props.query ? "filled" : "empty"} query={props.query} size="phone" width="w-full" />
-      {props.mode
-        ? (
-          <div class="flex h-8 items-center">
-            <div class="flex-1">
-              <Segmented
-                options={[`清單 · ${props.count ?? 0}`, "樹", "關鍵字"]}
-                active={["list", "tree", "keywords"].indexOf(props.mode)}
-                size="phone"
-              />
-            </div>
-            {/* Only the list holds bookmarks to sort (D79). */}
-            {props.mode === "list" ? <SortButton size="phone" state={props.sortState} /> : ""}
-          </div>
-        )
-        : ""}
-    </div>
   );
 }

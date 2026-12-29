@@ -2,8 +2,9 @@
 // The string JSX runtime renders once and never reconciles, so list items need no key.
 import type { Child, Markup } from "@design/jsx/jsx-runtime";
 import { Figure, Page, Row, Section } from "../components/page.tsx";
-import { GroupLabel, PhoneFrame } from "../components/chrome.tsx";
-import { InboxActions, PhoneLevel, PhoneNavBar, PhoneScreen, PhoneSearchHead } from "../components/shell.tsx";
+import { PhoneFrame } from "../components/chrome.tsx";
+import { InboxActions, PhoneNavBar, PhoneScreen } from "../components/shell.tsx";
+import { PhoneFilterHead, PhoneLevel } from "../components/phone-filter.tsx";
 import { PhoneTagRow } from "../components/tree.tsx";
 import { PhoneBookmarkRow } from "../components/bookmark.tsx";
 import { type Sort, SortButton, SORTS } from "../components/button.tsx";
@@ -44,7 +45,7 @@ export default function PhoneSort(): Markup {
       title="iPhone · 排序書籤"
       subtitle="BACKLOG D79。和桌面相同的三種排序；手機一律只放圖示，每台裝置各記一個。"
     >
-      <Section title="tag 分頁" description="圖示在書籤區最上面一列的最右邊，子 tag 不受影響。">
+      <Section title="書籤分頁" description="圖示在清單上方那一列的最右邊，子 tag 的順序不受影響。">
         <Row columns={3}>
           <Figure title="進到一個 tag" caption="圖示可點的範圍是 44px。">
             <Level sort="最新優先" />
@@ -54,7 +55,7 @@ export default function PhoneSort(): Markup {
               <SortMenu sort="最新優先" top="top-70" />
             </Level>
           </Figure>
-          <Figure title="選了「標題」" caption="清單換順序，並捲回書籤的開頭。">
+          <Figure title="選了「標題」" caption="清單換順序，並捲回最上面。">
             <Level sort="標題" />
           </Figure>
           <Figure title="這層沒有書籤" caption="圖示留在原位但反灰、不能點，切換開關不會左右移動。">
@@ -69,11 +70,15 @@ export default function PhoneSort(): Markup {
 
       <Section title="其他書籤清單" description="同一個圖示、同一個選單、同一個設定。">
         <Row columns={3}>
-          <Figure title="搜尋結果" caption="只在「清單」出現；切到「樹」或「關鍵字」時沒有書籤可排，圖示收起。">
+          <Figure title="篩選後" caption="圖示在同一個位置，和有沒有條件無關。">
             <PhoneFrame>
-              <PhoneScreen nav={<PhoneNavBar title="搜尋" trailing="儲存查詢" />} tabs={2}>
-                <PhoneSearchHead query="rust" mode="list" count={HAS_RUST.length} />
-                {HAS_RUST.map((bookmark) => <PhoneBookmarkRow bookmark={bookmark} />)}
+              <PhoneScreen nav={<PhoneNavBar title="書籤" trailing="儲存查詢" />} tabs={0}>
+                <PhoneLevel
+                  tags={[]}
+                  bookmarks={[]}
+                  subtree={HAS_RUST.map((bookmark) => ({ bookmark }))}
+                  chips={[{ mode: "must", name: "rust" }]}
+                />
               </PhoneScreen>
             </PhoneFrame>
           </Figure>
@@ -84,15 +89,15 @@ export default function PhoneSort(): Markup {
               </PhoneScreen>
             </PhoneFrame>
           </Figure>
-          <Figure title="彙整" caption="在「此層的書籤」右邊。">
+          <Figure title="彙整" caption="也在清單上方那一列；這裡沒有開關。">
             <PhoneFrame>
-              <PhoneScreen nav={<PhoneNavBar title="彙整 rust" back="搜尋" />} tabs={2}>
-                <GroupLabel label="子層" size="phone" />
-                {PIVOT_ROWS.slice(1).map((node) => <PhoneTagRow name={node.name} count={node.count} menu={false} />)}
-                <div class="flex items-center justify-between pr-1">
-                  <GroupLabel label="此層的書籤" size="phone" />
+              <PhoneScreen nav={<PhoneNavBar title="彙整 rust" back="root" />} tabs={0}>
+                <PhoneFilterHead chips={[{ mode: "must", name: "rust" }]} />
+                <div class="flex min-h-11 items-center justify-between border-b border-border pl-4 pr-1 text-phone-caption text-muted">
+                  {PIVOT_BOOKMARKS.length} 個書籤
                   <SortButton size="phone" />
                 </div>
+                {PIVOT_ROWS.slice(1).map((node) => <PhoneTagRow name={node.name} count={node.count} menu={false} />)}
                 {PIVOT_BOOKMARKS.map((bookmark) => <PhoneBookmarkRow bookmark={bookmark} />)}
               </PhoneScreen>
             </PhoneFrame>

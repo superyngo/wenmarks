@@ -1,7 +1,8 @@
 import type { Child, Markup } from "@design/jsx/jsx-runtime";
 import { Figure, Page, Row, Section } from "../components/page.tsx";
 import { PhoneFrame } from "../components/chrome.tsx";
-import { PhoneLevel, PhoneNavBar, PhoneScreen } from "../components/shell.tsx";
+import { PhoneNavBar, PhoneScreen } from "../components/shell.tsx";
+import { PhoneLevel } from "../components/phone-filter.tsx";
 import { PhoneBookmarkRow } from "../components/bookmark.tsx";
 import { Menu, type MenuItem, TagPicker } from "../components/menu.tsx";
 import { PhoneSheet } from "../components/dialog.tsx";
@@ -44,7 +45,7 @@ export default function PhoneMenus(): Markup {
         <Row columns={3}>
           <Figure title="點 ⋯" caption="選單從按鈕往下長，不蓋住畫面。移除只移除目前這層的 tag，不刪書籤。">
             <RustScreen>
-              <div class="absolute right-3 top-108">
+              <div class="absolute right-3 top-122">
                 <Menu items={BOOKMARK_ITEMS} size="phone" title={TARGET.title} width="w-64" />
               </div>
             </RustScreen>
@@ -52,10 +53,10 @@ export default function PhoneMenus(): Markup {
           <Figure title="長按列的空白處" caption="列浮起、背景變暗，選單和 ⋯ 完全相同；只是捷徑。">
             <RustScreen>
               <div class="absolute inset-0 bg-scrim" />
-              <div class="absolute inset-x-3 top-92 overflow-hidden rounded-panel shadow-menu">
+              <div class="absolute inset-x-3 top-110 overflow-hidden rounded-panel shadow-menu">
                 <PhoneBookmarkRow bookmark={TARGET} state="pressed" />
               </div>
-              <div class="absolute left-3 top-122">
+              <div class="absolute left-3 top-140">
                 <Menu items={BOOKMARK_ITEMS} size="phone" width="w-64" />
               </div>
             </RustScreen>
@@ -96,7 +97,7 @@ export default function PhoneMenus(): Markup {
         <Row columns={2}>
           <Figure title="tag 列的 ⋯" caption="長按 tag 列的空白處也開這個選單。">
             <RustScreen>
-              <div class="absolute right-12 top-41">
+              <div class="absolute right-12 top-70">
                 <Menu
                   items={[
                     { label: "重新命名…" },

@@ -3,8 +3,8 @@
 import type { Markup } from "@design/jsx/jsx-runtime";
 import { Figure, Page, Row, Section } from "../components/page.tsx";
 import { PhoneFrame } from "../components/chrome.tsx";
-import { PhoneLevel, PhoneNavBar, PhoneScreen } from "../components/shell.tsx";
-import { PhoneTagRow } from "../components/tree.tsx";
+import { PhoneNavBar, PhoneScreen } from "../components/shell.tsx";
+import { PhoneLevel, PhoneRoot } from "../components/phone-filter.tsx";
 import { PhoneBookmarkRow } from "../components/bookmark.tsx";
 import { TextField } from "../components/field.tsx";
 import { Button } from "../components/button.tsx";
@@ -45,16 +45,18 @@ export default function PhoneStates(): Markup {
               </PhoneScreen>
             </PhoneFrame>
           </Figure>
-          <Figure title="首次拉取" caption="橫幅在每個分頁頂端，拉完自動消失。">
+          <Figure title="首次拉取" caption="橫幅在每個分頁頂端（書籤分頁在搜尋框下面），拉完自動消失。">
             <PhoneFrame>
-              <PhoneScreen nav={<PhoneNavBar title="tag" large />} tabs={0} inbox={5}>
-                <Banner tone="info" icon="sync" size="phone">
-                  <span>已收到 1,250 個書籤，約 1 分 45 秒後完成。</span>
-                  <Meter fill="w-1/8" />
-                </Banner>
-                {FIRST_PULL_TREE.filter((node) => node.depth === 0).map((node) => (
-                  <PhoneTagRow name={node.name} count={node.count} />
-                ))}
+              <PhoneScreen nav={<PhoneNavBar title="書籤" large />} tabs={0} inbox={5}>
+                <PhoneRoot
+                  tags={FIRST_PULL_TREE.filter((node) => node.depth === 0)}
+                  banner={
+                    <Banner tone="info" icon="sync" size="phone">
+                      <span>已收到 1,250 個書籤，約 1 分 45 秒後完成。</span>
+                      <Meter fill="w-1/8" />
+                    </Banner>
+                  }
+                />
               </PhoneScreen>
             </PhoneFrame>
           </Figure>
@@ -77,10 +79,15 @@ export default function PhoneStates(): Markup {
           >
             <PhoneFrame>
               <PhoneScreen nav={<PhoneNavBar title="rust" back="開發" />} tabs={0}>
-                <Banner tone="warn" icon="offline" size="phone">離線：可以瀏覽與搜尋，連線後才能編輯。</Banner>
-                <PhoneLevel tags={RUST_CHILDREN} bookmarks={AT_RUST} />
+                <PhoneLevel
+                  tags={RUST_CHILDREN}
+                  bookmarks={AT_RUST}
+                  banner={
+                    <Banner tone="warn" icon="offline" size="phone">離線：可以瀏覽與搜尋，連線後才能編輯。</Banner>
+                  }
+                />
               </PhoneScreen>
-              <div class="absolute right-3 top-124">
+              <div class="absolute right-3 top-132">
                 <Menu
                   items={[
                     { label: "編輯…", state: "disabled" },

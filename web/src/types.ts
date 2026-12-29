@@ -40,7 +40,7 @@ export type SyncState = { lastPull: string | null; lastDelta: string | null; las
 export type Tone = "info" | "warn" | "danger";
 export type Method = "GET" | "POST" | "PUT" | "DELETE";
 export type Auth = "missing" | "set" | "rejected";
-export type Mode = "tree" | "keywords" | "pivot" | "inbox" | "health";
+export type Mode = "tree" | "pivot" | "inbox" | "health";
 
 /// `ops::Op` (spec §7.6).
 export type Op =
@@ -104,7 +104,6 @@ export type Intent =
   | { intent: "sync_now"; now: number }
   | { intent: "reconcile_now"; now: number }
   | { intent: "show_tree"; tag: TagPath | null }
-  | { intent: "show_keywords" }
   | { intent: "show_inbox" }
   | { intent: "show_health" }
   | { intent: "show_pivot"; keyword: string; path: string[] }

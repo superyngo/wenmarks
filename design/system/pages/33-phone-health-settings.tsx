@@ -106,7 +106,7 @@ export default function PhoneHealthSettings(): Markup {
         <Row columns={3}>
           <Figure title="健康 · 發現清單" caption="依檢查分組，一列一個發現；往下捲看其餘的。">
             <PhoneFrame>
-              <PhoneScreen nav={<PhoneNavBar title="健康" large />} tabs={3}>
+              <PhoneScreen nav={<PhoneNavBar title="健康" large />} tabs={2}>
                 {FINDINGS.map((finding) => (
                   <>
                     {finding.check ? <GroupLabel label={finding.check} size="phone" /> : ""}
@@ -126,7 +126,7 @@ export default function PhoneHealthSettings(): Markup {
           </Figure>
           <Figure title="健康 · 成員相同" caption="細節寫出建議的操作與它的呼叫次數；按了還會先確認。">
             <PhoneFrame>
-              <PhoneScreen nav={<PhoneNavBar title="成員相同" back="健康" />} tabs={3}>
+              <PhoneScreen nav={<PhoneNavBar title="成員相同" back="健康" />} tabs={2}>
                 <div class="flex flex-1 flex-col gap-4 p-4 text-phone-body">
                   <span>這兩個 tag 標在同一組 9 個書籤上，可以合併成一個。</span>
                   <div class="flex flex-wrap items-center gap-1">
@@ -150,7 +150,7 @@ export default function PhoneHealthSettings(): Markup {
           </Figure>
           <Figure title="設定" caption="token 只顯示遮罩。登出會清掉這支 iPhone 上的 token 與快取。">
             <PhoneFrame>
-              <PhoneScreen nav={<PhoneNavBar title="設定" />} tabs={4}>
+              <PhoneScreen nav={<PhoneNavBar title="設定" />} tabs={3}>
                 <SettingsList theme="跟系統" sync="已同步" />
               </PhoneScreen>
             </PhoneFrame>
@@ -162,7 +162,7 @@ export default function PhoneHealthSettings(): Markup {
             caption="點「語言」或「主題」進下一層，一列一個選項，打勾的是目前的。語言用它自己的寫法；改了馬上套用，跟著帳號同步。"
           >
             <PhoneFrame>
-              <PhoneScreen nav={<PhoneNavBar title="語言" back="設定" />} tabs={4}>
+              <PhoneScreen nav={<PhoneNavBar title="語言" back="設定" />} tabs={3}>
                 <div class="flex flex-1 flex-col gap-3 bg-pane pt-3">
                   <Group title="跟著 Raindrop 帳號，每台裝置同步後一起換">
                     {LANGUAGES.map((label, index) => <Item label={label} checked={index === 0} />)}
@@ -176,7 +176,7 @@ export default function PhoneHealthSettings(): Markup {
             caption="最近 100 行，新的在上；連續的頁合成一行。重開 App 還在，登出就清掉。"
           >
             <PhoneFrame>
-              <PhoneScreen nav={<PhoneNavBar title="同步紀錄" back="設定" />} tabs={4}>
+              <PhoneScreen nav={<PhoneNavBar title="同步紀錄" back="設定" />} tabs={3}>
                 <div class="flex flex-1 flex-col gap-3 bg-pane pt-3">
                   <Group title="最近的請求，不含 token 或書籤內容">
                     <Item label="複製紀錄" tone="accent" />
@@ -195,7 +195,7 @@ export default function PhoneHealthSettings(): Markup {
             caption="深色用同一組角色 token 的深色值；狀態列跟著主題變深。同步中會顯示完整比對的進度。"
           >
             <PhoneFrame dark>
-              <PhoneScreen nav={<PhoneNavBar title="設定" />} tabs={4}>
+              <PhoneScreen nav={<PhoneNavBar title="設定" />} tabs={3}>
                 <SettingsList theme="深色" sync="同步中 34%" />
               </PhoneScreen>
             </PhoneFrame>

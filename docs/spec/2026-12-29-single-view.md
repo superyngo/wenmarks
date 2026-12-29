@@ -1,7 +1,8 @@
 # Spec: one view (D134)
 
-Status: Approved 2026-12-29. Built: all. Decision: [ADR 0008](../adr/0008-one-view-with-stacked-filters.md); look: design page
-`12-desktop-one-view`; steps: [plan](../plan/2026-12-29-single-view.md).
+Status: Approved 2026-12-29. Built: all, the phone included. Decision: [ADR 0008](../adr/0008-one-view-with-stacked-filters.md); look: design page
+`12-desktop-one-view` and `13-phone-one-view`; steps: [plan](../plan/2026-12-29-single-view.md) and
+[the phone's](../plan/2026-12-29-phone-one-view.md).
 
 It changes these parts of the [MVP spec](2026-12-17-mvp.md); what is not named here stays. The phone has
 the same view in its own form (§8, page `13-phone-one-view`).

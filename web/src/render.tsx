@@ -755,10 +755,10 @@ export function filterText(f: SavedFilter): string {
   return [f.in, f.q?.trim(), ...text].filter(Boolean).join(" · ");
 }
 
-/// Keywords that read, or a text, can be saved, on the views that share them.
+/// Keywords that read, or a text, can be saved from the one view.
 export function canSaveQuery(snap: Snapshot): boolean {
   return snap.can_edit && (snap.view.query.trim() !== "" || snap.view.text.trim() !== "") && snap.query_error === null &&
-    (snap.view.mode === "tree" || snap.view.mode === "keywords");
+    snap.view.mode === "tree";
 }
 
 /// Why the list is empty, and what to do next (page 41).

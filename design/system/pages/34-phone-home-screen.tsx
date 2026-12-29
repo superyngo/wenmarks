@@ -5,7 +5,7 @@ import { Banner } from "../components/status.tsx";
 import { Figure, Page, Row, Section } from "../components/page.tsx";
 import { PhoneFrame, Stage } from "../components/chrome.tsx";
 import { PhoneNavBar, PhoneScreen } from "../components/shell.tsx";
-import { PhoneTagRow } from "../components/tree.tsx";
+import { PhoneRoot } from "../components/phone-filter.tsx";
 import { Icon } from "../components/icon.tsx";
 import { APP, TREE } from "../sample.ts";
 
@@ -44,13 +44,15 @@ export default function PhoneHomeScreen(): Markup {
         <Row columns={3}>
           <Figure title="Safari 分頁裡" caption="只在不是主畫面模式時出現；可以關掉，下次在 Safari 開還會再出現。">
             <PhoneFrame>
-              <PhoneScreen nav={<PhoneNavBar title="tag" large />} tabs={0}>
-                <Banner tone="warn" size="phone" dismiss>
-                  在 Safari 分頁裡，7 天沒打開，iOS 會清掉這裡的快取與 token。按分享 → 「加入主畫面」就不會。
-                </Banner>
-                {TREE.filter((node) => node.depth === 0).map((node) => (
-                  <PhoneTagRow name={node.name} count={node.count} />
-                ))}
+              <PhoneScreen nav={<PhoneNavBar title="書籤" large />} tabs={0}>
+                <PhoneRoot
+                  tags={TREE.filter((node) => node.depth === 0)}
+                  banner={
+                    <Banner tone="warn" size="phone" dismiss>
+                      在 Safari 分頁裡，7 天沒打開，iOS 會清掉這裡的快取與 token。按分享 → 「加入主畫面」就不會。
+                    </Banner>
+                  }
+                />
               </PhoneScreen>
               <div class="flex shrink-0 flex-col gap-2 border-t border-border bg-pane px-4 pb-1 pt-2">
                 <span class="flex h-10 items-center justify-center rounded-panel bg-canvas text-phone-caption text-text shadow-frame">

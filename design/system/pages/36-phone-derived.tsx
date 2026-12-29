@@ -4,9 +4,10 @@ import type { Child, Markup } from "@design/jsx/jsx-runtime";
 import { Figure, Page, Row, Section } from "../components/page.tsx";
 import { GroupLabel, PhoneFrame } from "../components/chrome.tsx";
 import { Icon } from "../components/icon.tsx";
-import { levelLabel, missingLabel, PhoneNavBar, PhoneScreen, PhoneSearchHead } from "../components/shell.tsx";
-import { PhonePlainRow, PhoneTagRow } from "../components/tree.tsx";
+import { missingLabel, PhoneNavBar, PhoneScreen } from "../components/shell.tsx";
+import { PhoneTagRow } from "../components/tree.tsx";
 import { PhoneBookmarkRow } from "../components/bookmark.tsx";
+import { keywordItems, KeywordSheet, PhoneFilterHead, PhoneLevel, PhoneRoot } from "../components/phone-filter.tsx";
 import { Button, SortButton } from "../components/button.tsx";
 import { Menu } from "../components/menu.tsx";
 import { PhoneAlert } from "../components/dialog.tsx";
@@ -14,7 +15,8 @@ import { TextField } from "../components/field.tsx";
 import { TagChip } from "../components/tag.tsx";
 import {
   BOOKMARKS,
-  keywordSections,
+  type FilterChip,
+  oneView,
   PIVOT_BOOKMARKS,
   PIVOT_CONTEXTS,
   PIVOT_ROWS,
@@ -53,32 +55,14 @@ function SavedGroup(props: { pressed?: string; saved?: SavedQuery[] }): Markup {
   );
 }
 
-/// The search tab's keyword list with the saved queries before or after the keywords (D76).
-function KeywordList(props: { savedAt: "top" | "bottom"; saved?: SavedQuery[] }): Markup {
-  return (
-    <PhoneFrame>
-      <PhoneScreen nav={<PhoneNavBar title="搜尋" />} tabs={2}>
-        <PhoneSearchHead />
-        {props.savedAt === "top" ? <SavedGroup /> : ""}
-        {keywordSections().slice(0, props.savedAt === "top" ? 2 : 1).map((section) => (
-          <>
-            <GroupLabel label={levelLabel(section.level)} size="phone" />
-            {section.rows.map((keyword) => <PhonePlainRow icon="tag" name={keyword.name} count={keyword.count} />)}
-          </>
-        ))}
-        {props.savedAt === "bottom" ? <SavedGroup saved={props.saved} /> : ""}
-      </PhoneScreen>
-    </PhoneFrame>
-  );
-}
-
-/// The tag tab's top level with the saved queries after the tags.
+/// The root of 書籤 with the saved queries after the tags.
 function TreeTop(props: { pressed?: string; saved?: SavedQuery[]; children?: Child }): Markup {
   return (
     <PhoneFrame>
-      <PhoneScreen nav={<PhoneNavBar title="tag" />} tabs={0}>
-        {TREE.filter((node) => node.depth === 0).map((node) => <PhoneTagRow name={node.name} count={node.count} />)}
-        <SavedGroup pressed={props.pressed} saved={props.saved} />
+      <PhoneScreen nav={<PhoneNavBar title="書籤" />} tabs={0}>
+        <PhoneRoot tags={TREE.filter((node) => node.depth === 0)}>
+          <SavedGroup pressed={props.pressed} saved={props.saved} />
+        </PhoneRoot>
       </PhoneScreen>
       {props.children ?? ""}
     </PhoneFrame>
@@ -88,22 +72,29 @@ function TreeTop(props: { pressed?: string; saved?: SavedQuery[]; children?: Chi
 function Results(props: { children?: Child }): Markup {
   return (
     <PhoneFrame>
-      <PhoneScreen nav={<PhoneNavBar title="搜尋" trailing="儲存查詢" />} tabs={2}>
-        <PhoneSearchHead query="rust -async" mode="list" count={3} />
-        {BOOKMARKS.slice(0, 1).map((bookmark) => <PhoneBookmarkRow bookmark={bookmark} />)}
+      <PhoneScreen nav={<PhoneNavBar title="書籤" trailing="儲存查詢" />} tabs={0}>
+        <PhoneLevel
+          tags={[]}
+          bookmarks={[]}
+          subtree={BOOKMARKS.slice(0, 1).map((bookmark) => ({ bookmark }))}
+          chips={[{ mode: "must", name: "rust" }, { mode: "not", name: "async" }]}
+        />
       </PhoneScreen>
       {props.children ?? ""}
     </PhoneFrame>
   );
 }
 
+const RUST: FilterChip[] = [{ mode: "must", name: "rust" }];
+
 function Pivot(props: { leaf?: boolean }): Markup {
   return (
     <PhoneFrame>
       <PhoneScreen
-        nav={<PhoneNavBar title={props.leaf ? "rust / wasm" : "彙整 rust"} back={props.leaf ? "rust" : "搜尋"} />}
-        tabs={2}
+        nav={<PhoneNavBar title={props.leaf ? "rust / wasm" : "彙整 rust"} back={props.leaf ? "rust" : "root"} />}
+        tabs={0}
       >
+        <PhoneFilterHead chips={RUST} />
         {props.leaf ? <PhoneBookmarkRow bookmark={BOOKMARKS[0]} /> : (
           <>
             <div class="flex flex-wrap items-center gap-2 border-b border-border bg-pane px-4 py-2 text-phone-caption">
@@ -112,12 +103,11 @@ function Pivot(props: { leaf?: boolean }): Markup {
                 <Button label={`${context.name} · ${context.count}`} tone="secondary" size="phone" />
               ))}
             </div>
-            <GroupLabel label="子層" size="phone" />
-            {PIVOT_ROWS.slice(1).map((node) => <PhoneTagRow name={node.name} count={node.count} menu={false} />)}
-            <div class="flex items-center justify-between pr-1">
-              <GroupLabel label="此層的書籤" size="phone" />
+            <div class="flex min-h-11 items-center justify-between border-b border-border pl-4 pr-1 text-phone-caption text-muted">
+              {PIVOT_BOOKMARKS.length} 個書籤
               <SortButton size="phone" />
             </div>
+            {PIVOT_ROWS.slice(1).map((node) => <PhoneTagRow name={node.name} count={node.count} menu={false} />)}
             {PIVOT_BOOKMARKS.map((bookmark) => <PhoneBookmarkRow bookmark={bookmark} />)}
           </>
         )}
@@ -131,7 +121,7 @@ const EMPTY = ["生活/旅行", "工作/舊專案", "工作/舊專案/草稿"];
 function EmptyScreen(props: { children?: Child }): Markup {
   return (
     <PhoneFrame>
-      <PhoneScreen nav={<PhoneNavBar title="空 tag" back="健康" />} tabs={3}>
+      <PhoneScreen nav={<PhoneNavBar title="空 tag" back="健康" />} tabs={2}>
         <div class="flex flex-1 flex-col gap-4 p-4 text-phone-body">
           <span>這個 tag 和它底下都沒有書籤。</span>
           <div class="flex flex-wrap items-center gap-1">
@@ -153,20 +143,9 @@ export default function PhoneDerived(): Markup {
       title="iPhone · 已存查詢、彙整、清除空 tag"
       subtitle="內容與「桌面 · 已存查詢、彙整、清除空 tag」相同，換成手機的入口。"
     >
-      <Section title="已存查詢" description="在搜尋分頁儲存，列在 tag 分頁最上層的底部，搜尋分頁的關鍵字清單也列出。">
+      <Section title="已存查詢" description="有關鍵字或文字時可以儲存，連同位置；列在書籤分頁 root 的底部。">
         <Row columns={3}>
-          <Figure
-            title="A · 搜尋分頁，關鍵字上面（未採用）"
-            caption="沒有查詢時就看得到，不用捲過整串關鍵字。點一下留在搜尋分頁並套用。"
-          >
-            <KeywordList savedAt="top" />
-          </Figure>
-          <Figure title="B · 搜尋分頁，關鍵字下面（採用）" caption="和 tag 分頁一致，但關鍵字多時要捲到底。">
-            <KeywordList savedAt="bottom" />
-          </Figure>
-        </Row>
-        <Row columns={3}>
-          <Figure title="搜尋 · 儲存查詢" caption="有查詢時，導覽列右邊出現。">
+          <Figure title="儲存查詢" caption="有條件時，導覽列右邊出現。">
             <Results />
           </Figure>
           <Figure title="命名" caption="同名時按鈕變成「覆蓋」。">
@@ -176,7 +155,7 @@ export default function PhoneDerived(): Markup {
               </PhoneAlert>
             </Results>
           </Figure>
-          <Figure title="tag 分頁底部" caption="點一下：切到搜尋分頁並套用查詢。">
+          <Figure title="root 底部" caption="點一下：套用它的位置、關鍵字和文字，原本的條件換掉。">
             <TreeTop />
           </Figure>
         </Row>
@@ -184,7 +163,7 @@ export default function PhoneDerived(): Markup {
           <Figure title="長按一個已存查詢" caption="三個操作都可以復原。">
             <TreeTop pressed="rust 不含 async">
               <div class="absolute inset-0 bg-scrim" />
-              <div class="absolute left-6 top-92">
+              <div class="absolute left-6 top-132">
                 <Menu
                   size="phone"
                   title="rust 不含 async"
@@ -197,35 +176,25 @@ export default function PhoneDerived(): Markup {
             </TreeTop>
           </Figure>
           <Figure
-            title="tag 不見了 · tag 分頁（D115）"
+            title="tag 不見了（D115）"
             caption="名稱下面寫出對不到 tag 的詞，前面加警告圖示。寫不下時截斷。"
           >
             <TreeTop saved={STALE_SAVED} />
           </Figure>
-          <Figure title="tag 不見了 · 搜尋分頁" caption="關鍵字下面的同一組，樣子相同。">
-            <KeywordList savedAt="bottom" saved={STALE_SAVED} />
-          </Figure>
         </Row>
       </Section>
 
-      <Section title="彙整（Pivot）" description="搜尋分頁的「關鍵字」清單長按一個關鍵字，選「彙整」，一層一層往下。">
+      <Section title="彙整（Pivot）" description="點 chip，或在關鍵字面板長按一個關鍵字，選「彙整」，一層一層往下。">
         <Row columns={3}>
-          <Figure title="長按選單" caption="原本三項之後多一項。">
+          <Figure title="長按選單" caption="三個分組之後。">
             <PhoneFrame>
-              <PhoneScreen nav={<PhoneNavBar title="搜尋" />} tabs={2}>
-                <PhoneSearchHead query="開發" mode="keywords" count={5} />
-                <PhonePlainRow icon="tag" name="rust" count={3} state="pressed" />
-                <PhonePlainRow icon="tag" name="web" count={2} />
+              <PhoneScreen nav={<PhoneNavBar title="書籤" />} tabs={0}>
+                <PhoneRoot tags={TREE.filter((node) => node.depth === 0)} />
               </PhoneScreen>
+              <KeywordSheet view={oneView({ chips: RUST }, [])} chips={RUST} />
               <div class="absolute inset-0 bg-scrim" />
-              <div class="absolute left-6 top-72">
-                <Menu
-                  size="phone"
-                  title="rust"
-                  items={[{ label: "加入" }, { label: "排除" }, { label: "拿掉", state: "disabled" }, "separator", {
-                    label: "彙整「rust」",
-                  }]}
-                />
+              <div class="absolute right-3 top-72">
+                <Menu size="phone" width="w-64" title="rust" items={keywordItems("rust", "must")} />
               </div>
             </PhoneFrame>
           </Figure>

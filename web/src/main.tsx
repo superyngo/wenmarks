@@ -1034,7 +1034,7 @@ function keepVisible(index: number): void {
 
 /// The intents that show another list, or another bookmark in the detail panel.
 const MOVES: Intent["intent"][] = [
-  "show_tree", "show_keywords", "show_inbox", "show_health", "show_pivot",
+  "show_tree", "show_inbox", "show_health", "show_pivot",
   "set_keyword", "drop_term", "set_query", "set_text", "clear_filters", "set_collection", "set_subtree",
 ];
 
@@ -2401,7 +2401,7 @@ function onClick(ev: MouseEvent): void {
   }
   if (el === null || el === undefined) return;
   const arg = el.dataset.arg ?? "";
-  const moves = ["nav", "root", "tag", "crumb", "chip", "keyword", "collection", "find_view", "saved", "pivot"];
+  const moves = ["nav", "root", "tag", "crumb", "chip", "keyword", "collection", "saved", "pivot"];
   if (moves.includes(el.dataset.act ?? "") && blockedByEdits()) return;
   switch (el.dataset.act) {
     case "undo":
@@ -2677,11 +2677,6 @@ function onClick(ev: MouseEvent): void {
       showQueryClear();
       // F1: from the box's own ✕ the focus goes to the box.
       if (el.id === "query-clear") $("query")?.focus();
-      break;
-    case "find_view":
-      ui.screen = "main";
-      dispatch({ intent: "show_keywords" });
-      setQuery(arg);
       break;
     case "save_token":
       saveToken();

@@ -3,7 +3,8 @@
 import type { Markup } from "@design/jsx/jsx-runtime";
 import { Figure, Page, Row, Section } from "../components/page.tsx";
 import { PhoneFrame } from "../components/chrome.tsx";
-import { InboxActions, PhoneLevel, PhoneNavBar, PhoneScreen } from "../components/shell.tsx";
+import { InboxActions, PhoneNavBar, PhoneScreen } from "../components/shell.tsx";
+import { PhoneLevel } from "../components/phone-filter.tsx";
 import { PhoneBookmarkRow } from "../components/bookmark.tsx";
 import { TagPicker } from "../components/menu.tsx";
 import { TagsField, TextField } from "../components/field.tsx";
@@ -68,7 +69,7 @@ export default function PhoneInboxEdit(): Markup {
           </Figure>
         </Row>
       </Section>
-      <Section title="編輯、新增、刪除" description="編輯與刪除從書籤選單進入；新增從 tag 分頁右上的 ＋。">
+      <Section title="編輯、新增、刪除" description="編輯與刪除從書籤選單進入；新增從書籤分頁 root 右上的 ＋。">
         <Row columns={3}>
           <Figure title="編輯" caption="摘要只顯示不編輯。刪除放在最下面，和儲存分開。">
             <RustScreen>

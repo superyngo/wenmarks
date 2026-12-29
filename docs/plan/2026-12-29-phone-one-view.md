@@ -1,7 +1,7 @@
 # One view on the phone, and the breadcrumb of an escaped tag
 
 Date: 2026-12-29
-Status: In progress; approved by the owner 2026-12-29. Steps 1 and 2 are done. From [the single view plan](2026-12-29-single-view.md) step 7 (D134), and D136.
+Status: Done 2026-12-29; approved by the owner the same day. From [the single view plan](2026-12-29-single-view.md) step 7 (D134), and D136.
 
 The owner took the proposals of design page `13-phone-one-view` on 2026-12-29: one tab 書籤, keywords
 picked in a sheet (A), filters put aside on the other tabs, no typed grammar.
@@ -48,3 +48,10 @@ rewritten. Then `scripts/check-web`, `tsc`, and screenshots at 390 px beside pag
 
 Each step ends with the checks, CHANGELOG, docs, one commit, push and deploy. No saved data changes shape, so
 going back is a deploy of the commit before.
+
+## Differences from the design page
+
+- Offered keywords stand over the list instead of taking its place, so the result stays in sight.
+- The line over the list says "N items" in English and "N 件" in 日本語, as the longer word finds no room beside
+  the switch.
+- The menu of a chip lies at the right edge, as every menu of the phone.

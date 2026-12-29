@@ -17,7 +17,7 @@ Terms for this repo's own domain vocabulary.
 | **Collection** | The one group a **Bookmark** belongs to in the backend (a Raindrop collection, a Karakeep list); in wenmarks a read-only filter, never a classification. _Avoid_: folder |
 | **Saved query** | The keywords, text and place kept under a name in the **Tag catalog**, listed with their current count. UI 已存查詢. _Avoid_: smart folder |
 | **Pivot** | Every tag holding one keyword, re-rooted at it with their descendants merged. UI 彙整. A pivot row is not a **Tag** |
-| **Chip** | A picked **Keyword** in the desktop search bar, its group told by its look. The path tags on a bookmark row are tag chips |
+| **Chip** | A picked **Keyword** in the search bar, its group told by its look. The path tags on a bookmark row are tag chips |
 | **Any group** | The picked **Keywords** of which a **Bookmark** needs at least one. UI 任一. _Avoid_: OR group |
 | **Inbox** | The **Bookmarks** with no **Path tag**, shown as `(untagged)`; where bookmarks saved elsewhere wait to be classified. _Avoid_: unsorted (a Raindrop collection) |
 | **Destinations** | The block at the top of the left panel that lists the app's screens beside the one view (收件匣, 健康檢查, 設定); one of them is a **Destination**. In Chinese 導覽區. _Avoid_: nav, menu |

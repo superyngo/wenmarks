@@ -285,7 +285,6 @@ milliseconds) on the intents that need it.
 | `Undo { record }`, `Redo { record }` | Runs the latest record as `Op::Restore` through `Run`; nothing to undo, a stale `record` or a running write is a toast (D46) |
 | `Confirmed`, `Dismissed` | Answers to a `Confirm`: run, retry the rest of a stopped batch, rebuild the catalog |
 | `ShowTree`, `ShowInbox`, `ShowHealth`, `ToggleOpen`, `SetQuery`, `SetCollection`, `Select`, `SetMaxDepth` | View state |
-| `ShowKeywords` | The phone's search tab; the desktop shows its filters in `Mode::Tree`, the root for no tag (ADR 0008) |
 | `SetKeyword { name, mark }`, `DropTerm { term }` | Rewrite the query with `query::set_keyword` and `drop_term` |
 | `SetText { text, exact }`, `ClearFilters` | The text search; clearing it and the keywords |
 | `SetSubtree { on }` | The 只列這層 / 含子 tag switch; `list` is then the subtree of the shown tag, with each entry's relative paths in `under`, or every bookmark at the root |

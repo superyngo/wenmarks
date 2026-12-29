@@ -115,7 +115,6 @@ pub enum Intent {
     ShowTree {
         tag: Option<TagPath>,
     },
-    ShowKeywords,
     /// The pivot on a keyword (`view.derived`), at a row of its merged tree; empty `path` is the
     /// root.
     ShowPivot {
@@ -254,8 +253,6 @@ pub enum Mode {
     /// The one view (D134): the place, the root for no tag.
     #[default]
     Tree,
-    /// The phone's search tab.
-    Keywords,
     Pivot,
     Inbox,
     Health,
@@ -797,7 +794,6 @@ impl Session {
                 }
                 self.navigate(Mode::Tree, tag);
             }
-            Intent::ShowKeywords => self.navigate(Mode::Keywords, None),
             Intent::ShowPivot { keyword, path } => {
                 let closed = match self.view.pivot.take() {
                     Some(at) if at.keyword == keyword => at.closed,
@@ -1699,7 +1695,6 @@ impl Session {
             (Mode::Tree, Some(t)) => views::at_tag(pool, t, f),
             (Mode::Tree, None) if v.subtree => views::newest_first(pool, f.unwrap_or(pool.alive())),
             (Mode::Tree, None) => Vec::new(),
-            (Mode::Keywords, _) => f.map(|f| views::newest_first(pool, f)).unwrap_or_default(),
             (Mode::Pivot, _) => pivot_list,
             (Mode::Inbox, _) => views::inbox(pool, f),
             (Mode::Health, _) => Vec::new(),
@@ -3722,7 +3717,7 @@ mod tests {
         let mut h = Host::new(srv);
         h.load();
 
-        h.send(Intent::ShowKeywords);
+        h.send(Intent::SetSubtree { on: true });
         h.send(Intent::SetKeyword {
             name: "rust".into(),
             mark: Mark::Include,
@@ -3750,6 +3745,7 @@ mod tests {
         h.send(Intent::SetQuery {
             query: String::new(),
         });
+        h.send(Intent::SetSubtree { on: false });
 
         // Default: direct members only; subtree mode: the subtree once, with relative paths.
         let snap = h
@@ -3864,7 +3860,7 @@ mod tests {
             .clone();
         assert_eq!(snap.list.len(), 10);
         assert!(row(&snap, "dev/rust").is_some(), "ancestors open");
-        let snap = h.send(Intent::ShowKeywords).clone();
+        let snap = h.send(Intent::ShowTree { tag: None }).clone();
         assert_eq!(snap.keywords[0].count, 20);
         let snap = h.send(Intent::ShowHealth).clone();
         let hv = snap.health.unwrap();
@@ -4155,7 +4151,6 @@ mod tests {
             Intent::ShowTree {
                 tag: Some(p("a/I\\/O")),
             },
-            Intent::ShowKeywords,
             Intent::ShowInbox,
             Intent::ShowHealth,
             Intent::ToggleOpen { tag: p("a") },

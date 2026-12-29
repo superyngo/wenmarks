@@ -9,8 +9,8 @@ import { EmptyState } from "../components/status.tsx";
 import { Button, Segmented } from "../components/button.tsx";
 import { Icon } from "../components/icon.tsx";
 import { Menu } from "../components/menu.tsx";
-import { MODE_TITLE } from "../components/filter.tsx";
 import {
+  keywordItems,
   KeywordSheet,
   OneViewScreen,
   PhoneFilterHead,
@@ -111,8 +111,8 @@ export default function PhoneOneView(): Markup {
   const picked = [chip("must", "rust"), chip("not", "待讀")];
   return (
     <Page
-      title="iPhone · 單一 view（提案）"
-      subtitle="D134 第 7 步，等你看過再做。把 tag 和搜尋兩個分頁合成一個「書籤」分頁，條件和桌面一樣疊加：位置、關鍵字、文字。頁上的數字都由同一組範例書籤算出。"
+      title="iPhone · 單一 view"
+      subtitle="D134。原本的 tag 和搜尋兩個分頁合成一個「書籤」分頁，條件和桌面一樣疊加：位置、關鍵字、文字。頁上的數字都由同一組範例書籤算出。"
     >
       <Section
         title="瀏覽"
@@ -121,7 +121,7 @@ export default function PhoneOneView(): Markup {
         <Row columns={3}>
           <Figure
             title="root"
-            caption="第一層 tag，下面接已存查詢和收藏集，和現在的 tag 分頁一樣。右上 ＋ 新增書籤。"
+            caption="第一層 tag，下面接已存查詢和收藏集。右上 ＋ 新增書籤。"
           >
             <Screen filter={{}} saved />
           </Figure>
@@ -138,7 +138,7 @@ export default function PhoneOneView(): Markup {
       </Section>
 
       <Section
-        title="怎麼選關鍵字：A 按鈕開面板（建議）"
+        title="怎麼選關鍵字：A 按鈕開面板（採用）"
         description="按「＋ 關鍵字」從底部拉出清單。選的時候看得到每個關鍵字還剩幾個，選完回到原來的位置。"
       >
         <Row columns={3}>
@@ -169,14 +169,7 @@ export default function PhoneOneView(): Markup {
                       size="phone"
                       width="w-64"
                       title="關鍵字 · rust"
-                      items={[
-                        { label: `${MODE_TITLE.must}（全都要有）`, checked: true },
-                        { label: `${MODE_TITLE.any}（至少有一個）` },
-                        { label: `${MODE_TITLE.not}（都不能有）` },
-                        "separator",
-                        { label: "彙整「rust」" },
-                        { label: "拿掉", tone: "danger" },
-                      ]}
+                      items={keywordItems("rust", "must")}
                     />
                   </div>
                 </>
@@ -187,8 +180,8 @@ export default function PhoneOneView(): Markup {
       </Section>
 
       <Section
-        title="怎麼選關鍵字：B 清單上方切換"
-        description="和現在的搜尋分頁比較像。缺點：看關鍵字時看不到 tag 和書籤，選完要自己切回來；多佔一排高度。"
+        title="怎麼選關鍵字：B 清單上方切換（未採用）"
+        description="和原本的搜尋分頁比較像。缺點：看關鍵字時看不到 tag 和書籤，選完要自己切回來；多佔一排高度。"
       >
         <Row columns={3}>
           <Figure title="B · Tag tree">
@@ -207,7 +200,7 @@ export default function PhoneOneView(): Markup {
         <Row columns={3}>
           <Figure
             title="打字時"
-            caption="有字才出現「模糊／精確」，隨時看得出是哪一種。相符的關鍵字列在下面，點了變成 chip，打的字清掉。"
+            caption="有字才出現「模糊／精確」，隨時看得出是哪一種。相符的關鍵字列在最上面，點了變成 chip，打的字清掉；清單接在下面。"
           >
             <PhoneFrame>
               <OneViewScreen nav={<PhoneNavBar title="書籤" trailing={<span class="px-2">儲存查詢</span>} />}>
@@ -232,7 +225,7 @@ export default function PhoneOneView(): Markup {
         <Row columns={3}>
           <Figure
             title="開發 ＋ rust ＋「設計」"
-            caption="往下一層、回上一層，條件都留著。換到收件匣時，提案是照現在的做法：條件先收起來，回到書籤才恢復。"
+            caption="往下一層、回上一層，條件都留著。換到收件匣時條件先收起來，回到書籤才恢復。"
           >
             <Screen filter={{ place: "開發", chips: [chip("must", "rust")], text: "設計" }} subtree />
           </Figure>
