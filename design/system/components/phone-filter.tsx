@@ -190,15 +190,17 @@ export function PhoneKeywords(props: { view: ReturnType<typeof oneView> }): Mark
   );
 }
 
-/// The menu of a keyword or a chip: its group is checked.
-export function keywordItems(name: string, mode?: ChipMode): MenuItem[] {
+/// The menu of a keyword, or with `chip` of a chip, which has its × in place of 拿掉: its group is checked.
+export function keywordItems(name: string, mode?: ChipMode, chip = false): MenuItem[] {
   return [
     { label: `${MODE_TITLE.must}（全都要有）`, checked: mode === "must" },
     { label: `${MODE_TITLE.any}（至少有一個）`, checked: mode === "any" },
     { label: `${MODE_TITLE.not}（都不能有）`, checked: mode === "not" },
     "separator",
     { label: `彙整「${name}」` },
-    { label: "拿掉", tone: "danger", state: mode === undefined ? "disabled" : undefined },
+    ...(chip
+      ? []
+      : [{ label: "拿掉", tone: "danger" as const, state: mode === undefined ? "disabled" as const : undefined }]),
   ];
 }
 

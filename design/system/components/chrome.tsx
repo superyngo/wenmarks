@@ -56,6 +56,7 @@ function PanelButton(props: { icon: IconName }): Markup {
 }
 
 /// Desktop header: app name and version (ui.about-panel), the query bar, sync status, add.
+/// The query bar takes all the room up to the status (D140).
 /// `readOnly` (offline, no token) disables add. `panels` draws the panel buttons at the two ends,
 /// filled while their panel is open; a page without a panel has no button for it (D119).
 export function TopBar(props: { query: Child; status?: SyncStatus; readOnly?: boolean; panels?: Panels }): Markup {
@@ -68,7 +69,6 @@ export function TopBar(props: { query: Child; status?: SyncStatus; readOnly?: bo
         <span class="text-micro text-dim">{APP.version}</span>
       </span>
       {props.query}
-      <span class="flex-1" />
       <span
         class={`flex items-center gap-1.5 text-caption ${
           status.tone === "warn" ? "text-warn" : status.tone === "danger" ? "text-danger" : "text-muted"

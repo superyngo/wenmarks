@@ -790,7 +790,7 @@ browserTest("a keyword is in one of three groups, picked in the list and changed
   await p.click(keyword("async"));
   await total(8);
   expect(await p.filters()).toBe('|wasm ""');
-  await group(p, "wasm", "none");
+  await p.click('#chips [data-act=chip_drop][data-arg="wasm"]');
   await total(46);
   // × takes one out, and the box's ✕ all.
   await p.click(keyword("wasm"));

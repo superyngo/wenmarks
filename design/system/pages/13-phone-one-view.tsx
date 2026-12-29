@@ -157,7 +157,7 @@ export default function PhoneOneView(): Markup {
           >
             <Screen filter={{ chips: GROUPS }} subtree />
           </Figure>
-          <Figure title="A · 點 chip" caption="選單換分組或拿掉；點 × 直接拿掉。">
+          <Figure title="A · 點 chip" caption="選單換分組；點 × 拿掉。">
             <Screen
               filter={{ chips: GROUPS }}
               subtree
@@ -169,7 +169,7 @@ export default function PhoneOneView(): Markup {
                       size="phone"
                       width="w-64"
                       title="關鍵字 · rust"
-                      items={keywordItems("rust", "must")}
+                      items={keywordItems("rust", "must", true)}
                     />
                   </div>
                 </>

@@ -400,7 +400,7 @@ function skeleton(): string {
           <span class="text-title font-semibold">{APP_NAME}</span>
           <span class="text-micro text-dim" title={__STAMP__}>{__VERSION__}</span>
         </span>
-        <div class="relative min-w-60 flex-[0_20_45rem]">
+        <div class="relative min-w-60 flex-1">
           <div id="search" class={`gap-2 ${INPUT_FRAME}`}>
             <label class="flex min-w-0 flex-1 items-center gap-2">
               <span class="text-muted">
@@ -432,7 +432,6 @@ function skeleton(): string {
           <div id="chip-more" />
           <div id="suggest" />
         </div>
-        <span class="flex-1" />
         <span id="status" />
         <span id="add-button" class="shrink-0 whitespace-nowrap" />
         {paneButton("detail")}
@@ -748,7 +747,7 @@ const LONG_PRESS_MS = 500;
 
 /// Opens the `⋯` menu below `anchor`, or above it when it would not fit.
 function openPhoneMenu(
-  target: { kind: "sort" } | { kind: "tag"; tag: string } | { kind: "bookmark"; id: number } | { kind: "keyword"; name: string } | { kind: "saved"; name: string },
+  target: { kind: "sort" } | { kind: "tag"; tag: string } | { kind: "bookmark"; id: number } | { kind: "keyword"; name: string; chip?: boolean } | { kind: "saved"; name: string },
   anchor: Element, dim: boolean): void {
   const app = $("app")?.getBoundingClientRect();
   if (app === undefined) return;
@@ -2479,7 +2478,7 @@ function onClick(ev: MouseEvent): void {
       takeSuggestion(arg);
       break;
     case "chip_menu":
-      if (ui.phone) openPhoneMenu({ kind: "keyword", name: arg }, el, true);
+      if (ui.phone) openPhoneMenu({ kind: "keyword", name: arg, chip: true }, el, true);
       if (ui.phone || chipMenu) break;
       openChipMenu(el, false);
       break;

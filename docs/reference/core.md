@@ -481,7 +481,7 @@ Writes (M3):
   (Esc, the ✕, a saved query) replaces text that has not run.
 - Search bar (D134, page 12): `#exact`, `#chips`, `#chip-more` and `#suggest` are regions beside the
   input, so typing never redraws it. `fitChips()` hides the last chips while the text has less than
-  `TEXT_MIN` and counts them on the `+N`. A chip's menu is the keyword menu with `chip` set: from there a
+  `TEXT_MIN` and counts them on the `+N`. A chip's menu is the keyword menu with `chip` set, without 拿掉 (D141): from there a
   change filters the page that is shown, while a pick from the list (`pickKeyword`) opens the one view.
 - The one view: `Ui.rootFolded` folds the root row, `takesKeys()` and `enterSection()` run the cursor
   through the tree, the keywords and the saved queries (`Ui.pane`). `wenmarks.view` in localStorage
@@ -567,7 +567,7 @@ draws it through `phone.tsx` from the same snapshot and `Ui`:
   `p-exact` and `chips` are regions in it), then in the scrolling body the line with the count, the switch and
   the order, and the line with 全部列出 (`R.below()`). Offered keywords stand over the list, not in its place.
 - The keyword sheet (`Ui.keywordSheet`, region `p-sheet`, under the menu): a tap runs `set_keyword` like a
-  click, a long-press opens the three groups, Pivot and 拿掉, as a tap on a chip does. It stays open; its 清除
+  click, a long-press opens the three groups, Pivot and 拿掉; a tap on a chip opens the same without 拿掉 (D141). It stays open; its 清除
   takes the keywords, not the text; its button gives `Snapshot.matches` and only closes it.
 - 收件匣 and 健康 show nothing of the filters, so `putAside()` keeps the place, the pivot, the query and the text
   in `Ui.aside` and clears them, and 書籤 takes them back. The desktop does filter its Inbox: `relayout()`

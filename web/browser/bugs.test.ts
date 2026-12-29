@@ -3,7 +3,7 @@
 // D103, `3d2ddee` for D99, D104 and D105, `43b3ad7` for D108, D111 and D112,
 // `63df55f` for D109, D110 and D113, `f1e5271` for D116, `f634af7` for D120, `39b333b` for D125,
 // `025c447` for D136, `3a7434a` for D137 and D138,
-// `2b3da71` for D135 and D139,
+// `2b3da71` for D135 and D139, `2a5c982` for D140 and D141,
 // `13e88b8` for the others.
 import { expect } from "bun:test";
 import { browserTest, type Page } from "./harness.ts";
@@ -1314,4 +1314,66 @@ browserTest("D139: the text of a selected row reaches 4.5:1 in both themes", { e
   await p.click("[data-act=toggle_section][data-arg=facet]");
   await p.click("#facet [data-act=collection]");
   await readable(p, "#facet [data-act=collection].bg-selected");
+});
+
+browserTest("D140: the search bar fills the header up to the status on a wide window", {}, async (p) => {
+  await p.ready();
+  for (const n of ["工作", "工具", "生活", "開發", "閱讀", "rust", "web", "待讀", "書", "書籤", "會議", "食譜"]) await p.click(KEYWORD(n), ["Shift"]);
+  for (const width of [1920, 2560]) {
+    await p.resize(width, 900);
+    await p.until((w) => innerWidth === w, width);
+    await p.settle();
+    // The gap of the header is 16 px.
+    expect(await p.eval(() => {
+      const left = (id: string) => (document.getElementById(id) as HTMLElement).getBoundingClientRect();
+      return Math.round(left("status").left - left("search").right);
+    })).toBe(16);
+  }
+  expect(await p.eval(() => document.querySelectorAll("#chips [data-chip]:not([hidden])").length)).toBe(12);
+  expect(await p.eval(() => (document.getElementById("chips-more") as HTMLElement).hidden)).toBe(true);
+});
+
+const MENU_KEYS = () => [...document.querySelectorAll<HTMLElement>("#menu [data-arg]")].map((e) => e.dataset.arg);
+const RUST_CHIP = '#chips [data-act=chip_menu][data-arg="rust"]';
+const RUST_DROP = '#chips [data-act=chip_drop][data-arg="rust"]';
+
+browserTest("D141: the menu of a chip has no 拿掉, the menu of a keyword has", { engines: ["chrome", "webkit"] }, async (p) => {
+  await p.ready();
+  await p.click(KEYWORD("rust"));
+  await p.click(RUST_CHIP);
+  await p.see("#menu [data-arg=include]");
+  expect(await p.eval(MENU_KEYS)).toEqual(["include", "any", "exclude"]);
+  await p.click("#menu [data-arg=any]");
+  await p.gone("#menu");
+  await p.eval((s) => document.querySelector(s)?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })), KEYWORD("rust"));
+  await p.see("#menu [data-arg=include]");
+  expect(await p.eval(MENU_KEYS)).toEqual(["include", "any", "exclude", "none", "pivot"]);
+  await p.click("#menu [data-arg=none]");
+  await p.gone(RUST_CHIP);
+  await p.click(KEYWORD("rust"));
+  await p.click(RUST_DROP);
+  await p.gone(RUST_CHIP);
+});
+
+browserTest("D141: the menu of a chip has no 拿掉, the menu of a keyword has, on the phone", {
+  phone: true, engines: ["chrome", "webkit"],
+}, async (p) => {
+  const inSheet = '#p-sheet [data-act=keyword][data-arg="rust"]';
+  await p.ready();
+  await p.click("[data-act=keyword_sheet]");
+  await p.click(inSheet);
+  await p.eval((s) => document.querySelector(s)?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })), inSheet);
+  await p.see("#menu [data-arg=include]");
+  expect(await p.eval(MENU_KEYS)).toEqual(["include", "any", "exclude", "pivot", "none"]);
+  await p.click("#menu [data-arg=any]");
+  await p.gone("#menu");
+  await p.click("[data-act=keyword_see]");
+  await p.gone("#p-sheet > *");
+  await p.click(RUST_CHIP);
+  await p.see("#menu [data-arg=include]");
+  expect(await p.eval(MENU_KEYS)).toEqual(["include", "any", "exclude", "pivot"]);
+  await p.click("#menu [data-arg=include]");
+  await p.gone("#menu");
+  await p.click(RUST_DROP);
+  await p.gone(RUST_CHIP);
 });

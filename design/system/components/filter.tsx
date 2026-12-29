@@ -87,7 +87,7 @@ export function SearchBar(
   const text = props.text ?? "";
   return (
     <div
-      class={`flex h-8 w-180 items-center gap-2 rounded-control border px-2.5 text-body ${
+      class={`flex h-8 min-w-0 flex-1 items-center gap-2 rounded-control border px-2.5 text-body ${
         props.disabled ? "bg-pane" : "bg-canvas"
       } ${props.focus ? "border-focus ring-2 ring-accent-soft" : "border-border"}`}
     >

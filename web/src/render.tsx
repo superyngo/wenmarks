@@ -181,7 +181,7 @@ export type Ui = {
   finding: { check: string; label: string; titles: string[]; more: number } | null;
   /// The phone `⋯` menu (page 31), on a tag or a bookmark; `dim` after a long-press.
   phoneMenu:
-    | ({ kind: "sort" } | { kind: "tag"; tag: string } | { kind: "bookmark"; id: number } | { kind: "keyword"; name: string } | { kind: "saved"; name: string }) & {
+    | ({ kind: "sort" } | { kind: "tag"; tag: string } | { kind: "bookmark"; id: number } | { kind: "keyword"; name: string; chip?: boolean } | { kind: "saved"; name: string }) & {
       top: number;
       dim: boolean;
     }
@@ -1232,7 +1232,7 @@ export function keywordMark(snap: Snapshot, name: string): Mark {
 }
 
 /// The desktop menu's rows. A tag (page 23): Paste is disabled with nothing cut or copied. A
-/// keyword (D39, D134): its group, and out of it. Bookmarks (D39): what their keys
+/// keyword (D39, D134): its group, and out of it; a chip has its × for that (D141). Bookmarks (D39): what their keys
 /// do, Move and Remove only at a tag, and for one bookmark an entry per tag chip doing what the
 /// chip's click does (D38).
 export function menuItems(snap: Snapshot, ui: Ui): MenuItem[] {
@@ -1245,9 +1245,12 @@ export function menuItems(snap: Snapshot, ui: Ui): MenuItem[] {
       { key: "include", label: S.groupItems.include, checked: mark === "include" },
       { key: "any", label: S.groupItems.any, checked: mark === "any" },
       { key: "exclude", label: S.groupItems.exclude, checked: mark === "exclude" },
-      "separator",
-      { key: "none", label: PHONE.takeOut, disabled: mark === "none" },
-      ...(m.chip ? [] : ["separator" as const, { key: "pivot", label: S.pivotMenu(m.name) }]),
+      ...(m.chip ? [] : [
+        "separator" as const,
+        { key: "none", label: PHONE.takeOut, disabled: mark === "none" },
+        "separator" as const,
+        { key: "pivot", label: S.pivotMenu(m.name) },
+      ]),
     ];
   }
   if (m.kind === "saved") {

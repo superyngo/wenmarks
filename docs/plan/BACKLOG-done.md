@@ -4,6 +4,8 @@ Older Done rows moved verbatim from [BACKLOG.md](BACKLOG.md) (`docs.backlog-arch
 
 | ID | Finding | Closed by |
 |---|---|---|
+| D130 | The owner reconsidered making the repo public (after D128) | Done 2026-12-29 per [plan](2026-12-29-public-repo.md): public with a new history, MIT; the old repo is archived and private |
+| D129 | The owner wanted another way to gather resources from other services | Owner 2026-12-28: collecting is not work of this repo. Nothing changes here |
 | D128 | The owner considered making the repo public | Owner 2026-12-28: stays private; what it would take is in the [evaluation](../audit/2026-12-28-public-repo-evaluation.md) |
 | D127 | The local service was retired (owner), so `scripts/deploy` published nothing and still exited 0 | Done 2026-12-28 per [plan](2026-12-28-publish-only-deploy.md): it publishes to the public address only, with `cf` (ADR 0006) |
 | D126 | The web app still had code that `ui-design` before 1.3.0 took from `waterblower/opencut`, a repo with no license | Done 2026-12-26 per [plan](2026-12-26-web-runtime-and-stylesheet.md): the app uses the runtime of `design/system/`, and the stylesheet part of `web/build.ts` is written again. The old code stays in the git history, which matters only if this repo is made public |

@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 ### 2026-12-29
+- fix: desktop: the search bar fills the header up to the sync status on a wide window (D140)
+- change: the menu of a search chip has no 拿掉, as × does it; the menu of a keyword in the list keeps it (D141)
 - fix: the text of tag chips (D135) and of the selected destination and collection (D139) reaches a contrast of 4.5:1 in both themes, with a new colour role `accentOnSoft`
 - fix: 描述… on a tag row of the list shows the description it has, also when its parent is closed in the Tag tree; saving no longer clears it (D138)
 - fix: a tag whose name holds `/` is named whole on the 移除 button, and a top-level one is no longer dropped on root (D137)

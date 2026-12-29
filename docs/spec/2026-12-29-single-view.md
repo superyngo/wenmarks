@@ -65,11 +65,13 @@ A tag with no hit is pruned, except the selected place and its ancestors, which 
 
 - A bookmark matches when it has every 必須, at least one 任一 (if there are any) and no 排除.
 - A click on a keyword in the list adds it as 必須, or takes it out whatever its group; ⇧-click makes it
-  排除. The menu of a chip and of a keyword offers the three groups and 拿掉.
+  排除. The menu of a keyword offers the three groups and 拿掉; that of a chip only the groups, as × takes
+  the chip out (D141).
 - Chips stand in the order they were picked, 任一 ones together. A chip's group shows by look alone:
   必須 filled, 任一 a dashed outline, 排除 red and struck through; tooltip and accessible name say it. The
   keyword list uses the same looks.
 - A chip's arrow or name opens its menu, × takes it out. Tab reaches both; Enter or ↓ opens the menu.
+- The bar takes the whole header between the app name and the sync status (D140).
 - Chips that find no room go behind `+N`, which opens the rest. The text field keeps a least width.
 - Kept as one query text in the existing grammar: `rust wasm|async -待讀`. The first OR term of plain
   keywords is the 任一 group; a group of one is written `wasm|`, which already reads as `wasm`.
@@ -134,7 +136,7 @@ Chinese text. 關鍵字 stays. English changes only the heading; 日本語 keeps
   to root and keeps the filters.
 - Every level has the search field, the chips and the switch. Going down a level or back changes no filter.
 - `+ 關鍵字` opens a sheet with every keyword and its count. A tap adds one as 必須 or takes it out; a long press,
-  or a tap on a chip, offers the three groups, 彙整 and 拿掉. The sheet closes only by 完成, its button 看 N 個書籤
+  or a tap on a chip, offers the three groups and 彙整; the long press also 拿掉. The sheet closes only by 完成, its button 看 N 個書籤
   or a tap outside. 清除 in it clears the keywords.
 - Chips that find no room slide sideways; there is no `+N`.
 - 模糊 / 精確 shows only while there is a text. The × in the box clears the text alone; 清除篩選, offered when

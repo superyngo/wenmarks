@@ -151,7 +151,8 @@ browserTest("the keyword sheet stays open, counts what is left, and a chip's men
   expect(await p.filters()).toBe('|css -rust ""');
   await p.click('#chips [data-act=chip_drop][data-arg="css"]');
   await p.until(() => document.querySelectorAll("#chips [data-chip]").length === 1);
-  await group(p, "rust", "none");
+  await p.click('#chips [data-act=chip_drop][data-arg="rust"]');
+  await p.gone("#chips [data-chip]");
   expect(await p.filters()).toBe('""');
   // A long press on a row of the sheet has the same menu, over the sheet.
   await p.click("[data-act=keyword_sheet]");

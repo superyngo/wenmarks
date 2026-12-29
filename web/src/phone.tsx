@@ -631,7 +631,7 @@ export function menuItems(snap: Snapshot, ui: R.Ui): PhoneMenuItem[] {
       { key: "exclude", label: S.groupItems.exclude, checked: mark === "exclude" },
       "separator",
       { key: "pivot", label: S.pivotMenu(m.name) },
-      { key: "none", label: PHONE.takeOut, tone: "danger", disabled: mark === "none" },
+      ...(m.chip ? [] : [{ key: "none", label: PHONE.takeOut, tone: "danger" as const, disabled: mark === "none" }]),
     ];
   }
   if (m.kind === "saved") {

@@ -60,7 +60,7 @@ export default function PhoneKeywordsSubtree(): Markup {
               </div>
             </KeywordScreen>
           </Figure>
-          <Figure title="長按 rust" caption="已是必須：可以換分組或拿掉。點 chip 開同一個選單。">
+          <Figure title="長按 rust" caption="已是必須：可以換分組或拿掉。點 chip 的選單沒有「拿掉」，用 chip 上的 ×。">
             <KeywordScreen>
               <div class="absolute inset-0 bg-scrim" />
               <div class="absolute right-3 top-80">
