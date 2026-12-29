@@ -107,7 +107,7 @@ export type Picker = {
   suggest?: string[];
   /// What a `group` picker moves or links (D55).
   group?: Group;
-  /// Phone: the sheet came from 連結到… (titled so), not 加標籤.
+  /// Phone: the sheet came from 連結到… (titled so), not 加 tag.
   copy?: boolean;
 };
 
@@ -178,7 +178,7 @@ export type Ui = {
   /// The order of every bookmark list, kept per device (D79).
   sort: Sort;
   /// The phone Inbox's select mode (pages 11, 32): rows show the checkbox, the tab bar becomes
-  /// 已選 N 個 · 加標籤.
+  /// 已選 N 個 · 加 tag.
   selecting: boolean;
   /// The phone health finding drilled into (page 33), found again in each snapshot by its check and
   /// label; its first bookmark titles and how many more there are.
@@ -1295,7 +1295,7 @@ export function menuItems(snap: Snapshot, ui: Ui): MenuItem[] {
   ];
 }
 
-/// A ⇧-drop of bookmarks only adds a tag (加標籤); with a tag or child tags in it, it links (D60).
+/// A ⇧-drop of bookmarks only adds a tag (加 tag); with a tag or child tags in it, it links (D60).
 function copyLabel(ui: Ui): string {
   return ui.drag?.what === "bookmarks" || (ui.drag?.what === "group" && ui.drag.group.folders.length === 0) ? S.dropAdd : S.dropCopy;
 }

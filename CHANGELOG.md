@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-12-29
+- feat: 標籤 is "tag" in 繁體中文 and 简体中文, on the desktop, the phone and in every message; the halves of a switch stay on one line (D134, step 5)
 - feat: one view on the desktop: the Tag tree under root, the keywords in three groups (必須, 任一, 排除) and a text search stack as filters; keyword chips in the search bar, 模糊 / 精確, a line with 全部列出, and the switch kept per device. The box no longer reads the query grammar (D134, steps 1 to 3)
 - docs: the one view is approved: ADR 0008, the spec and the plan (D134)
 - docs: ADR 0008, spec and implementation plan proposed for the one view (D134); not in the app yet

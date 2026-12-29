@@ -88,7 +88,7 @@ type Side = "side" | "detail";
 const PANES = { side: { min: 180, max: 400, base: 240 }, detail: { min: 260, max: 520, base: 340 } };
 /// The list keeps this much between the panels.
 const LIST_MIN = 480;
-/// 只列這層 / 含子標籤 and 模糊 / 精確, per device (D134). The phone keeps none.
+/// 只列這層 / 含子 tag and 模糊 / 精確, per device (D134). The phone keeps none.
 const VIEW = "wenmarks.view";
 /// The folding sections of the side panel (pages 10 and 12, D121). `tags` holds the Tag tree, or the
 /// pivot. `height` is one the owner dragged; without it the tags and the keywords share what is left,
@@ -2136,7 +2136,7 @@ function askDescribe(tag: string): void {
   render();
 }
 
-/// 新增子標籤… (`parent`) or the sidebar's ＋ (top level): an empty tag in the Tag catalog.
+/// 新增子 tag… (`parent`) or the sidebar's ＋ (top level): an empty tag in the Tag catalog.
 function askCreate(parent: string | null): void {
   if (!snap.can_edit) return;
   openDialog({ host: "create", parent });

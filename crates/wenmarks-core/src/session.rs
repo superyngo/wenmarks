@@ -149,7 +149,7 @@ pub enum Intent {
     },
     /// Clear the keywords and the text; the place, the collection and the switches stay.
     ClearFilters,
-    /// The tree's 只列這層 / 含子標籤 switch (`view.subtree-mode`).
+    /// The tree's 只列這層 / 含子 tag switch (`view.subtree-mode`).
     SetSubtree {
         on: bool,
     },
@@ -320,7 +320,7 @@ pub struct Line {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BatchView {
-    /// "加標籤 閱讀/書：18 / 40"
+    /// "加 tag 閱讀/書：18 / 40"
     pub text: String,
     pub done: usize,
     pub total: usize,
@@ -2119,7 +2119,7 @@ mod tests {
                     reparent("dev/rust", Some("life")),
                     reparent("dev/web", Some("life")),
                 ]),
-                "2 個子標籤已移到「life」",
+                "2 個子 tag 已移到「life」",
             ),
             // Folders and bookmarks.
             (
@@ -2131,7 +2131,7 @@ mod tests {
                         to: p("life/travel"),
                     },
                 ]),
-                "1 個子標籤、2 個書籤已移到「life/travel」",
+                "1 個子 tag、2 個書籤已移到「life/travel」",
             ),
             (
                 group(vec![
@@ -2144,14 +2144,14 @@ mod tests {
                         tag: p("life"),
                     },
                 ]),
-                "1 個子標籤、1 個書籤已連結到「life」",
+                "1 個子 tag、1 個書籤已連結到「life」",
             ),
             (
                 group(vec![
                     Op::DeleteTag { tag: p("read") },
                     Op::DeleteTag { tag: p("dev/rust") },
                 ]),
-                "已刪除 2 個標籤",
+                "已刪除 2 個 tag",
             ),
         ];
         for (op, text) in cases {
@@ -2246,7 +2246,7 @@ mod tests {
             h.toasts
                 .last()
                 .unwrap()
-                .starts_with("1 個子標籤已移到「life」")
+                .starts_with("1 個子 tag 已移到「life」")
         );
         // A target inside a picked folder refuses the whole group: nothing is written.
         let seen = world(&h);
@@ -2289,7 +2289,7 @@ mod tests {
         else {
             panic!("no dialog")
         };
-        assert_eq!(title, format!("清除 {} 個空標籤？", empty.len()));
+        assert_eq!(title, format!("清除 {} 個空 tag？", empty.len()));
         assert_eq!(tags.len(), empty.len());
         assert_eq!(lines, ["其中 1 個有描述，描述會一起刪除。"]);
         assert!(danger);
@@ -2357,7 +2357,7 @@ mod tests {
             assert_eq!(h.toasts.last().unwrap(), message);
         }
         h.run(save("big", &"a ".repeat(6000)));
-        assert!(h.toasts.last().unwrap().starts_with("標籤目錄放不下"));
+        assert!(h.toasts.last().unwrap().starts_with("tag 目錄放不下"));
         assert!(listed(&h).is_empty());
 
         // A cache persisted before saved queries existed still loads.
@@ -3065,12 +3065,12 @@ mod tests {
         else {
             panic!("no dialog")
         };
-        assert_eq!(title, "刪除標籤 reading？");
+        assert_eq!(title, "刪除 tag reading？");
         assert_eq!(tags, ["reading/later"]);
         assert!(danger);
         assert_eq!(
             lines[1],
-            "20 個書籤會移除這些標籤；其中 10 個沒有其他標籤，會回到收件匣。"
+            "20 個書籤會移除這些 tag；其中 10 個沒有其他 tag，會回到收件匣。"
         );
         assert_eq!(
             note.as_deref(),
@@ -3091,7 +3091,7 @@ mod tests {
             [
                 "10 個書籤加上「read/later」，已離開收件匣",
                 "「read」已重新命名為「reading」",
-                "已刪除標籤「reading」，10 個回到收件匣",
+                "已刪除 tag「reading」，10 個回到收件匣",
             ]
         );
 
@@ -3198,7 +3198,7 @@ mod tests {
             tag: p("nope"),
             name: "x".into(),
         });
-        assert_eq!(h.toasts.pop().as_deref(), Some("找不到標籤 nope。"));
+        assert_eq!(h.toasts.pop().as_deref(), Some("找不到 tag nope。"));
         assert_eq!(h.srv.log.len(), before);
 
         // A 429 waits for the reset; a Tick after it resumes.
@@ -3573,7 +3573,7 @@ mod tests {
         else {
             panic!()
         };
-        assert_eq!(title, "移除標籤 29 個書籤？");
+        assert_eq!(title, "移除 tag 29 個書籤？");
         assert_eq!(note.as_deref(), Some("Raindrop 呼叫 58 次，約 30 秒"));
         assert_eq!(confirm, "開始");
         h.yes();
@@ -3590,7 +3590,7 @@ mod tests {
         };
         assert_eq!(
             (title.as_str(), confirm.as_str()),
-            ("標籤目錄不見了", "重建")
+            ("tag 目錄不見了", "重建")
         );
         let snap = h.yes().clone();
         assert_eq!(snap.warning, None);
@@ -3663,7 +3663,7 @@ mod tests {
             "只列這層 lists the child tags first (D42)"
         );
         let snap = h.send(Intent::SetSubtree { on: true }).clone();
-        assert!(snap.folders.is_empty(), "含子標籤 lists no folders");
+        assert!(snap.folders.is_empty(), "含子 tag lists no folders");
         let listed: Vec<(BookmarkId, Vec<String>)> = snap
             .list
             .iter()
@@ -3696,9 +3696,9 @@ mod tests {
         else {
             panic!("no dialog")
         };
-        assert_eq!(title, "移動這個書籤的 2 個標籤？");
+        assert_eq!(title, "移動這個書籤的 2 個 tag？");
         assert_eq!(tags, ["dev/rust/async", "dev/rust/wasm"]);
-        assert_eq!(lines, ["都換成 read/book；其他標籤保留。"]);
+        assert_eq!(lines, ["都換成 read/book；其他 tag 保留。"]);
         assert_eq!((confirm.as_str(), danger), ("移動", false));
         h.yes();
         assert_eq!(h.server_tags(two), ["read/book", "read/later"]);
@@ -3760,7 +3760,7 @@ mod tests {
         assert!(
             hv.findings
                 .iter()
-                .any(|f| f.check == "空標籤" && f.action == "刪除標籤…")
+                .any(|f| f.check == "空 tag" && f.action == "刪除 tag…")
         );
         assert_eq!(hv.numbers.bookmarks, 30);
         let snap = h.send(Intent::SetCollection { id: Some(-1) }).clone();
@@ -3821,7 +3821,7 @@ mod tests {
             |s: &Snapshot, id| s.collections.iter().find(|r| r.id == id).unwrap().count;
         h.load();
 
-        // Root: 只列這層 lists the top-level tags and no bookmark, 含子標籤 every bookmark.
+        // Root: 只列這層 lists the top-level tags and no bookmark, 含子 tag every bookmark.
         let snap = h.send(Intent::ShowTree { tag: None }).clone();
         assert!(snap.list.is_empty());
         assert_eq!(folders(&snap), ["dev 3", "life 1", "read 1"]);

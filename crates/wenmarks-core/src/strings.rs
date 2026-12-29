@@ -221,15 +221,15 @@ pub fn delete() -> &'static str {
     pick!("刪除", "删除", "Delete", "削除")
 }
 pub fn delete_tag() -> &'static str {
-    pick!("刪除標籤", "删除标签", "Delete tag", "タグを削除")
+    pick!("刪除 tag", "删除 tag", "Delete tag", "タグを削除")
 }
 pub fn cleanup() -> &'static str {
     pick!("清除", "清除", "Clean up", "削除")
 }
 pub fn cleanup_title(tags: usize) -> String {
     pick!(
-        format!("清除 {tags} 個空標籤？"),
-        format!("清除 {tags} 个空标签？"),
+        format!("清除 {tags} 個空 tag？"),
+        format!("清除 {tags} 个空 tag？"),
         format!("Clean up {}?", en_n(tags, "empty tag", "empty tags")),
         format!("空のタグ {tags} 件を削除しますか？"),
     )
@@ -251,8 +251,8 @@ pub fn rebuild() -> &'static str {
 
 pub fn delete_tag_title(tag: &str) -> String {
     pick!(
-        format!("刪除標籤 {tag}？"),
-        format!("删除标签 {tag}？"),
+        format!("刪除 tag {tag}？"),
+        format!("删除 tag {tag}？"),
         format!("Delete tag {tag}?"),
         format!("タグ {tag} を削除しますか？"),
     )
@@ -260,8 +260,8 @@ pub fn delete_tag_title(tag: &str) -> String {
 
 pub fn with_subtags() -> &'static str {
     pick!(
-        "連同子標籤",
-        "连同子标签",
+        "連同子 tag",
+        "连同子 tag",
         "Including its child tags",
         "子タグも含む"
     )
@@ -270,18 +270,18 @@ pub fn with_subtags() -> &'static str {
 pub fn delete_tag_counts(bookmarks: usize, to_inbox: usize) -> String {
     if to_inbox == 0 {
         pick!(
-            format!("{bookmarks} 個書籤會移除這些標籤。"),
-            format!("{bookmarks} 个书签会移除这些标签。"),
+            format!("{bookmarks} 個書籤會移除這些 tag。"),
+            format!("{bookmarks} 个书签会移除这些 tag。"),
             format!("{} lose these tags.", en_bm(bookmarks)),
             format!("{bookmarks} 件のブックマークからこれらのタグが外れます。"),
         )
     } else {
         pick!(
             format!(
-                "{bookmarks} 個書籤會移除這些標籤；其中 {to_inbox} 個沒有其他標籤，會回到收件匣。"
+                "{bookmarks} 個書籤會移除這些 tag；其中 {to_inbox} 個沒有其他 tag，會回到收件匣。"
             ),
             format!(
-                "{bookmarks} 个书签会移除这些标签；其中 {to_inbox} 个没有其他标签，会回到收件箱。"
+                "{bookmarks} 个书签会移除这些 tag；其中 {to_inbox} 个没有其他 tag，会回到收件箱。"
             ),
             format!(
                 "{} lose these tags; {}.",
@@ -326,8 +326,8 @@ pub fn link_folder_title(tag: &str, to: &str) -> String {
 /// Link folder's confirmation: the bookmarks that gain tags and the tags made under the target.
 pub fn link_folder_counts(bookmarks: usize, tags: usize) -> String {
     pick!(
-        format!("{bookmarks} 個書籤加上對應的路徑，共 {tags} 個標籤（含空標籤與描述）。"),
-        format!("{bookmarks} 个书签加上对应的路径，共 {tags} 个标签（含空标签与描述）。"),
+        format!("{bookmarks} 個書籤加上對應的路徑，共 {tags} 個 tag（含空 tag 與描述）。"),
+        format!("{bookmarks} 个书签加上对应的路径，共 {tags} 个 tag（含空 tag 与描述）。"),
         format!(
             "{} get the matching paths, {} in all (empty tags and descriptions too).",
             en_bm(bookmarks),
@@ -340,8 +340,8 @@ pub fn link_folder_counts(bookmarks: usize, tags: usize) -> String {
 }
 pub fn source_kept() -> &'static str {
     pick!(
-        "原本的標籤和書籤都不變。",
-        "原本的标签和书签都不变。",
+        "原本的 tag 和書籤都不變。",
+        "原本的 tag 和书签都不变。",
         "The original tags and bookmarks stay as they are.",
         "元のタグとブックマークはそのままです。"
     )
@@ -350,19 +350,19 @@ pub fn take_out() -> &'static str {
     pick!("移除", "移除", "Remove", "外す")
 }
 
-/// "移動這個書籤的 2 個標籤？" / "移動 3 個書籤的 5 個標籤？"
+/// "移動這個書籤的 2 個 tag？" / "移動 3 個書籤的 5 個 tag？"
 pub fn move_within_title(bookmarks: usize, tags: usize) -> String {
     if bookmarks == 1 {
         pick!(
-            format!("移動這個書籤的 {tags} 個標籤？"),
-            format!("移动这个书签的 {tags} 个标签？"),
+            format!("移動這個書籤的 {tags} 個 tag？"),
+            format!("移动这个书签的 {tags} 个 tag？"),
             format!("Move this bookmark's {}?", en_tags(tags)),
             format!("このブックマークの {tags} 個のタグを移動しますか？"),
         )
     } else {
         pick!(
-            format!("移動 {bookmarks} 個書籤的 {tags} 個標籤？"),
-            format!("移动 {bookmarks} 个书签的 {tags} 个标签？"),
+            format!("移動 {bookmarks} 個書籤的 {tags} 個 tag？"),
+            format!("移动 {bookmarks} 个书签的 {tags} 个 tag？"),
             format!("Move {} on {}?", en_tags(tags), en_bm(bookmarks)),
             format!("{bookmarks} 件のブックマークの {tags} 個のタグを移動しますか？"),
         )
@@ -371,8 +371,8 @@ pub fn move_within_title(bookmarks: usize, tags: usize) -> String {
 
 pub fn move_within_line(to: &str) -> String {
     pick!(
-        format!("都換成 {to}；其他標籤保留。"),
-        format!("都换成 {to}；其他标签保留。"),
+        format!("都換成 {to}；其他 tag 保留。"),
+        format!("都换成 {to}；其他 tag 保留。"),
         format!("All become {to}; other tags stay."),
         format!("すべて {to} に置き換え、ほかのタグはそのままです。"),
     )
@@ -391,15 +391,15 @@ pub fn remove_within_title(root: &str, bookmarks: usize) -> String {
 pub fn remove_within_counts(tags: usize, to_inbox: usize) -> String {
     if to_inbox == 0 {
         pick!(
-            format!("共 {tags} 個標籤；其他標籤保留。"),
-            format!("共 {tags} 个标签；其他标签保留。"),
+            format!("共 {tags} 個 tag；其他 tag 保留。"),
+            format!("共 {tags} 个 tag；其他 tag 保留。"),
             format!("{} in all; other tags stay.", en_tags(tags)),
             format!("合計 {tags} 個のタグ。ほかのタグはそのままです。"),
         )
     } else {
         pick!(
-            format!("共 {tags} 個標籤；其中 {to_inbox} 個書籤沒有其他標籤，會回到收件匣。"),
-            format!("共 {tags} 个标签；其中 {to_inbox} 个书签没有其他标签，会回到收件箱。"),
+            format!("共 {tags} 個 tag；其中 {to_inbox} 個書籤沒有其他 tag，會回到收件匣。"),
+            format!("共 {tags} 个 tag；其中 {to_inbox} 个书签没有其他 tag，会回到收件箱。"),
             format!(
                 "{} in all; {}.",
                 en_tags(tags),
@@ -458,8 +458,8 @@ pub fn calls_note(op: &Op, requests: usize, catalog: usize, seconds: u64, large:
             format!("Raindrop へのリクエスト {requests} 回、約 {seconds} 秒"),
         ),
         (true, c) => pick!(
-            format!("Raindrop 呼叫 {requests} 次（書籤 {x}＋標籤目錄 {c}），約 {seconds} 秒"),
-            format!("Raindrop 调用 {requests} 次（书签 {x}＋标签目录 {c}），约 {seconds} 秒"),
+            format!("Raindrop 呼叫 {requests} 次（書籤 {x}＋tag 目錄 {c}），約 {seconds} 秒"),
+            format!("Raindrop 调用 {requests} 次（书签 {x}＋tag 目录 {c}），约 {seconds} 秒"),
             format!(
                 "{requests} Raindrop requests ({x} bookmarks + {c} tag catalog), about {seconds} s"
             ),
@@ -472,8 +472,8 @@ pub fn calls_note(op: &Op, requests: usize, catalog: usize, seconds: u64, large:
         (false, c) => {
             let v = verb(op);
             pick!(
-                format!("Raindrop 呼叫 {requests} 次：{v} {x} 次＋標籤目錄 {c} 次"),
-                format!("Raindrop 调用 {requests} 次：{v} {x} 次＋标签目录 {c} 次"),
+                format!("Raindrop 呼叫 {requests} 次：{v} {x} 次＋tag 目錄 {c} 次"),
+                format!("Raindrop 调用 {requests} 次：{v} {x} 次＋tag 目录 {c} 次"),
                 format!("{requests} Raindrop requests: {v} {x} + tag catalog {c}"),
                 format!("Raindrop へのリクエスト {requests} 回：{v} {x} 回＋タグ目録 {c} 回"),
             )
@@ -507,14 +507,14 @@ pub fn batch_title(op: &Op, bookmarks: usize) -> String {
     let n = bookmarks;
     match op {
         Op::AddTag { .. } => pick!(
-            format!("加標籤 {n} 個書籤？"),
-            format!("加标签 {n} 个书签？"),
+            format!("加 tag {n} 個書籤？"),
+            format!("加 tag {n} 个书签？"),
             format!("Add a tag to {}?", en_bm(n)),
             format!("{n} 件のブックマークにタグを追加しますか？"),
         ),
         Op::RemoveTag { .. } | Op::RemoveWithin { .. } => pick!(
-            format!("移除標籤 {n} 個書籤？"),
-            format!("移除标签 {n} 个书签？"),
+            format!("移除 tag {n} 個書籤？"),
+            format!("移除 tag {n} 个书签？"),
             format!("Remove a tag from {}?", en_bm(n)),
             format!("{n} 件のブックマークからタグを外しますか？"),
         ),
@@ -536,8 +536,17 @@ pub fn batch_title(op: &Op, bookmarks: usize) -> String {
     }
 }
 
+/// Chinese text goes on after `s` with a space when it ends in "tag": "加 tag 停在", "編輯書籤停在".
+fn spaced(s: &str) -> String {
+    let gap = match lang() {
+        Lang::ZhHant | Lang::ZhHans if s.ends_with("tag") => " ",
+        _ => "",
+    };
+    format!("{s}{gap}")
+}
+
 pub fn failed_title(op: &Op, at: usize) -> String {
-    let v = verb(op);
+    let v = spaced(verb(op));
     pick!(
         format!("{v}停在第 {at} 個"),
         format!("{v}停在第 {at} 个"),
@@ -604,8 +613,8 @@ fn done_phrase(op: &Op) -> String {
         Op::RemoveWithin { root, .. } => {
             let t = root.format();
             pick!(
-                format!("移除 {t} 底下的標籤"),
-                format!("移除 {t} 下的标签"),
+                format!("移除 {t} 底下的 tag"),
+                format!("移除 {t} 下的 tag"),
                 format!("lost the tags under {t}"),
                 format!("{t} 以下のタグを外す"),
             )
@@ -693,8 +702,8 @@ pub fn retry_rest(left: usize) -> String {
 
 pub fn catalog_lost_title() -> &'static str {
     pick!(
-        "標籤目錄不見了",
-        "标签目录不见了",
+        "tag 目錄不見了",
+        "tag 目录不见了",
         "The tag catalog is gone",
         "タグ目録が見つかりません"
     )
@@ -704,11 +713,11 @@ pub fn catalog_lost_body() -> [String; 2] {
     let t = CATALOG_TITLE;
     pick!(
         [
-            format!("「{t}」在 Raindrop 的垃圾桶裡，或已經刪除。空標籤與標籤描述都存在它裡面。"),
+            format!("「{t}」在 Raindrop 的垃圾桶裡，或已經刪除。空 tag 與 tag 描述都存在它裡面。"),
             "要用這個瀏覽器快取的副本重建嗎？".into(),
         ],
         [
-            format!("「{t}」在 Raindrop 的回收站里，或已经删除。空标签与标签描述都存在它里面。"),
+            format!("「{t}」在 Raindrop 的回收站里，或已经删除。空 tag 与 tag 描述都存在它里面。"),
             "要用这个浏览器缓存的副本重建吗？".into(),
         ],
         [
@@ -728,20 +737,20 @@ pub fn catalog_lost_body() -> [String; 2] {
 
 // ------------------------------------------------------------------ operations
 
-/// The verb of an operation, as in "加標籤停在第 19 個".
+/// The verb of an operation, as in "加 tag 停在第 19 個".
 pub fn verb(op: &Op) -> &'static str {
     match op {
-        Op::AddTag { .. } => pick!("加標籤", "加标签", "Add tag", "タグ追加"),
+        Op::AddTag { .. } => pick!("加 tag", "加 tag", "Add tag", "タグ追加"),
         Op::RemoveTag { .. } | Op::RemoveWithin { .. } => {
-            pick!("移除標籤", "移除标签", "Remove tag", "タグを外す")
+            pick!("移除 tag", "移除 tag", "Remove tag", "タグを外す")
         }
         Op::MoveTag { .. } | Op::MoveWithin { .. } => pick!("移動", "移动", "Move", "移動"),
-        Op::CreateTag { .. } => pick!("新增標籤", "新建标签", "New tag", "タグ作成"),
-        Op::Describe { .. } => pick!("標籤描述", "标签描述", "Tag description", "タグの説明"),
+        Op::CreateTag { .. } => pick!("新增 tag", "新建 tag", "New tag", "タグ作成"),
+        Op::Describe { .. } => pick!("tag 描述", "tag 描述", "Tag description", "タグの説明"),
         Op::Rename { .. } => pick!("重新命名", "重命名", "Rename", "名前変更"),
-        Op::Reparent { .. } => pick!("移動標籤", "移动标签", "Move tag", "タグ移動"),
-        Op::LinkFolder { .. } => pick!("連結標籤", "链接标签", "Link tag", "タグをリンク"),
-        Op::Merge { .. } => pick!("合併標籤", "合并标签", "Merge tags", "タグ統合"),
+        Op::Reparent { .. } => pick!("移動 tag", "移动 tag", "Move tag", "タグ移動"),
+        Op::LinkFolder { .. } => pick!("連結 tag", "链接 tag", "Link tag", "タグをリンク"),
+        Op::Merge { .. } => pick!("合併 tag", "合并 tag", "Merge tags", "タグ統合"),
         Op::SaveQuery { .. } => pick!("儲存查詢", "保存查询", "Save query", "検索を保存"),
         Op::RenameQuery { .. } => pick!(
             "重新命名查詢",
@@ -751,12 +760,12 @@ pub fn verb(op: &Op) -> &'static str {
         ),
         Op::DeleteQuery { .. } => pick!("刪除查詢", "删除查询", "Delete query", "検索を削除"),
         Op::CleanupEmpty => pick!(
-            "清除空標籤",
-            "清除空标签",
+            "清除空 tag",
+            "清除空 tag",
             "Clean up empty tags",
             "空のタグを削除"
         ),
-        Op::DeleteTag { .. } => pick!("刪除標籤", "删除标签", "Delete tag", "タグ削除"),
+        Op::DeleteTag { .. } => pick!("刪除 tag", "删除 tag", "Delete tag", "タグ削除"),
         Op::DeleteBookmarks { .. } => {
             pick!(
                 "刪除書籤",
@@ -777,7 +786,7 @@ pub fn verb(op: &Op) -> &'static str {
         Op::Group { ops } => match group(ops).kind {
             GroupKind::Move => pick!("移動", "移动", "Move", "移動"),
             GroupKind::Link => pick!("連結", "链接", "Link", "リンク"),
-            GroupKind::Delete => pick!("刪除標籤", "删除标签", "Delete tags", "タグ削除"),
+            GroupKind::Delete => pick!("刪除 tag", "删除 tag", "Delete tags", "タグ削除"),
         },
     }
 }
@@ -835,14 +844,14 @@ fn group(ops: &[Op]) -> Group {
     g
 }
 
-/// "3 個子標籤、2 個書籤" (D55).
+/// "3 個子 tag、2 個書籤" (D55).
 fn group_counts(g: &Group) -> String {
     let (f, b) = (g.folders, g.bookmarks);
     let parts: Vec<String> = [
         (f > 0).then(|| {
             pick!(
-                format!("{f} 個子標籤"),
-                format!("{f} 个子标签"),
+                format!("{f} 個子 tag"),
+                format!("{f} 个子 tag"),
                 en_n(f, "child tag", "child tags"),
                 format!("子タグ {f} 件")
             )
@@ -880,10 +889,10 @@ fn group_target(g: &Group) -> String {
     }
 }
 
-/// The label of a group (D55), as in "3 個子標籤、2 個書籤移到「工作」".
+/// The label of a group (D55), as in "3 個子 tag、2 個書籤移到「工作」".
 fn group_label(ops: &[Op]) -> String {
     let g = group(ops);
-    let (c, t, n) = (group_counts(&g), group_target(&g), g.folders);
+    let (c, t, n) = (spaced(&group_counts(&g)), group_target(&g), g.folders);
     match g.kind {
         GroupKind::Move => pick!(
             format!("{c}移到{t}"),
@@ -898,8 +907,8 @@ fn group_label(ops: &[Op]) -> String {
             format!("{c}を{t}にリンク")
         ),
         GroupKind::Delete => pick!(
-            format!("刪除 {n} 個標籤"),
-            format!("删除 {n} 个标签"),
+            format!("刪除 {n} 個 tag"),
+            format!("删除 {n} 个 tag"),
             format!("Delete {}", en_tags(n)),
             format!("タグ {n} 件を削除")
         ),
@@ -953,7 +962,7 @@ pub fn undo_not_latest() -> &'static str {
     )
 }
 
-/// An operation with its target, as in the batch progress "加標籤 閱讀/書：18 / 40".
+/// An operation with its target, as in the batch progress "加 tag 閱讀/書：18 / 40".
 pub fn label(op: &Op) -> String {
     let v = verb(op);
     match op {
@@ -1045,7 +1054,7 @@ pub fn done(op: &Op, edit: &Edit) -> String {
     match op {
         Op::Group { ops } => {
             let g = group(ops);
-            let (c, t, k) = (group_counts(&g), group_target(&g), g.folders);
+            let (c, t, k) = (spaced(&group_counts(&g)), group_target(&g), g.folders);
             match g.kind {
                 GroupKind::Move => pick!(
                     format!("{c}已移到{t}"),
@@ -1060,8 +1069,8 @@ pub fn done(op: &Op, edit: &Edit) -> String {
                     format!("{c}を{t}にリンクしました"),
                 ),
                 GroupKind::Delete => pick!(
-                    format!("已刪除 {k} 個標籤{back}"),
-                    format!("已删除 {k} 个标签{back}"),
+                    format!("已刪除 {k} 個 tag{back}"),
+                    format!("已删除 {k} 个 tag{back}"),
                     format!("Deleted {}{back}", en_tags(k)),
                     format!("タグ {k} 件を削除しました{back}"),
                 ),
@@ -1093,8 +1102,8 @@ pub fn done(op: &Op, edit: &Edit) -> String {
         Op::RemoveWithin { root, .. } => {
             let t = root.format();
             pick!(
-                format!("{n} 個書籤移除「{t}」底下的標籤{back}"),
-                format!("{n} 个书签移除「{t}」下的标签{back}"),
+                format!("{n} 個書籤移除「{t}」底下的 tag{back}"),
+                format!("{n} 个书签移除「{t}」下的 tag{back}"),
                 format!("Removed the tags under “{t}” from {}{back}", en_bm(n)),
                 format!("{n} 件のブックマークから「{t}」以下のタグを外しました{back}"),
             )
@@ -1111,8 +1120,8 @@ pub fn done(op: &Op, edit: &Edit) -> String {
         Op::CreateTag { tag, .. } => {
             let t = tag.format();
             pick!(
-                format!("已新增標籤「{t}」"),
-                format!("已新建标签「{t}」"),
+                format!("已新增 tag「{t}」"),
+                format!("已新建 tag「{t}」"),
                 format!("Created tag “{t}”"),
                 format!("タグ「{t}」を作成しました"),
             )
@@ -1179,8 +1188,8 @@ pub fn done(op: &Op, edit: &Edit) -> String {
         Op::DeleteTag { tag } => {
             let t = tag.format();
             pick!(
-                format!("已刪除標籤「{t}」{back}"),
-                format!("已删除标签「{t}」{back}"),
+                format!("已刪除 tag「{t}」{back}"),
+                format!("已删除 tag「{t}」{back}"),
                 format!("Deleted tag “{t}”{back}"),
                 format!("タグ「{t}」を削除しました{back}"),
             )
@@ -1212,8 +1221,8 @@ pub fn done(op: &Op, edit: &Edit) -> String {
         Op::CleanupEmpty => {
             let k = edit.tags_removed;
             pick!(
-                format!("已清除 {k} 個空標籤"),
-                format!("已清除 {k} 个空标签"),
+                format!("已清除 {k} 個空 tag"),
+                format!("已清除 {k} 个空 tag"),
                 format!("Cleaned up {}", en_n(k, "empty tag", "empty tags")),
                 format!("空のタグ {k} 件を削除しました"),
             )
@@ -1306,8 +1315,8 @@ pub fn refusal(r: &Refusal) -> String {
     match r {
         Refusal::BadPath { error, segment } => match error {
             PathErrorKind::Empty => pick!(
-                "標籤不能是空的。",
-                "标签不能是空的。",
+                "tag 不能是空的。",
+                "tag 不能是空的。",
                 "A tag can't be empty.",
                 "タグを空にはできません。",
             )
@@ -1376,8 +1385,8 @@ pub fn refusal(r: &Refusal) -> String {
             }
         }
         Refusal::NothingEmpty => pick!(
-            "沒有空標籤。",
-            "没有空标签。",
+            "沒有空 tag。",
+            "没有空 tag。",
             "There are no empty tags.",
             "空のタグはありません。",
         )
@@ -1423,26 +1432,26 @@ pub fn refusal(r: &Refusal) -> String {
         )
         .into(),
         Refusal::NoSuchTag { tag } => pick!(
-            format!("找不到標籤 {tag}。"),
-            format!("找不到标签 {tag}。"),
+            format!("找不到 tag {tag}。"),
+            format!("找不到 tag {tag}。"),
             format!("Tag {tag} not found."),
             format!("タグ {tag} が見つかりません。"),
         ),
         Refusal::TagExists { tag } => pick!(
-            format!("標籤 {tag} 已經存在。"),
-            format!("标签 {tag} 已经存在。"),
+            format!("tag {tag} 已經存在。"),
+            format!("tag {tag} 已经存在。"),
             format!("Tag {tag} already exists."),
             format!("タグ {tag} はすでに存在します。"),
         ),
         Refusal::NotTagged { tag, did_you_mean } if did_you_mean.is_empty() => pick!(
-            format!("書籤沒有標籤 {tag}。"),
-            format!("书签没有标签 {tag}。"),
+            format!("書籤沒有 tag {tag}。"),
+            format!("书签没有 tag {tag}。"),
             format!("The bookmark doesn't have tag {tag}."),
             format!("ブックマークにタグ {tag} はありません。"),
         ),
         Refusal::NotTagged { tag, did_you_mean } => pick!(
-            format!("書籤沒有標籤 {tag}；它有的是 {}（大小寫不同）。", did_you_mean.join("、")),
-            format!("书签没有标签 {tag}；它有的是 {}（大小写不同）。", did_you_mean.join("、")),
+            format!("書籤沒有 tag {tag}；它有的是 {}（大小寫不同）。", did_you_mean.join("、")),
+            format!("书签没有 tag {tag}；它有的是 {}（大小写不同）。", did_you_mean.join("、")),
             format!(
                 "The bookmark doesn't have tag {tag}; it has {} (different case).",
                 did_you_mean.join(", ")
@@ -1453,14 +1462,14 @@ pub fn refusal(r: &Refusal) -> String {
             ),
         ),
         Refusal::IntoItself { from, into } => pick!(
-            format!("不能把 {from} 放進它自己或它的子標籤 {into}。"),
-            format!("不能把 {from} 放进它自己或它的子标签 {into}。"),
+            format!("不能把 {from} 放進它自己或它的子 tag {into}。"),
+            format!("不能把 {from} 放进它自己或它的子 tag {into}。"),
             format!("Can't put {from} into itself or its child tag {into}."),
             format!("{from} をそれ自身や子タグ {into} の中には入れられません。"),
         ),
         Refusal::CatalogFull { len } => pick!(
-            format!("標籤目錄放不下：改完需要 {len} 字元，上限 {CATALOG_LIMIT}。"),
-            format!("标签目录放不下：改完需要 {len} 字符，上限 {CATALOG_LIMIT}。"),
+            format!("tag 目錄放不下：改完需要 {len} 字元，上限 {CATALOG_LIMIT}。"),
+            format!("tag 目录放不下：改完需要 {len} 字符，上限 {CATALOG_LIMIT}。"),
             format!("The tag catalog is full: this change needs {len} characters, the limit is {CATALOG_LIMIT}."),
             format!("タグ目録に収まりません：変更後は {len} 文字必要で、上限は {CATALOG_LIMIT} 文字です。"),
         ),
@@ -1542,15 +1551,15 @@ pub fn sync_error(e: &SyncError) -> String {
         )
         .into(),
         SyncError::CatalogLost => pick!(
-            "標籤目錄不見了（在垃圾桶或已刪除）。確認後才會用這台的快取重建。",
-            "标签目录不见了（在回收站或已删除）。确认后才会用这台的缓存重建。",
+            "tag 目錄不見了（在垃圾桶或已刪除）。確認後才會用這台的快取重建。",
+            "tag 目录不见了（在回收站或已删除）。确认后才会用这台的缓存重建。",
             "The tag catalog is gone (in the Trash or deleted). It is rebuilt from this device's cache only after you confirm.",
             "タグ目録が見つかりません（ゴミ箱にあるか削除済み）。確認後にのみ、この端末のキャッシュから再作成します。",
         )
         .into(),
         SyncError::CatalogUnreadable { detail } => pick!(
-            format!("標籤目錄的內容看不懂：{detail}"),
-            format!("标签目录的内容看不懂：{detail}"),
+            format!("tag 目錄的內容看不懂：{detail}"),
+            format!("tag 目录的内容看不懂：{detail}"),
             format!("Can't read the tag catalog: {detail}"),
             format!("タグ目録の内容を読み取れません：{detail}"),
         ),
@@ -1592,8 +1601,8 @@ pub fn persist_failed(message: &str) -> String {
 pub fn check(c: Check, max_depth: usize) -> String {
     match c {
         Check::SingleMember => pick!(
-            "只有一個書籤的葉標籤",
-            "只有一个书签的叶标签",
+            "只有一個書籤的葉 tag",
+            "只有一个书签的叶 tag",
             "Leaf tags with one bookmark",
             "ブックマークが 1 件だけの末端タグ",
         )
@@ -1622,10 +1631,10 @@ pub fn check(c: Check, max_depth: usize) -> String {
         )
         .into(),
         Check::DuplicateUrl => pick!("重複網址", "重复网址", "Duplicate URLs", "重複 URL").into(),
-        Check::EmptyTag => pick!("空標籤", "空标签", "Empty tags", "空のタグ").into(),
+        Check::EmptyTag => pick!("空 tag", "空 tag", "Empty tags", "空のタグ").into(),
         Check::PrefixTag => pick!(
-            "前綴與子標籤並存",
-            "前缀与子标签并存",
+            "前綴與子 tag 並存",
+            "前缀与子 tag 并存",
             "Parent and child tag together",
             "親タグと子タグの併用",
         )
@@ -1661,7 +1670,7 @@ pub fn offer(o: &crate::health::Offer) -> String {
         Offer::Merge { .. } => pick!("合併…", "合并…", "Merge…", "統合…").into(),
         Offer::Move { .. } => pick!("移動…", "移动…", "Move…", "移動…").into(),
         Offer::DeleteTag { .. } => {
-            pick!("刪除標籤…", "删除标签…", "Delete tag…", "タグを削除…").into()
+            pick!("刪除 tag…", "删除 tag…", "Delete tag…", "タグを削除…").into()
         }
         Offer::RemoveTag { tag, .. } => {
             let t = tag.format();
@@ -1762,8 +1771,8 @@ mod tests {
         assert_eq!(status_rate_limited(12), "Raindrop 限流 · 12 秒後繼續");
         let tag = crate::path::TagPath::parse("閱讀/書").unwrap();
         let add = Op::AddTag { ids: vec![], tag };
-        assert_eq!(progress(&add, 18, 40), "加標籤 閱讀/書：18 / 40");
-        assert_eq!(failed_title(&add, 19), "加標籤停在第 19 個");
+        assert_eq!(progress(&add, 18, 40), "加 tag 閱讀/書：18 / 40");
+        assert_eq!(failed_title(&add, 19), "加 tag 停在第 19 個");
         let mv = Op::MoveTag {
             ids: vec![],
             from: None,
@@ -1772,19 +1781,19 @@ mod tests {
         assert_eq!(batch_title(&mv, 34), "移動 34 個書籤？");
         assert_eq!(
             calls_note(&mv, 36, 2, 20, true),
-            "Raindrop 呼叫 36 次（書籤 34＋標籤目錄 2），約 20 秒"
+            "Raindrop 呼叫 36 次（書籤 34＋tag 目錄 2），約 20 秒"
         );
         let del = Op::DeleteTag {
             tag: crate::path::TagPath::parse("開發/rust").unwrap(),
         };
         assert_eq!(
             calls_note(&del, 3, 2, 5, false),
-            "Raindrop 呼叫 3 次：刪除標籤 1 次＋標籤目錄 2 次"
+            "Raindrop 呼叫 3 次：刪除 tag 1 次＋tag 目錄 2 次"
         );
-        assert_eq!(delete_tag_title("開發/rust"), "刪除標籤 開發/rust？");
+        assert_eq!(delete_tag_title("開發/rust"), "刪除 tag 開發/rust？");
         assert_eq!(
             delete_tag_counts(128, 9),
-            "128 個書籤會移除這些標籤；其中 9 個沒有其他標籤，會回到收件匣。"
+            "128 個書籤會移除這些 tag；其中 9 個沒有其他 tag，會回到收件匣。"
         );
         assert_eq!(check(Check::OverDeep, 4), "路徑過深（上限 4）");
     }

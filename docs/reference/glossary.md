@@ -10,7 +10,7 @@ Terms for this repo's own domain vocabulary.
 | **Tag** | One position in the tree: every prefix of a **Path tag** (`dev`, `dev/web`, `dev/web/rust`), including ancestors no **Bookmark** carries directly. _Avoid_: folder, node |
 | **Keyword** | One segment name (`web`), wherever it appears in the tree; picked ones filter the list in three groups, 必須, 任一 and 排除. _Avoid_: label |
 | **Root** | The top of the tree, over every **Tag**: the place the desktop shows when no tag is picked. Its count is every **Bookmark**, untagged ones too. Not a **Tag**: it has no menu and is never stored. UI root |
-| **Child tag** | A **Tag** one level below another (`dev/web` under `dev`); UI 子標籤. _Avoid_: subfolder, child node |
+| **Child tag** | A **Tag** one level below another (`dev/web` under `dev`); UI 子 tag. _Avoid_: subfolder, child node |
 | **Folder row** | A list row standing for a **Child tag** of the shown **Tag** under 只列這層 (D42); it can be picked, multi-selected and dragged like a bookmark row. UI 資料夾列. Not a side-tree tag row |
 | **Empty tag** | A **Tag** with no **Bookmark** under it, kept because it is listed in the **Tag catalog** |
 | **Tag catalog** | The client's record of declared **Tags** and their descriptions; it is what keeps an **Empty tag** alive. _Avoid_: meta raindrop (that is how the Raindrop backend stores it) |
@@ -29,9 +29,9 @@ One UI word per operation, in every menu, hint, toast and dialog (D60).
 | Term | UI | Meaning |
 |---|---|---|
 | **Move** | 移動到… | Replace the shown **Tag** with the target; a **Child tag** moves with its subtree |
-| **Add tag** | 加標籤… | Give **Bookmarks** another **Tag** and keep theirs; T, ⌘C ⌘V and a ⇧-drop of bookmarks. _Avoid_: link (for bookmarks) |
+| **Add tag** | 加 tag… | Give **Bookmarks** another **Tag** and keep theirs; T, ⌘C ⌘V and a ⇧-drop of bookmarks. _Avoid_: link (for bookmarks) |
 | **Link** | 連結到… | Give a **Tag** or **Child tag** a second place: its bookmarks gain the matching paths under the target; the original stays. Bookmarks are never "linked" |
-| **Remove** | 移除 | Take the shown **Tag** (in 含子標籤, the tags inside it) off **Bookmarks**; never deletes; Del. _Avoid_: 拿掉, 去掉 |
+| **Remove** | 移除 | Take the shown **Tag** (in 含子 tag, the tags inside it) off **Bookmarks**; never deletes; Del. _Avoid_: 拿掉, 去掉 |
 | **Delete** | 刪除 | Send **Bookmarks** to the Raindrop trash (⌘⌫), or delete a **Tag** with its subtree from every bookmark |
 | **Rename** | 重新命名 | Change a **Tag**'s last segment; its child tags follow. _Avoid_: 改名 |
 | **Describe** | 描述 | Set a **Tag**'s description in the **Tag catalog**. _Avoid_: 說明 |

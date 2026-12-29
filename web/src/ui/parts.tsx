@@ -350,7 +350,7 @@ export function NavItem(props: { icon: IconName; label: string; count?: number; 
   );
 }
 
-/// A segmented switch, one option active (button.tsx): the tree's 只列這層 / 含子標籤 switch
+/// A segmented switch, one option active (button.tsx): the tree's 只列這層 / 含子 tag switch
 /// (view.subtree-mode). Each option is a button carrying `act` and its own key.
 /// Opens the sort menu (page 29). With `label` it names the order in use; without, any order but
 /// the default is in the accent colour. On the phone (page 37) it is a 44px icon, disabled when there
@@ -377,11 +377,11 @@ export function SortButton(props: { sort: Sort; label?: boolean; phone?: boolean
 
 export function Segmented(props: { options: { key: string; label: string }[]; active: string; act: string }): Markup {
   return (
-    <div class="flex shrink-0 rounded-control bg-hover p-0.5 text-caption font-medium">
+    <div class="grid shrink-0 auto-cols-fr grid-flow-col rounded-control bg-hover p-0.5 text-caption font-medium">
       {props.options.map((o) => (
         <button
           type="button"
-          class={`flex-1 rounded-control px-2 py-0.5 text-center ${
+          class={`whitespace-nowrap rounded-control px-2 py-0.5 text-center ${
             o.key === props.active ? "bg-canvas text-text shadow-frame" : "text-muted hover:text-text"
           }`}
           aria-pressed={o.key === props.active ? "true" : "false"}

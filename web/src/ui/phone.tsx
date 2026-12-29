@@ -219,14 +219,14 @@ export function PhoneCheckbox(props: { checked: boolean }): Markup {
 }
 
 /// The search screen's list / tree / keyword switch (pages 30, 35), and a tag level's
-/// 只列這層 / 含子標籤 switch (`act` "subtree").
+/// 只列這層 / 含子 tag switch (`act` "subtree").
 export function PhoneSegments(props: { options: { key: string; label: string }[]; active: string; act?: string }): Markup {
   return (
-    <div class="flex shrink-0 rounded-control bg-hover p-0.5 text-phone-caption font-medium">
+    <div class="grid shrink-0 auto-cols-fr grid-flow-col rounded-control bg-hover p-0.5 text-phone-caption font-medium">
       {props.options.map((o) => (
         <button
           type="button"
-          class={`flex-1 rounded-control px-2.5 py-1 text-center ${
+          class={`whitespace-nowrap rounded-control px-2.5 py-1 text-center ${
             props.active === o.key ? "bg-canvas text-text shadow-frame" : "text-muted"
           }`}
           data-act={props.act ?? "search_as"}
@@ -277,7 +277,7 @@ export function PhoneMenu(props: { items: PhoneMenuItem[]; title: string; top: n
   );
 }
 
-/// The tag picker as a bottom sheet (page 31 移動到…, page 32 加標籤): cancel, title, confirm, the
+/// The tag picker as a bottom sheet (page 31 移動到…, page 32 加 tag): cancel, title, confirm, the
 /// target line, one input (17px, so iOS does not zoom); the chips and options are regions the host
 /// fills, so typing never replaces the input.
 export function PhonePickerSheet(

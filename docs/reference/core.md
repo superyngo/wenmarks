@@ -150,7 +150,7 @@ bookmarks are left to the Inbox count.
 | `OverDeep` | Leaf tags deeper than the limit (`DEFAULT_MAX_DEPTH` 4, a setting) | `Move` (移動…) |
 | `KeywordReuse` | One keyword (case-folded) at more than one place, a root counting as a place: `status` beside `topic/status` (`path.facet-roots`), `閱讀/待讀` beside `開發/待讀`; parents compare case-folded, so case variants are one place; one finding per keyword listing every path | `View` of the keyword (檢視) |
 | `DuplicateUrl` | Links equal after `normalize_url`: `http` = `https`, host case folded, trailing slash dropped, query kept | `View` of the bookmarks |
-| `EmptyTag` | Tags with no bookmark | `DeleteTag` (刪除標籤…) |
+| `EmptyTag` | Tags with no bookmark | `DeleteTag` (刪除 tag…) |
 | `PrefixTag` | A tag kept on a bookmark beside a deeper tag under it | `RemoveTag` from those bookmarks (移除 …) |
 | `CaseVariant` | Paths equal after case folding | `Merge` |
 | `BadName` | A tag whose own segment breaks `path.valid` (`-舊`, `*`, a control character), or is not normalized (not NFC, edge spaces) | `Rename` with the `problem` (重新命名…), or `Normalize` to the normalized name (轉成 NFC… / 去掉空白…), which runs `Rename` and so merges into a tag already spelled so |
@@ -286,7 +286,7 @@ milliseconds) on the intents that need it.
 | `ShowKeywords` | The phone's search tab; the desktop shows its filters in `Mode::Tree`, the root for no tag (ADR 0008) |
 | `SetKeyword { name, mark }`, `DropTerm { term }` | Rewrite the query with `query::set_keyword` and `drop_term` |
 | `SetText { text, exact }`, `ClearFilters` | The text search; clearing it and the keywords |
-| `SetSubtree { on }` | The 只列這層 / 含子標籤 switch; `list` is then the subtree of the shown tag, with each entry's relative paths in `under`, or every bookmark at the root |
+| `SetSubtree { on }` | The 只列這層 / 含子 tag switch; `list` is then the subtree of the shown tag, with each entry's relative paths in `under`, or every bookmark at the root |
 | `Locale { languages }` | `navigator.languages`, for 跟瀏覽器; kept across sign-out |
 
 | Effect | Host does |
@@ -455,7 +455,7 @@ Writes (M3):
   the Inbox shows the checkbox. An operation acts on the checked rows, else the cursor row. A new
   list clears the checks, and a row that leaves the list leaves them. When the cursor row leaves
   (tagged out of the Inbox), the cursor takes the row now at its index.
-- The tag picker (T, ＋ 加標籤, 加標籤) floats by the last target row: completions from
+- The tag picker (T, ＋ 加 tag, 加 tag) floats by the last target row: completions from
   `complete`, a 建立「…」 row for a new path, Tab keeps a chip, Enter adds every chip plus the
   highlighted row, each as one `add_tag`. Its frame is drawn once and only the chips and options
   regions change, so typing never replaces the input and an input method keeps composing.
@@ -488,10 +488,10 @@ Writes (M3):
 - Dialogs, the popup and the toasts are three regions, so a toast or a batch step never redraws an
   input.
 - The detail panel's chips remove a tag from the cursor row (`remove_tag`); with two or more
-  checked rows it shows the selection summary with 加標籤 and 刪除.
+  checked rows it shows the selection summary with 加 tag and 刪除.
 - The tag menu (page 23) opens on right-click, ⇧F10 or the context-menu key: 重新命名… (F2) and
   描述… ask in a one-field dialog; 移動到… and 合併到… use the picker to choose one existing tag
-  (never the tag or one below it; 移動到… offers 最上層); 刪除標籤… (⌫) goes to the core's
+  (never the tag or one below it; 移動到… offers 最上層); 刪除 tag… (⌫) goes to the core's
   confirmation.
 - ⌘Z / ⇧⌘Z dispatch `Undo` / `Redo` unless focus is in a text field, which keeps its own undo; a
   toast's 復原 / 重做 button dispatches them with its record and stays 8 s instead of 4 (D46).
@@ -524,7 +524,7 @@ Writes (M3):
   Unsorted). The URL's duplicates show as it is typed and the button becomes 仍要新增; Enter in
   URL or title runs `create_bookmark`. A link the host's `safeLink` rejects keeps the form open
   with what was typed while the core's refusal toasts.
-- Empty tags (page 23): the tag menu's 新增子標籤… and the ＋ beside the Tag tree heading ask
+- Empty tags (page 23): the tag menu's 新增子 tag… and the ＋ beside the Tag tree heading ask
   for a name (a path; `/` makes levels) and run `create_tag` under the tag or at the top level.
 - Tag names (page 27, spec §8.9): the create and rename dialogs ask `tag_refusal` before they
   close; a refused name keeps the dialog with what was typed, the field framed in danger and the
@@ -548,15 +548,15 @@ Writes (M3):
   `toggleLevel()` folds. `keywordRows()` in `render.tsx` gives the rows for drawing and for the
   keys. On a heading the cursor is `Ui.level` with `Ui.keyword` null, so no keyword key acts;
   `draw()` moves the cursor there when its keyword comes into a folded level.
-- Subtree mode (pages 12, 26): the list header's 只列這層 / 含子標籤 switch runs
+- Subtree mode (pages 12, 26): the list header's 只列這層 / 含子 tag switch runs
   `set_subtree`; indirect rows are dimmed with `↳` and their `under` paths. In subtree mode, Cut and
   Paste, drag and the picker's move send `move_within`, and Del in the list sends `remove_within`
-  (移除標籤) instead of deleting bookmarks.
+  (移除 tag) instead of deleting bookmarks.
 
 Phone (M4, pages 11, 30–34, 43): at 700 px wide or less the host mounts the phone page instead
 (`matchMedia`, swapped live on resize; listeners sit on the document so they survive the swap) and
 draws it through `phone.tsx` from the same snapshot and `Ui`:
-- A bottom tab bar (標籤, 收件匣 with its count, 搜尋, 健康, 設定). The tab follows the core's mode,
+- A bottom tab bar (tag, 收件匣 with its count, 搜尋, 健康, 設定). The tab follows the core's mode,
   except a drilled tag level, which stays with the tab it was opened from (`Ui.phoneTab`).
 - While a text search is on, a row over the list names it, with an × (D134).
 - The tree is a drill-down: a tag row runs `show_tree` and keeps the tag open (`toggle_open`), so
@@ -578,19 +578,19 @@ draws it through `phone.tsx` from the same snapshot and `Ui`:
   same; a link keeps the browser's own menu. A tap outside only closes the menu. Offline every row
   shows disabled.
 - The tag menu: 重新命名…, 移動到… (`reparent`), 連結到… (`add_tag` on the tag's `members`),
-  合併到…, 描述…, 新增子標籤…, 刪除標籤…. The bookmark menu at a tag level: 移動到… (`move_tag`
-  off that tag), 連結到… (`add_tag`), 移除「tag」 (`remove_tag`), 刪除書籤…; elsewhere 加標籤… and
+  合併到…, 描述…, 新增子 tag…, 刪除 tag…. The bookmark menu at a tag level: 移動到… (`move_tag`
+  off that tag), 連結到… (`add_tag`), 移除「tag」 (`remove_tag`), 刪除書籤…; elsewhere 加 tag… and
   刪除書籤…. Cut, Copy and Paste are not on the phone.
-- A tag level's bookmark section has the 只列這層 / 含子標籤 switch (page 35); in subtree mode the
+- A tag level's bookmark section has the 只列這層 / 含子 tag switch (page 35); in subtree mode the
   menu's 移動到… and 移除 send `move_within` and `remove_within`.
 - The tag picker is a bottom sheet on the phone (取消, title, the confirm button; 17 px input),
   modes `retag` and `copytag` beside the desktop's: one target, a new path allowed, never the tag
   itself. Health offers that pick a target open the same sheet.
 - Inbox select mode (pages 11, 32): 選取 shows the checkboxes and a tap checks a row; the tab bar
-  becomes 已選 N 個 · 加標籤, whose sheet adds the tag to every checked row. Applying, 完成, leaving
+  becomes 已選 N 個 · 加 tag, whose sheet adds the tag to every checked row. Applying, 完成, leaving
   the tab or an empty Inbox ends the mode.
 - The bookmark menu's 編輯… opens the edit sheet (page 32): title, URL and note save with 儲存
-  (`edit_bookmark`; a refusal keeps the sheet and what was typed), chips and 加標籤 run at once,
+  (`edit_bookmark`; a refusal keeps the sheet and what was typed), chips and 加 tag run at once,
   the excerpt only shows, 刪除書籤… sits apart at the bottom. The sheet keeps its bookmark from the
   core (`bookmarks`), so it stays when the bookmark leaves the list; it closes when the layout
   turns desktop. The nav bar's ＋ opens the add form as a sheet, its tags through the picker sheet.

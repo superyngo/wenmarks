@@ -756,7 +756,7 @@ browserTest("place, keywords and text stack, each clears alone, and the switch d
   // Both switches are kept.
   await p.load();
   await p.ready();
-  expect(await p.eval(() => [...document.querySelectorAll<HTMLElement>("[aria-pressed=true]")].map((e) => e.innerText))).toEqual(["精確", "含子標籤"]);
+  expect(await p.eval(() => [...document.querySelectorAll<HTMLElement>("[aria-pressed=true]")].map((e) => e.innerText))).toEqual(["精確", "含子 tag"]);
   expect(await p.filters()).toBe('""');
 });
 
@@ -1011,3 +1011,23 @@ browserTest("a text search is shown and cleared after the window is narrowed to 
   expect(await p.filters()).toBe('rust ""');
   expect(await path(p)).toBe("");
 });
+
+for (const phone of [false, true]) {
+  browserTest("every half of a switch is one line, in every language", { engines: ["chrome", "webkit"], phone }, async (p) => {
+    await p.ready();
+    if (phone) await p.click('[data-act=drill][data-arg="開發"]');
+    for (const lang of ["zh-TW", "zh-CN", "en", "ja"]) {
+      await p.eval((l) => {
+        Object.defineProperty(navigator, "languages", { value: [l], configurable: true });
+        dispatchEvent(new Event("languagechange"));
+      }, lang);
+      await p.see(list(true));
+      const lines = await p.eval(() => [...document.querySelectorAll<HTMLElement>("[data-act=subtree], [data-act=exact]")].map((b) => {
+        const text = document.createRange();
+        text.selectNodeContents(b);
+        return b.scrollWidth <= b.clientWidth ? text.getClientRects().length : -1;
+      }));
+      expect(lines).toEqual(phone ? [1, 1] : [1, 1, 1, 1]);
+    }
+  });
+}

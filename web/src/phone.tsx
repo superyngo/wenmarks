@@ -193,7 +193,7 @@ export function segments(snap: Snapshot, ui: R.Ui): Markup | "" {
   );
 }
 
-/// Saved queries: after the tags on the 標籤 tab, after the keywords on the 搜尋 tab (D76). A second
+/// Saved queries: after the tags on the tag tab, after the keywords on the 搜尋 tab (D76). A second
 /// line names the missing tags of one (D115).
 function savedRows(snap: Snapshot): Markup {
   if (snap.saved.length === 0) return <></>;
@@ -856,7 +856,7 @@ function confirm(d: ConfirmEffect): Markup {
   );
 }
 
-/// The edit sheet (page 32): title, URL, tags (each chip and 加標籤 runs at once, as the desktop
+/// The edit sheet (page 32): title, URL, tags (each chip and 加 tag runs at once, as the desktop
 /// detail panel does), note, the excerpt shown only, and delete at the bottom, apart from 儲存.
 function editSheet(snap: Snapshot, d: Extract<R.HostDialog, { host: "edit" }>): Markup {
   const b = d.bookmark;

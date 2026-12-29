@@ -197,8 +197,8 @@ test("first pull, Inbox triage, rename, delete tag", () => {
   h.run({ op: "delete_tag", tag: "reading" });
   const dialog = h.confirms.pop();
   if (dialog === undefined) throw new Error("no dialog");
-  expect(dialog.title).toBe("刪除標籤 reading？");
-  expect(dialog.lines[1]).toBe("20 個書籤會移除這些標籤；其中 10 個沒有其他標籤，會回到收件匣。");
+  expect(dialog.title).toBe("刪除 tag reading？");
+  expect(dialog.lines[1]).toBe("20 個書籤會移除這些 tag；其中 10 個沒有其他 tag，會回到收件匣。");
   snap = h.send({ intent: "confirmed", now: h.srv.clock, id: dialog.id });
   expect(snap.inbox_count).toBe(10);
   expect(paths(snap)).not.toContain("reading");
@@ -206,13 +206,13 @@ test("first pull, Inbox triage, rename, delete tag", () => {
   expect(h.toasts).toEqual([
     "10 個書籤加上「read/later」，已離開收件匣",
     "「read」已重新命名為「reading」",
-    "已刪除標籤「reading」，10 個回到收件匣",
+    "已刪除 tag「reading」，10 個回到收件匣",
   ]);
   h.toasts.length = 0;
 
   // A refusal comes back as a zh-TW toast.
   h.run({ op: "rename", tag: "nope", name: "x" });
-  expect(h.toasts).toEqual(["找不到標籤 nope。"]);
+  expect(h.toasts).toEqual(["找不到 tag nope。"]);
 
   // Nothing on the wire carries a token: the host adds it to requests itself.
   for (const w of h.wire) expect(w.toLowerCase()).not.toMatch(/authorization|bearer|"token"/);
