@@ -21,10 +21,10 @@ Two places are already read:
 Secrets stay out of both (`conduct.no-secrets`). These files are on one machine and git does not back them up.
 
 Not tested: the lasting case rests on one file, placed so on 2026-12-29, and no later agent is known to have
-found it yet; the short-lived case has no example.
+found it yet; the short-lived case is how the skill repo itself, public too, already uses its inbox.
 
-- Sent (2026-12-29) → repo-guides: add both cases to procedures §Route a finding, and `service-inbox/` as optional in
-  the `dev` layout.
+- Absorbed (2026-12-29): `repo-guides` 5.11.0 procedures §Route a finding, `docs.service-inbox`, `docs.host-index`,
+  and the `dev` layout.
 
 ## Cases
 
