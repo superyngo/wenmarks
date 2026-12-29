@@ -8,6 +8,7 @@ belong to `wens-dev-principles` rather than `taganize-design`.
 Status per lesson: **Observed** (the problem was met, the lesson is not yet applied here),
 **Applied** (wenmarks follows it, with the BACKLOG item that did it). Each lesson's
 **Absorbed** line names where the skills took it in (lessons 1–14, 2026-12-21; lessons 15–21, 2026-12-23).
+Lessons 22–24 are sent and wait for triage.
 The **Proposed** lines of 15–21 keep what was suggested before that.
 Lessons about any client, not only a tag organizer, are in
 [local-first-client.md](local-first-client.md).
@@ -366,6 +367,52 @@ Too little time has passed to say whether anything declined is missed.
 - wenmarks: BACKLOG D62; the MVP spec's rule coverage records each.
 - Absorbed (2026-12-23): `taganize-design` 2.3.0 `references/interface.md` §Field evidence.
 
+### 22. The tree and the keywords are filters that stack in one view
+
+Applied (D134, [ADR 0008](../adr/0008-one-view-with-stacked-filters.md)). wenmarks followed `view.primary`
+(MUST) with two views to switch between, the Tag tree and the keywords. After about 12 days of use the owner
+found the switch not intuitive, and both layouts were rebuilt as one view (`a097f4c` desktop, `b5f6f94`
+phone). What the one view needed:
+
+- The list is what matches the place, the keywords, the text and the collection together.
+- Keywords fall in three groups (must, any, exclude), not a chain of and, or and not.
+- The counts of each part take in the other filters but not its own selection, and the selected place stays
+  shown at 0.
+- The box takes plain text; picked keywords are chips. A tag chip on a resource always opens its place.
+- A saved query keeps every part in force, place and text included. `view.saved-query` stores only the query
+  text (`025c447`).
+
+Not tested: one owner, and the view went live on 2026-12-29, so there is no long use yet. The price is that
+fragments and a second OR group can no longer be typed.
+
+- Sent (2026-12-29) → taganize-design: correct `view.primary` (one view, tree and keywords as stacked filters) and
+  `view.saved-query` (keeps every part); `references/interface.md` and the query reference follow.
+
+### 23. Under direct listing, a filter says how many matches lie below
+
+Applied (D134, `a097f4c`). With only direct members listed (`view.leaf-placement`), a text search at root lists
+no bookmark while matches sit below, and it looks like no result. The agent proposed switching to the subtree
+by itself; the owner refused, since a mode should not change unasked. A line over the list now gives the
+subtree total with a button that lists all of it, and only the user changes the switch.
+
+Not tested: how it holds up over long use; one owner.
+
+- Sent (2026-12-29) → taganize-design: add the line and "never switch by itself" to `view.leaf-placement` /
+  `view.subtree-mode`.
+
+### 24. Interface code never splits or rejoins a path by `/`
+
+Applied (D136 `c97caa0`, D137 `2b3da71`). The core escaped `/` in a name correctly, yet with a tag named `I/O`
+the interface failed in three places: the breadcrumb opened another tag and took drops there, the 移除 button
+showed half the name, and a top-level tag could be dropped on root, where it already was. Each had cut a
+stored path at `/`, or built one from shown names. A crumb, a button or a drop target carries the stored path
+or the node ID. The audit probe of `path.escape` reads the segment back in the tree and in a query only, so it
+passes with all three faults present.
+
+Not tested: on the real account; seen over the fake Raindrop only.
+
+- Sent (2026-12-29) → taganize-design: extend the `path.escape` probe to crumbs, buttons and drop targets.
+
 ## Cases
 
 - 2026-12-21, wenmarks: the owner's UX feedback after daily use since M2. It is the source of
@@ -380,3 +427,5 @@ Too little time has passed to say whether anything declined is missed.
 - 2026-12-22 and 2026-12-23, wenmarks: saved query, pivot, clean-up and sorting built and used
   (D62–D81), then the [code audit](../audit/2026-12-22-code-audit.md) and its fixes (D82–D106). It is
   the source of lessons 15–21 and of [local-first-client.md](local-first-client.md).
+- 2026-12-29, wenmarks: the owner asked for one view in place of two, and it was built on desktop and phone
+  (D134); D136 and D137 were found on the way. It is the source of lessons 22–24.

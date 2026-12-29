@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-12-29
+- docs: harvest lessons through `7184a28`: one view with stacked filters, matches below under direct listing, `/` in names, and messages outside git, sent to the skill repo's inbox
 - feat: version 0.2.0: the settings link to the privacy document, on desktop and phone (D131)
 - fix: the heading of the collections reads 收藏集, without （篩選）, in all four languages (D142)
 - fix: the version is raised on every deploy; `scripts/deploy` stops when it was not (D143)
