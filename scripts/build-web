@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Purpose: builds the web client into web/dist (MVP plan M2.3): the wasm bundle, a type check, then
+#          web/build.ts (script, stylesheet, index.html with the build stamp, wasm).
+# Usage:   scripts/build-web
+# Writes:  web/pkg/ and web/dist/ (both gitignored); installs web/node_modules when missing.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+# Panic messages name source files: without the home folder, as the bundle is public (ADR 0005).
+RUSTFLAGS="--remap-path-prefix=$HOME=~" \
+  wasm-pack --quiet build crates/wenmarks-ffi --release --target web --out-dir ../../web/pkg
+[ -d web/node_modules ] || (cd web && bun install --frozen-lockfile)
+(cd web && bunx tsc --noEmit -p .)
+bun web/build.ts

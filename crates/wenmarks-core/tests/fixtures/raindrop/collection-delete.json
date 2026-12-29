@@ -1,0 +1,16 @@
+{
+ "_source": "M0 probe 2026-12-17, run 20261217-155718, call 59",
+ "endpoint": "DELETE /collection/{id}",
+ "query": {},
+ "request": null,
+ "status": 200,
+ "headers": {
+  "content-type": "application/json; charset=utf-8",
+  "x-ratelimit-limit": "240",
+  "x-ratelimit-remaining": "181",
+  "x-ratelimit-reset": "1797494299"
+ },
+ "body": {
+  "result": true
+ }
+}

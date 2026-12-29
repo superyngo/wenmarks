@@ -1,0 +1,17 @@
+{
+ "_source": "HAND-WRITTEN: no 429 was seen in the M0 probe (2026-12-17). Status and header names match observed responses; the body shape is a guess.",
+ "endpoint": "any",
+ "query": {},
+ "request": null,
+ "status": 429,
+ "headers": {
+  "content-type": "application/json; charset=utf-8",
+  "x-ratelimit-limit": "240",
+  "x-ratelimit-remaining": "0",
+  "x-ratelimit-reset": "1797493767"
+ },
+ "body": {
+  "result": false,
+  "errorMessage": "Too Many Requests"
+ }
+}

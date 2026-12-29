@@ -1,0 +1,61 @@
+import type { Markup } from "@design/jsx/jsx-runtime";
+import { Figure, Page, Row, Section } from "../components/page.tsx";
+import { PhoneFrame } from "../components/chrome.tsx";
+import { PhoneLevel, PhoneNavBar, PhoneScreen } from "../components/shell.tsx";
+import { PhoneBookmarkRow } from "../components/bookmark.tsx";
+import { Icon } from "../components/icon.tsx";
+import { AT_RUST, INBOX, RUST_CHILDREN } from "../sample.ts";
+
+function InboxList(): Markup {
+  return (
+    <>
+      {INBOX.map((bookmark, index) => (
+        <PhoneBookmarkRow bookmark={bookmark} checkbox state={index < 2 ? "checked" : "default"} />
+      ))}
+    </>
+  );
+}
+
+function SelectionBar(): Markup {
+  return (
+    <div class="flex h-12 shrink-0 items-center justify-between border-t border-border bg-pane px-4 text-phone-body">
+      <span class="text-muted">已選 2 個</span>
+      <span class="flex items-center gap-1 font-semibold text-accent">
+        <Icon name="tag" size="size-5" />
+        加標籤
+      </span>
+    </div>
+  );
+}
+
+export default function LayoutPhone(): Markup {
+  return (
+    <Page
+      title="版面 · iPhone 12"
+      subtitle="主畫面 Web App，390×844。底部分頁列版面（2026-12-17 選定）：標籤樹點進 開發/rust，以及收件匣多選。"
+    >
+      <Section title="底部分頁列" description="標籤、收件匣、搜尋、健康、設定五個分頁；樹一層一個畫面。">
+        <Row columns={2}>
+          <Figure
+            title="標籤樹 › 開發 › rust"
+            caption="iOS 慣用的結構；任何時候一點就能回收件匣。代價：分頁列佔 50px。"
+          >
+            <PhoneFrame>
+              <PhoneScreen nav={<PhoneNavBar title="rust" back="開發" />} tabs={0}>
+                <PhoneLevel tags={RUST_CHILDREN} bookmarks={AT_RUST} />
+              </PhoneScreen>
+            </PhoneFrame>
+          </Figure>
+          <Figure title="收件匣 · 多選" caption="選取後底部出現「加標籤」，取代分頁列。">
+            <PhoneFrame>
+              <PhoneScreen nav={<PhoneNavBar title="收件匣" trailing="完成" large />}>
+                <InboxList />
+              </PhoneScreen>
+              <SelectionBar />
+            </PhoneFrame>
+          </Figure>
+        </Row>
+      </Section>
+    </Page>
+  );
+}

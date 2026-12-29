@@ -1,0 +1,7 @@
+/*
+  Content-Security-Policy: frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  X-Robots-Tag: noindex
+/
+  Cache-Control: public, max-age=0, must-revalidate, no-transform

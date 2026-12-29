@@ -1,0 +1,17 @@
+{
+ "_source": "M0 probe 2026-12-17, run 20261217-161423, call 2",
+ "endpoint": "GET /collections",
+ "query": {},
+ "request": null,
+ "status": 200,
+ "headers": {
+  "content-type": "application/json; charset=utf-8",
+  "x-ratelimit-limit": "240",
+  "x-ratelimit-remaining": "231",
+  "x-ratelimit-reset": "1797495289"
+ },
+ "body": {
+  "result": true,
+  "items": []
+ }
+}

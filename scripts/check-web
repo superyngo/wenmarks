@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Purpose: the browser tests of the web client (D96): builds it, then runs web/browser/ in headless
+#          Chrome and in WebKit over the fake Raindrop. Needs macOS and an installed Chrome.
+# Usage:   scripts/check-web                 build, then test web/dist
+#          scripts/check-web <folder>        test that build instead, e.g. an older release's public/
+#          scripts/check-web <folder> -t X   only the tests whose name matches X
+# Writes:  web/pkg/ and web/dist/ through scripts/build-web (both gitignored); the browsers' profiles
+#          in a temporary folder of its own, removed when it ends, also after a failure or Ctrl-C.
+# Callers: scripts/deploy; agents and the owner before each commit that touches web/ or what it shows.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+if [ $# -gt 0 ]; then
+  WENMARKS_DIST=$(cd "$1" && pwd)
+  export WENMARKS_DIST
+  shift
+else
+  scripts/build-web
+fi
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/wenmarks-check-web.XXXXXX")
+# After Ctrl-C the browsers run on and write their profiles again. The folder's name is on their
+# command lines and on no other's; one that is still closing gets a second try.
+cleanup() {
+  pkill -9 -f "${tmp##*/}" || true
+  for _ in 1 2 3 4 5; do
+    rm -rf "$tmp" 2>/dev/null || true
+    sleep 0.2
+    [ -e "$tmp" ] || return 0
+  done
+  echo "check-web: could not remove $tmp" >&2
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+TMPDIR=$tmp bun test --tsconfig-override web/tsconfig.json ./web/browser "$@"
+echo "check-web: ok"

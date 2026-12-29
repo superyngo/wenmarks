@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Purpose: the one check for wenmarks-core (MVP plan M1): rustfmt, clippy, workspace tests (with
+#          the replayed taganize-design cases, crates/wenmarks-core/tests/taganize_cases.rs), the
+#          wasm32 build check, the wasm bundle, and the Bun smoke test on it (web/smoke/).
+# Usage:   scripts/check-core
+# Writes:  cargo's target/, and the wasm bundle in web/pkg/ (gitignored).
+# Callers: scripts/deploy; agents and the owner before each M1 commit; BACKLOG M1 acceptance.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+echo "== cargo fmt --check"
+cargo fmt --check
+echo "== cargo clippy"
+cargo clippy --workspace --all-targets --quiet -- -D warnings
+echo "== cargo test --workspace"
+cargo test --workspace --quiet
+echo "== cargo check wasm32"
+cargo check -p wenmarks-core --target wasm32-unknown-unknown --quiet
+echo "== wasm-pack build (release, web)"
+# Panic messages name source files: without the home folder, as the bundle is public (ADR 0005).
+RUSTFLAGS="--remap-path-prefix=$HOME=~" \
+  wasm-pack --quiet build crates/wenmarks-ffi --release --target web --out-dir ../../web/pkg
+echo "== bun test web/smoke"
+bun test --tsconfig-override web/tsconfig.json ./web/smoke
+echo "check-core: ok"

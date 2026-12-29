@@ -1,0 +1,54 @@
+{
+ "_source": "M0 probe 2026-12-17, run 20261217-155718, call 21",
+ "endpoint": "GET /raindrops/0?search=#\"tag\"",
+ "query": {
+  "search": "#\"wenmarks-probe/c d\"",
+  "perpage": 50
+ },
+ "request": null,
+ "status": 200,
+ "headers": {
+  "content-type": "application/json; charset=utf-8",
+  "x-ratelimit-limit": "240",
+  "x-ratelimit-remaining": "219",
+  "x-ratelimit-reset": "1797494299"
+ },
+ "body": {
+  "result": true,
+  "items": [
+   {
+    "_id": 1005,
+    "link": "https://example.com/wenmarks-probe/q2",
+    "title": "wenmarks-probe R",
+    "excerpt": "<excerpt>",
+    "note": "<note>",
+    "type": "link",
+    "user": {
+     "$id": 1000
+    },
+    "cover": "<cover>",
+    "tags": [
+     "wenmarks-probe/back\\\\slash",
+     "wenmarks-probe/c d",
+     "wenmarks-probe/X\\/Y"
+    ],
+    "removed": false,
+    "collection": {
+     "$ref": "collections",
+     "$id": -1,
+     "oid": -1
+    },
+    "media": [],
+    "created": "2026-12-17T07:57:41.913Z",
+    "lastUpdate": "2026-12-17T07:57:45.610Z",
+    "domain": "example.com",
+    "creatorRef": {},
+    "sort": 1006,
+    "highlights": [],
+    "collectionId": -1
+   }
+  ],
+  "count": 1,
+  "collectionId": 0
+ }
+}

@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Purpose: publishes the web client at https://wenmarks.turkeyang.net (ADR 0006): from a clean commit
+#          only, runs check-core and check-web, copies the web/dist they tested into a new release,
+#          runs the leak check over it (D101), uploads it with `cf` (cloudflare.config.ts) and
+#          compares what is served there. Needs `cf` with a Cloudflare login: `cf auth login`.
+# Usage:   scripts/deploy
+# Writes:  ~/.local/share/wenmarks/releases/<UTC time>-<git describe>/public/; .cloudflare/. Old
+#          releases are kept; the owner prunes them.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+commit=$(git rev-parse HEAD)
+# Untracked files count too: `git describe --dirty` does not see them.
+committed() {
+  if [ -n "$(git status --porcelain)" ] || [ "$(git rev-parse HEAD)" != "$commit" ]; then
+    echo "deploy: stopped, $1; nothing was deployed" >&2
+    git status --short >&2
+    exit 1
+  fi
+}
+committed "there are uncommitted changes"
+scripts/check-core
+scripts/check-web
+committed "the files or the commit changed during the checks"
+
+base="$HOME/.local/share/wenmarks"
+stamp="$(date -u +%Y%m%dT%H%M%SZ)-$(git describe --always)"
+release="$base/releases/$stamp"
+mkdir -p "$release/public"
+cp web/dist/* "$release/public/"
+echo "leak check over the release:"
+uv run scripts/check-no-token.py "$release"
+if grep -rqF "$HOME" "$release/public"; then
+  echo "deploy: stopped, the build names $HOME; nothing was deployed" >&2
+  exit 1
+fi
+
+# Tries a command until it succeeds: <times> <seconds between> <command...>
+retry() {
+  local times=$1 pause=$2
+  shift 2
+  for _ in $(seq "$times"); do
+    if "$@"; then return 0; fi
+    sleep "$pause"
+  done
+  return 1
+}
+
+public="https://wenmarks.turkeyang.net"
+echo "cf $(cf --version)"
+if ! cf deploy "$release/public" --message "$stamp"; then
+  echo "deploy: the upload of $stamp to $public failed" >&2
+  exit 1
+fi
+public_ok() {
+  local file name
+  for file in "$release/public"/*; do
+    name=${file##*/}
+    case $name in _headers) continue ;; index.html) name="" ;; esac
+    curl -fs --compressed --max-time 20 "$public/$name" | cmp -s - "$file" || return 1
+  done
+  curl -fsI --max-time 20 "$public/" | grep -qi "^content-security-policy: frame-ancestors 'none'"
+}
+# A new version takes a moment to reach every Cloudflare location.
+if ! retry 60 5 public_ok; then
+  echo "deploy: $stamp was uploaded, but $public does not serve the same files" >&2
+  exit 1
+fi
+echo "deploy: ok, $public serves $stamp"

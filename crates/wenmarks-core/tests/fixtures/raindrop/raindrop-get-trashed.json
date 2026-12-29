@@ -1,0 +1,44 @@
+{
+ "_source": "M0 probe 2026-12-17, run 20261217-155718, call 46",
+ "endpoint": "GET /raindrop/{id}",
+ "query": {},
+ "request": null,
+ "status": 200,
+ "headers": {
+  "content-type": "application/json; charset=utf-8",
+  "x-ratelimit-limit": "240",
+  "x-ratelimit-remaining": "194",
+  "x-ratelimit-reset": "1797494299"
+ },
+ "body": {
+  "result": true,
+  "item": {
+   "_id": 1007,
+   "link": "https://example.com/wenmarks-probe/q6",
+   "title": "wenmarks-probe Z",
+   "excerpt": "<excerpt>",
+   "note": "<note>",
+   "type": "link",
+   "user": {
+    "$id": 1000
+   },
+   "cover": "<cover>",
+   "tags": [],
+   "removed": true,
+   "collection": {
+    "$ref": "collections",
+    "$id": -99,
+    "oid": -99
+   },
+   "media": [],
+   "created": "2026-12-17T07:58:00.579Z",
+   "lastUpdate": "2026-12-17T07:58:03.507Z",
+   "domain": "example.com",
+   "creatorRef": {},
+   "sort": 1008,
+   "highlights": [],
+   "collectionId": -99
+  },
+  "author": true
+ }
+}

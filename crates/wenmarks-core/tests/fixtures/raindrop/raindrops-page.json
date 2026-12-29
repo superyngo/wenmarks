@@ -1,0 +1,84 @@
+{
+ "_source": "M0 probe 2026-12-17, run 20261217-161423, call 4",
+ "endpoint": "GET /raindrops/0?page=N",
+ "query": {
+  "perpage": 50,
+  "page": 0,
+  "sort": "-created"
+ },
+ "request": null,
+ "status": 200,
+ "headers": {
+  "content-type": "application/json; charset=utf-8",
+  "x-ratelimit-limit": "240",
+  "x-ratelimit-remaining": "229",
+  "x-ratelimit-reset": "1797495289"
+ },
+ "body": {
+  "result": true,
+  "items": [
+   {
+    "_id": 1000,
+    "link": "https://example.com/b/1001",
+    "excerpt": "<excerpt>",
+    "note": "",
+    "type": "link",
+    "user": {
+     "$id": 1002
+    },
+    "cover": "<cover>",
+    "media": [],
+    "tags": [
+     "t1",
+     "t2/t3/t4"
+    ],
+    "removed": false,
+    "collection": {
+     "$ref": "collections",
+     "$id": -1,
+     "oid": -1
+    },
+    "highlights": [],
+    "created": "2026-12-17T03:31:06.026Z",
+    "lastUpdate": "2026-12-17T03:31:25.701Z",
+    "domain": "example.com",
+    "title": "<title>",
+    "creatorRef": {},
+    "sort": 1000,
+    "collectionId": -1
+   },
+   {
+    "_id": 1003,
+    "link": "https://example.com/b/1004",
+    "excerpt": "",
+    "note": "",
+    "type": "link",
+    "user": {
+     "$id": 1002
+    },
+    "cover": "<cover>",
+    "media": [],
+    "tags": [
+     "T1",
+     "t2/t3/t4"
+    ],
+    "removed": false,
+    "collection": {
+     "$ref": "collections",
+     "$id": -1,
+     "oid": -1
+    },
+    "highlights": [],
+    "created": "2026-12-17T03:31:00.673Z",
+    "lastUpdate": "2026-12-17T03:31:49.507Z",
+    "domain": "example.com",
+    "title": "<title>",
+    "creatorRef": {},
+    "sort": 1003,
+    "collectionId": -1
+   }
+  ],
+  "count": 2,
+  "collectionId": 0
+ }
+}

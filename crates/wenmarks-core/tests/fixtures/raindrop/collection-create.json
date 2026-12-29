@@ -1,0 +1,41 @@
+{
+ "_source": "M0 probe 2026-12-17, run 20261217-155718, call 4",
+ "endpoint": "POST /collection",
+ "query": {},
+ "request": {
+  "title": "wenmarks-probe"
+ },
+ "status": 200,
+ "headers": {
+  "content-type": "application/json; charset=utf-8",
+  "x-ratelimit-limit": "240",
+  "x-ratelimit-remaining": "236",
+  "x-ratelimit-reset": "1797494299"
+ },
+ "body": {
+  "result": true,
+  "item": {
+   "title": "wenmarks-probe",
+   "description": "<description>",
+   "user": {
+    "$id": 1000
+   },
+   "public": false,
+   "view": "list",
+   "count": 0,
+   "cover": [],
+   "expanded": true,
+   "creatorRef": {},
+   "lastAction": "2026-12-17T07:57:21.107Z",
+   "created": "2026-12-17T07:57:21.108Z",
+   "lastUpdate": "2026-12-17T07:57:21.108Z",
+   "_id": 1156,
+   "parent": null,
+   "sort": 1157,
+   "slug": "<slug>",
+   "__v": 0,
+   "access": {},
+   "author": true
+  }
+ }
+}

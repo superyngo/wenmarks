@@ -1,0 +1,49 @@
+{
+ "_source": "M0 probe 2026-12-17, run 20261217-155718, call 5",
+ "endpoint": "POST /raindrop",
+ "query": {},
+ "request": {
+  "link": "https://wenmarks.invalid/tag-catalog",
+  "title": "wenmarks-probe M1",
+  "collection": {
+   "$id": 1157
+  }
+ },
+ "status": 200,
+ "headers": {
+  "content-type": "application/json; charset=utf-8",
+  "x-ratelimit-limit": "240",
+  "x-ratelimit-remaining": "235",
+  "x-ratelimit-reset": "1797494299"
+ },
+ "body": {
+  "result": true,
+  "item": {
+   "link": "https://wenmarks.invalid/tag-catalog",
+   "title": "wenmarks-probe M1",
+   "excerpt": "<excerpt>",
+   "note": "<note>",
+   "type": "link",
+   "user": {
+    "$id": 1000
+   },
+   "cover": "<cover>",
+   "tags": [],
+   "removed": false,
+   "collection": {
+    "$ref": "collections",
+    "$id": 1156,
+    "oid": 1157
+   },
+   "media": [],
+   "created": "2026-12-17T07:57:22.224Z",
+   "lastUpdate": "2026-12-17T07:57:22.224Z",
+   "domain": "wenmarks.invalid",
+   "_id": 1002,
+   "creatorRef": {},
+   "sort": 1158,
+   "__v": 0,
+   "collectionId": 1156
+  }
+ }
+}

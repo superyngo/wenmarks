@@ -1,0 +1,104 @@
+// deno-lint-ignore-file jsx-key
+// The string JSX runtime renders once and never reconciles, so list items need no key.
+import type { Child, Markup } from "@design/jsx/jsx-runtime";
+import { Figure, Page, Row, Section } from "../components/page.tsx";
+import { GroupLabel, PhoneFrame } from "../components/chrome.tsx";
+import { InboxActions, PhoneLevel, PhoneNavBar, PhoneScreen, PhoneSearchHead } from "../components/shell.tsx";
+import { PhoneTagRow } from "../components/tree.tsx";
+import { PhoneBookmarkRow } from "../components/bookmark.tsx";
+import { type Sort, SortButton, SORTS } from "../components/button.tsx";
+import { Menu } from "../components/menu.tsx";
+import { AT_RUST, BOOKMARKS, BY_TITLE, INBOX, PIVOT_BOOKMARKS, PIVOT_ROWS, RUST_CHILDREN } from "../sample.ts";
+
+const HAS_RUST = BOOKMARKS.filter((bookmark) => bookmark.tags.some((tag) => tag.split("/").includes("rust")));
+
+/// The sort menu hangs from its button at the right edge; `top` is a Tailwind class.
+function SortMenu(props: { sort: Sort; top: string }): Markup {
+  return (
+    <div class={`absolute right-3 ${props.top}`}>
+      <Menu
+        size="phone"
+        width="w-48"
+        title="排序"
+        items={SORTS.map((sort) => ({ label: sort, checked: sort === props.sort }))}
+      />
+    </div>
+  );
+}
+
+function Level(props: { sort: Sort; children?: Child }): Markup {
+  const list = props.sort === "標題" ? BY_TITLE.filter((bookmark) => AT_RUST.includes(bookmark)) : AT_RUST;
+  return (
+    <PhoneFrame>
+      <PhoneScreen nav={<PhoneNavBar title="rust" back="開發" />} tabs={0}>
+        <PhoneLevel tags={RUST_CHILDREN} bookmarks={list} sortState={props.children ? "pressed" : "default"} />
+      </PhoneScreen>
+      {props.children ?? ""}
+    </PhoneFrame>
+  );
+}
+
+export default function PhoneSort(): Markup {
+  return (
+    <Page
+      title="iPhone · 排序書籤"
+      subtitle="BACKLOG D79。和桌面相同的三種排序；手機一律只放圖示，每台裝置各記一個。"
+    >
+      <Section title="標籤分頁" description="圖示在書籤區最上面一列的最右邊，子標籤不受影響。">
+        <Row columns={3}>
+          <Figure title="進到一個標籤" caption="圖示可點的範圍是 44px。">
+            <Level sort="最新優先" />
+          </Figure>
+          <Figure title="點圖示" caption="選單掛在圖示下方，打勾的是目前的排序；點外面關閉。">
+            <Level sort="最新優先">
+              <SortMenu sort="最新優先" top="top-70" />
+            </Level>
+          </Figure>
+          <Figure title="選了「標題」" caption="清單換順序，並捲回書籤的開頭。">
+            <Level sort="標題" />
+          </Figure>
+          <Figure title="這層沒有書籤" caption="圖示留在原位但反灰、不能點，切換開關不會左右移動。">
+            <PhoneFrame>
+              <PhoneScreen nav={<PhoneNavBar title="rust" back="開發" />} tabs={0}>
+                <PhoneLevel tags={RUST_CHILDREN} bookmarks={[]} sortState="disabled" />
+              </PhoneScreen>
+            </PhoneFrame>
+          </Figure>
+        </Row>
+      </Section>
+
+      <Section title="其他書籤清單" description="同一個圖示、同一個選單、同一個設定。">
+        <Row columns={3}>
+          <Figure title="搜尋結果" caption="只在「清單」出現；切到「樹」或「關鍵字」時沒有書籤可排，圖示收起。">
+            <PhoneFrame>
+              <PhoneScreen nav={<PhoneNavBar title="搜尋" trailing="儲存查詢" />} tabs={2}>
+                <PhoneSearchHead query="rust" mode="list" count={HAS_RUST.length} />
+                {HAS_RUST.map((bookmark) => <PhoneBookmarkRow bookmark={bookmark} />)}
+              </PhoneScreen>
+            </PhoneFrame>
+          </Figure>
+          <Figure title="收件匣" caption="在「選取」左邊；選取模式中收起。">
+            <PhoneFrame>
+              <PhoneScreen nav={<PhoneNavBar title="收件匣" trailing={<InboxActions />} large />} tabs={1}>
+                {INBOX.map((bookmark) => <PhoneBookmarkRow bookmark={bookmark} />)}
+              </PhoneScreen>
+            </PhoneFrame>
+          </Figure>
+          <Figure title="彙整" caption="在「此層的書籤」右邊。">
+            <PhoneFrame>
+              <PhoneScreen nav={<PhoneNavBar title="彙整 rust" back="搜尋" />} tabs={2}>
+                <GroupLabel label="子層" size="phone" />
+                {PIVOT_ROWS.slice(1).map((node) => <PhoneTagRow name={node.name} count={node.count} menu={false} />)}
+                <div class="flex items-center justify-between pr-1">
+                  <GroupLabel label="此層的書籤" size="phone" />
+                  <SortButton size="phone" />
+                </div>
+                {PIVOT_BOOKMARKS.map((bookmark) => <PhoneBookmarkRow bookmark={bookmark} />)}
+              </PhoneScreen>
+            </PhoneFrame>
+          </Figure>
+        </Row>
+      </Section>
+    </Page>
+  );
+}

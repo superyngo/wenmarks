@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 33398f1bf5b23199f81862148ad4a83a77e6c3df56af33de22d2551a89bbaac8 # shrinks to seed = 776, n = 5, rd = true
+cc bda2e622ccb72e5f50110e9b9e43e8fb99a02e996c175c87efd1733d475b54e7 # shrinks to rows = [[TagPath(["a"])], [TagPath(["a", "a"])], [TagPath(["A", "A", "a"])]], (from, to, third) = (TagPath(["a"]), TagPath(["A"]), TagPath(["a"]))

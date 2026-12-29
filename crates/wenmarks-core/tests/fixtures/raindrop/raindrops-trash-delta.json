@@ -1,0 +1,107 @@
+{
+ "_source": "M0 probe 2026-12-17, run 20261217-155718, call 47",
+ "_items_cut_from": 50,
+ "endpoint": "GET /raindrops/-99?search=lastUpdate:>DATE",
+ "query": {
+  "search": "lastUpdate:>2026-12-16",
+  "perpage": 50
+ },
+ "request": null,
+ "status": 200,
+ "headers": {
+  "content-type": "application/json; charset=utf-8",
+  "x-ratelimit-limit": "240",
+  "x-ratelimit-remaining": "193",
+  "x-ratelimit-reset": "1797494299"
+ },
+ "body": {
+  "result": true,
+  "items": [
+   {
+    "_id": 1007,
+    "link": "https://example.com/wenmarks-probe/q6",
+    "title": "wenmarks-probe Z",
+    "excerpt": "<excerpt>",
+    "note": "<note>",
+    "type": "link",
+    "user": {
+     "$id": 1000
+    },
+    "cover": "<cover>",
+    "tags": [],
+    "removed": true,
+    "collection": {
+     "$ref": "collections",
+     "$id": -99,
+     "oid": -99
+    },
+    "media": [],
+    "created": "2026-12-17T07:58:00.579Z",
+    "lastUpdate": "2026-12-17T07:58:03.507Z",
+    "domain": "example.com",
+    "creatorRef": {},
+    "sort": 1008,
+    "highlights": [],
+    "collectionId": -99
+   },
+   {
+    "_id": 1009,
+    "link": "https://example.com/b/1010",
+    "title": "<title>",
+    "excerpt": "<excerpt>",
+    "note": "<note>",
+    "type": "video",
+    "user": {
+     "$id": 1000
+    },
+    "cover": "<cover>",
+    "media": [],
+    "tags": [],
+    "highlights": [],
+    "important": false,
+    "removed": true,
+    "created": "2026-10-29T09:17:16.390Z",
+    "collection": {
+     "$ref": "collections",
+     "$id": -99,
+     "oid": -99
+    },
+    "lastUpdate": "2026-12-16T03:55:38.175Z",
+    "domain": "example.com",
+    "creatorRef": {},
+    "sort": 1011,
+    "collectionId": -99
+   },
+   {
+    "_id": 1012,
+    "link": "https://example.com/b/1013",
+    "title": "<title>",
+    "excerpt": "<excerpt>",
+    "note": "<note>",
+    "type": "video",
+    "user": {
+     "$id": 1000
+    },
+    "cover": "<cover>",
+    "media": [],
+    "tags": [],
+    "highlights": [],
+    "important": false,
+    "removed": true,
+    "created": "2026-10-21T00:47:30.083Z",
+    "collection": {
+     "$ref": "collections",
+     "$id": -99,
+     "oid": -99
+    },
+    "lastUpdate": "2026-12-16T03:55:38.175Z",
+    "domain": "example.com",
+    "creatorRef": {},
+    "sort": 1014,
+    "collectionId": -99
+   }
+  ],
+  "count": 59,
+  "collectionId": -99
+ }
+}

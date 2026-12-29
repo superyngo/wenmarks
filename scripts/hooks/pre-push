@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Purpose: stops a push when gitleaks finds a secret in the commits being pushed (ADR 0007), or when
+#          gitleaks is missing.
+# Usage:   run by git; enable once in a clone: git config core.hooksPath scripts/hooks
+# Writes:  nothing.
+set -euo pipefail
+
+command -v gitleaks >/dev/null || { echo "pre-push: gitleaks is not installed; push stopped" >&2; exit 1; }
+zero=0000000000000000000000000000000000000000
+while read -r _ local_oid _ remote_oid; do
+  [ "$local_oid" = "$zero" ] && continue # a branch is being deleted
+  range=$local_oid
+  # Only the new commits, when the remote's head is known here.
+  if [ "$remote_oid" != "$zero" ] && git cat-file -e "$remote_oid^{commit}" 2>/dev/null; then
+    range="$remote_oid..$local_oid"
+  fi
+  gitleaks git --redact --no-banner --log-opts="$range" . || { echo "pre-push: gitleaks; push stopped" >&2; exit 1; }
+done

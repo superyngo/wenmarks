@@ -1,0 +1,9 @@
+docs/tmp/*-scratch/
+design/pages/
+secrets/
+/target/
+/web/pkg/
+/web/node_modules/
+/web/dist/
+/.wrangler/
+/.cloudflare/

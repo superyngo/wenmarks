@@ -1,0 +1,20 @@
+{
+ "_source": "M0 probe 2026-12-17, run 20261217-155718, call 29",
+ "endpoint": "DELETE /tags/0",
+ "query": {},
+ "request": {
+  "tags": [
+   "wenmarks-probe/del"
+  ]
+ },
+ "status": 200,
+ "headers": {
+  "content-type": "application/json; charset=utf-8",
+  "x-ratelimit-limit": "60",
+  "x-ratelimit-remaining": "54",
+  "x-ratelimit-reset": "1797494299"
+ },
+ "body": {
+  "result": true
+ }
+}
