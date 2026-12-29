@@ -32,7 +32,7 @@ export function QueryField(
           <Icon name="search" size={props.size === "phone" ? "size-5" : "size-4"} />
         </span>
         {text === ""
-          ? <span class="flex-1 truncate text-dim">搜尋標籤或關鍵字</span>
+          ? <span class="flex-1 truncate text-dim">搜尋 tag 或關鍵字</span>
           : <span class="flex-1 truncate">{queryTerms(text)}</span>}
         {props.state === "focus" ? <span class="h-4 w-px bg-text" /> : ""}
         {text === "" ? "" : (
@@ -113,14 +113,14 @@ export function TagsField(props: { tags: string[]; size?: "desktop" | "phone"; r
   const caption = props.size === "phone" ? "text-phone-caption" : "text-caption";
   return (
     <div class="flex flex-col gap-1">
-      <span class={`${caption} font-medium text-muted`}>標籤</span>
+      <span class={`${caption} font-medium text-muted`}>tag</span>
       <div class="flex flex-wrap items-center gap-1">
         {props.tags.map((tag) => (
           <TagChip path={tag} state={props.readOnly ? "default" : "removable"} size={props.size} />
         ))}
-        {props.readOnly ? "" : <span class={`${caption} text-accent`}>＋ 加標籤</span>}
+        {props.readOnly ? "" : <span class={`${caption} text-accent`}>＋ 加 tag</span>}
       </div>
-      {props.tags.length === 0 ? <span class={`${caption} text-muted`}>沒有標籤就進收件匣。</span> : ""}
+      {props.tags.length === 0 ? <span class={`${caption} text-muted`}>沒有 tag 就進收件匣。</span> : ""}
     </div>
   );
 }

@@ -4,7 +4,7 @@ import type { Child, Markup } from "@design/jsx/jsx-runtime";
 import { Figure, Page, Row, Section } from "../components/page.tsx";
 import { Stage } from "../components/chrome.tsx";
 import { DesktopShell, DetailPanel, ListHeader, Sidebar } from "../components/shell.tsx";
-import { QueryField } from "../components/field.tsx";
+import { SearchBar } from "../components/filter.tsx";
 import { BookmarkRow } from "../components/bookmark.tsx";
 import { Button } from "../components/button.tsx";
 import { CallNote, Dialog, Toast } from "../components/dialog.tsx";
@@ -24,7 +24,7 @@ export default function DesktopErrors(): Markup {
   return (
     <Page
       title="桌面 · 限流與錯誤"
-      subtitle="spec §7.4、§7.5、§4.1：限流只是等待；寫入失敗停在原處，由你決定重試；標籤目錄不見了要你確認才重建。"
+      subtitle="spec §7.4、§7.5、§4.1：限流只是等待；寫入失敗停在原處，由你決定重試；tag 目錄不見了要你確認才重建。"
     >
       <Section
         title="限流"
@@ -36,12 +36,12 @@ export default function DesktopErrors(): Markup {
             caption="429 不算失敗：批次停在原處，倒數結束就繼續。底部提示顯示批次進度，頂端顯示等待；背景讀取排在寫入之後。"
           >
             <DesktopShell
-              query={<QueryField state="empty" width="w-96" />}
+              query={<SearchBar />}
               status={{ text: "Raindrop 限流 · 12 秒後繼續", tone: "warn" }}
               sidebar={<Sidebar active="inbox" />}
               detail={<DetailPanel selection={40} />}
-              hints={[["Space", "選取"], ["T", "加標籤"], ["Esc", "取消選取"]]}
-              layer={<Toast>加標籤 閱讀/書：18 / 40</Toast>}
+              hints={[["Space", "選取"], ["T", "加 tag"], ["Esc", "取消選取"]]}
+              layer={<Toast>加 tag 閱讀/書：18 / 40</Toast>}
             >
               <ListHeader path={["收件匣"]} count={37} />
               {INBOX.map((bookmark) => <BookmarkRow bookmark={bookmark} checkbox state="checked" />)}
@@ -61,7 +61,7 @@ export default function DesktopErrors(): Markup {
           >
             <DialogStage>
               <Dialog
-                title="加標籤停在第 19 個"
+                title="加 tag 停在第 19 個"
                 width="w-96"
                 actions={
                   <>
@@ -77,12 +77,12 @@ export default function DesktopErrors(): Markup {
             </DialogStage>
           </Figure>
           <Figure
-            title="標籤目錄不見了"
+            title="tag 目錄不見了"
             caption="增量同步或完整比對發現它進了垃圾桶或已刪除（§4.1）。不會自己重建；稍後的話，下次同步會再問。"
           >
             <DialogStage>
               <Dialog
-                title="標籤目錄不見了"
+                title="tag 目錄不見了"
                 width="w-96"
                 actions={
                   <>
@@ -92,7 +92,7 @@ export default function DesktopErrors(): Markup {
                 }
               >
                 <span>
-                  「wenmarks tag catalog — do not delete」在 Raindrop 的垃圾桶裡。空標籤與標籤描述都存在它裡面。
+                  「wenmarks tag catalog — do not delete」在 Raindrop 的垃圾桶裡。空 tag 與 tag 描述都存在它裡面。
                 </span>
                 <span>要用這個瀏覽器快取的副本（今天 09:12）重建嗎？</span>
                 <CallNote>Raindrop 呼叫 2 次</CallNote>

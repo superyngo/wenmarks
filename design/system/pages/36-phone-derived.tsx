@@ -76,7 +76,7 @@ function KeywordList(props: { savedAt: "top" | "bottom"; saved?: SavedQuery[] })
 function TreeTop(props: { pressed?: string; saved?: SavedQuery[]; children?: Child }): Markup {
   return (
     <PhoneFrame>
-      <PhoneScreen nav={<PhoneNavBar title="標籤" />} tabs={0}>
+      <PhoneScreen nav={<PhoneNavBar title="tag" />} tabs={0}>
         {TREE.filter((node) => node.depth === 0).map((node) => <PhoneTagRow name={node.name} count={node.count} />)}
         <SavedGroup pressed={props.pressed} saved={props.saved} />
       </PhoneScreen>
@@ -131,15 +131,15 @@ const EMPTY = ["生活/旅行", "工作/舊專案", "工作/舊專案/草稿"];
 function EmptyScreen(props: { children?: Child }): Markup {
   return (
     <PhoneFrame>
-      <PhoneScreen nav={<PhoneNavBar title="空標籤" back="健康" />} tabs={3}>
+      <PhoneScreen nav={<PhoneNavBar title="空 tag" back="健康" />} tabs={3}>
         <div class="flex flex-1 flex-col gap-4 p-4 text-phone-body">
-          <span>這個標籤和它底下都沒有書籤。</span>
+          <span>這個 tag 和它底下都沒有書籤。</span>
           <div class="flex flex-wrap items-center gap-1">
             <TagChip path="生活/旅行" size="phone" />
           </div>
           <span class="flex-1" />
-          <Button label={`清除全部空標籤（${EMPTY.length}）…`} tone="secondary" size="phone" />
-          <Button label="刪除標籤…" tone="primary" size="phone" />
+          <Button label={`清除全部空 tag（${EMPTY.length}）…`} tone="secondary" size="phone" />
+          <Button label="刪除 tag…" tone="primary" size="phone" />
         </div>
       </PhoneScreen>
       {props.children ?? ""}
@@ -150,10 +150,10 @@ function EmptyScreen(props: { children?: Child }): Markup {
 export default function PhoneDerived(): Markup {
   return (
     <Page
-      title="iPhone · 已存查詢、彙整、清除空標籤"
-      subtitle="內容與「桌面 · 已存查詢、彙整、清除空標籤」相同，換成手機的入口。"
+      title="iPhone · 已存查詢、彙整、清除空 tag"
+      subtitle="內容與「桌面 · 已存查詢、彙整、清除空 tag」相同，換成手機的入口。"
     >
-      <Section title="已存查詢" description="在搜尋分頁儲存，列在標籤分頁最上層的底部，搜尋分頁的關鍵字清單也列出。">
+      <Section title="已存查詢" description="在搜尋分頁儲存，列在 tag 分頁最上層的底部，搜尋分頁的關鍵字清單也列出。">
         <Row columns={3}>
           <Figure
             title="A · 搜尋分頁，關鍵字上面（未採用）"
@@ -161,7 +161,7 @@ export default function PhoneDerived(): Markup {
           >
             <KeywordList savedAt="top" />
           </Figure>
-          <Figure title="B · 搜尋分頁，關鍵字下面（採用）" caption="和標籤分頁一致，但關鍵字多時要捲到底。">
+          <Figure title="B · 搜尋分頁，關鍵字下面（採用）" caption="和 tag 分頁一致，但關鍵字多時要捲到底。">
             <KeywordList savedAt="bottom" />
           </Figure>
         </Row>
@@ -176,7 +176,7 @@ export default function PhoneDerived(): Markup {
               </PhoneAlert>
             </Results>
           </Figure>
-          <Figure title="標籤分頁底部" caption="點一下：切到搜尋分頁並套用查詢。">
+          <Figure title="tag 分頁底部" caption="點一下：切到搜尋分頁並套用查詢。">
             <TreeTop />
           </Figure>
         </Row>
@@ -197,12 +197,12 @@ export default function PhoneDerived(): Markup {
             </TreeTop>
           </Figure>
           <Figure
-            title="標籤不見了 · 標籤分頁（D115）"
-            caption="名稱下面寫出對不到標籤的詞，前面加警告圖示。寫不下時截斷。"
+            title="tag 不見了 · tag 分頁（D115）"
+            caption="名稱下面寫出對不到 tag 的詞，前面加警告圖示。寫不下時截斷。"
           >
             <TreeTop saved={STALE_SAVED} />
           </Figure>
-          <Figure title="標籤不見了 · 搜尋分頁" caption="關鍵字下面的同一組，樣子相同。">
+          <Figure title="tag 不見了 · 搜尋分頁" caption="關鍵字下面的同一組，樣子相同。">
             <KeywordList savedAt="bottom" saved={STALE_SAVED} />
           </Figure>
         </Row>
@@ -229,7 +229,7 @@ export default function PhoneDerived(): Markup {
               </div>
             </PhoneFrame>
           </Figure>
-          <Figure title="根" caption="上方是它原本的位置，點一下開啟真正的標籤。子層沒有 ⋯。">
+          <Figure title="根" caption="上方是它原本的位置，點一下開啟真正的 tag。子層沒有 ⋯。">
             <Pivot />
           </Figure>
           <Figure title="下一層" caption="只列直接標在這一層的書籤。">
@@ -238,14 +238,14 @@ export default function PhoneDerived(): Markup {
         </Row>
       </Section>
 
-      <Section title="清除空標籤" description="健康的空標籤細節頁。">
+      <Section title="清除空 tag" description="健康的空 tag 細節頁。">
         <Row columns={3}>
           <Figure title="細節" caption="逐一刪除保留。">
             <EmptyScreen />
           </Figure>
           <Figure title="確認" caption="整批算一步，可以復原。">
             <EmptyScreen>
-              <PhoneAlert title={`清除 ${EMPTY.length} 個空標籤？`} actions={["取消", "清除"]}>
+              <PhoneAlert title={`清除 ${EMPTY.length} 個空 tag？`} actions={["取消", "清除"]}>
                 {EMPTY.join("、")}；其中 1 個有描述。Raindrop 呼叫 2 次。
               </PhoneAlert>
             </EmptyScreen>

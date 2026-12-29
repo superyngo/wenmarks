@@ -19,23 +19,25 @@ import { KeywordRow, LevelRow, PhoneTagRow, rowFill, type RowState, TreeRow } fr
 import { PhoneBookmarkRow } from "./bookmark.tsx";
 import { QueryField, TagsField, TextField } from "./field.tsx";
 import { Button, type ControlState, Segmented, type Sort, SortButton } from "./button.tsx";
-import { type Bookmark, COLLECTIONS, keywordSections, type SavedQuery, TREE, type TreeNode } from "../sample.ts";
+import {
+  type Bookmark,
+  COLLECTIONS,
+  keywordSections,
+  ROOT_COUNT,
+  type SavedQuery,
+  TREE,
+  type TreeNode,
+} from "../sample.ts";
 
-export type Destination = "tree" | "flat" | "inbox" | "health" | "settings";
+export type Destination = "view" | "inbox" | "health" | "settings";
 
-/// Desktop sidebar: destinations, then the tag tree (or the keyword list in the flat view),
-/// the saved queries and the collection facet, in folding sections (D121). `states` marks rows by index (selected, focus, drop targets).
-/// `filtered` labels a tree pruned by the query (view.filtered-tree). The keyword list sits in
-/// depth sections; `query` gives it counts within the result, marks and levels, and `keywordStates`
-/// marks rows by keyword (spec §8.2); `foldedLevels` hides the keywords of a level, `levelStates` marks
-/// its heading (D133). `destinations` is the dragged height of the block at the top (D132).
 /// The heading of one keyword section (view.keyword-tiers).
 export function levelLabel(level: number): string {
   return level === 1 ? "第 1 層 · 最上層" : `第 ${level} 層`;
 }
 
-/// The folding parts of the sidebar (D121). `tags` holds the keyword list or the Pivot in those views.
-export type PanelName = "tags" | "saved" | "collections";
+/// The folding parts of the sidebar (D121, D134). `tags` holds the Pivot while that is shown.
+export type PanelName = "tags" | "keywords" | "saved" | "collections";
 
 /// One folding section: a heading that opens and closes it, then its rows. An open one with `fill`
 /// takes the height that is left, `height` is one the owner dragged, else it is as high as its rows.
@@ -74,12 +76,20 @@ export function SidebarSection(
   );
 }
 
+/// Desktop sidebar (D134): three destinations, then the Tag tree and the keywords at once, the saved
+/// queries and the collections, in folding sections (D121). Counts are those of the shared sample; page
+/// 12 has its own panel, with every number computed. `states` marks tree rows by index; with none
+/// marked, `root` is the place. `filtered` is how many bookmarks pass the filters; it labels the
+/// pruned tree and is the count of `root`. `query` gives the
+/// keywords counts within the result, marks and levels, `keywordStates` marks rows by keyword,
+/// `foldedLevels` hides the keywords of a level and `levelStates` marks its heading (D133).
+/// `destinations` is the dragged height of the block at the top (D132).
 export function Sidebar(
   props: {
     active: Destination;
     tree?: TreeNode[];
     states?: Record<number, RowState>;
-    filtered?: boolean;
+    filtered?: number;
     query?: string;
     keywordStates?: Record<string, RowState>;
     foldedLevels?: number[];
@@ -97,13 +107,24 @@ export function Sidebar(
   const states = props.states ?? {};
   const nav = (name: Destination) => (props.active === name ? "active" : "default");
   const saved = props.pivot ? undefined : props.saved;
-  const open = (name: PanelName) => !props.closed?.includes(name);
-  // The tags take what is left; with them closed, the last open section does.
-  const fill = open("tags") ? "tags" : open("collections") ? "collections" : "saved";
+  const closed = props.closed ?? ["saved", "collections"];
+  const open = (name: PanelName) => !closed.includes(name);
+  const tree = props.tree ?? TREE;
+  const root: TreeNode = {
+    name: "root",
+    count: props.filtered ?? ROOT_COUNT,
+    depth: 0,
+    open: true,
+  };
+  const placed = props.active !== "view" || Object.keys(states).length > 0;
+  // The tags and the keywords share what is left; with both closed, the last open section takes it.
+  const fills: PanelName[] = open("tags") || open("keywords")
+    ? ["tags", "keywords"]
+    : [open("collections") ? "collections" : "saved"];
   const panel = (name: PanelName) => ({
     open: open(name),
     // A window too short for them all: the sidebar scrolls and each keeps its least height.
-    fill: fill === name && !props.short,
+    fill: fills.includes(name) && !props.short && props.heights?.[name] === undefined,
     height: props.heights?.[name],
     grip: props.grip === name,
   });
@@ -113,8 +134,6 @@ export function Sidebar(
         class="flex shrink-0 flex-col gap-0.5 overflow-hidden p-2"
         style={props.destinations ? `height:${props.destinations}px` : undefined}
       >
-        <NavItem icon="tree" label="標籤樹" state={nav("tree")} />
-        <NavItem icon="tag" label="關鍵字" state={nav("flat")} />
         <NavItem icon="inbox" label="收件匣" count={37} state={nav("inbox")} />
         <NavItem icon="health" label="健康檢查" count={14} state={nav("health")} />
         <NavItem icon="settings" label="設定" state={nav("settings")} />
@@ -125,45 +144,40 @@ export function Sidebar(
             {props.pivot.rows.map((node, index) => <TreeRow node={node} state={states[index]} />)}
           </SidebarSection>
         )
-        : props.active === "flat"
-        ? (
-          <SidebarSection label="關鍵字" {...panel("tags")}>
-            {keywordSections(props.query).map((section) => (
-              <>
-                <LevelRow
-                  label={levelLabel(section.level)}
-                  open={!props.foldedLevels?.includes(section.level)}
-                  state={props.levelStates?.[section.level]}
-                />
-                {!props.foldedLevels?.includes(section.level) && section.rows.map((keyword) => (
-                  <KeywordRow
-                    name={keyword.name}
-                    count={keyword.count}
-                    mark={keyword.mark}
-                    level={keyword.level}
-                    state={props.keywordStates?.[keyword.name]}
-                  />
-                ))}
-              </>
-            ))}
-          </SidebarSection>
-        )
         : (
           <SidebarSection
-            label={props.filtered ? "標籤 · 已依查詢篩選" : "標籤"}
-            trailing={props.filtered
-              ? <span class="text-caption text-accent">清除</span>
-              : (
-                <span class="text-muted" title="新增最上層標籤…">
-                  <Icon name="plus" size="size-3.5" />
-                </span>
-              )}
+            label={props.filtered !== undefined ? "Tag tree · 已篩選" : "Tag tree"}
+            trailing={
+              <span class="text-muted" title="新增最上層 tag…">
+                <Icon name="plus" size="size-3.5" />
+              </span>
+            }
             {...panel("tags")}
           >
-            {(props.tree ?? TREE).map((node, index) => <TreeRow node={node} state={states[index]} />)}
+            <TreeRow node={root} state={placed ? "default" : "selected"} />
+            {tree.map((node, index) => <TreeRow node={{ ...node, depth: node.depth + 1 }} state={states[index]} />)}
           </SidebarSection>
         )}
-      {/* Above the collections, the same in the tree and the keyword list (D76). */}
+      <SidebarSection label="關鍵字" {...panel("keywords")}>
+        {keywordSections(props.query).map((section) => (
+          <>
+            <LevelRow
+              label={levelLabel(section.level)}
+              open={!props.foldedLevels?.includes(section.level)}
+              state={props.levelStates?.[section.level]}
+            />
+            {!props.foldedLevels?.includes(section.level) && section.rows.map((keyword) => (
+              <KeywordRow
+                name={keyword.name}
+                count={keyword.count}
+                mark={keyword.mark}
+                level={keyword.level}
+                state={props.keywordStates?.[keyword.name]}
+              />
+            ))}
+          </>
+        ))}
+      </SidebarSection>
       {saved
         ? (
           <SidebarSection label="已存查詢" {...panel("saved")}>
@@ -183,6 +197,16 @@ export function Sidebar(
         ))}
       </SidebarSection>
     </aside>
+  );
+}
+
+/// The right end of the list header in the one view: 只列這層 / 含子 tag, and 儲存查詢… while a filter is on.
+export function ViewTools(props: { subtree?: boolean; save?: boolean }): Markup {
+  return (
+    <>
+      {props.save ? <Button label="儲存查詢…" tone="secondary" /> : ""}
+      <Segmented options={["只列這層", "含子 tag"]} active={props.subtree ? 1 : 0} />
+    </>
   );
 }
 
@@ -301,9 +325,9 @@ export function DetailPanel(
         ? (
           <>
             <span class="text-title font-semibold">已選 {props.selection} 個書籤</span>
-            <span class="text-caption text-muted">加標籤會套用到全部；第一個標籤讓書籤離開收件匣。</span>
+            <span class="text-caption text-muted">加 tag 會套用到全部；第一個 tag 讓書籤離開收件匣。</span>
             <div class="flex gap-2">
-              <Button label="加標籤" icon="tag" tone="primary" />
+              <Button label="加 tag" icon="tag" tone="primary" />
               <Button label="刪除" tone="danger" />
             </div>
           </>
@@ -344,7 +368,7 @@ function BookmarkForm(props: { bookmark: Bookmark; url?: string; excerpt?: strin
 }
 
 export const PHONE_TABS: Tab[] = [
-  { icon: "tree", label: "標籤" },
+  { icon: "tree", label: "tag" },
   { icon: "inbox", label: "收件匣", badge: 37 },
   { icon: "search", label: "搜尋" },
   { icon: "health", label: "健康" },
@@ -380,10 +404,10 @@ export function PhoneLevel(
 ): Markup {
   return (
     <>
-      <GroupLabel label="子標籤" size="phone" />
+      <GroupLabel label="子 tag" size="phone" />
       {props.tags.map((node) => <PhoneTagRow name={node.name} count={node.count} leaf={node.leaf} />)}
       <div class="flex min-h-11 items-center justify-end gap-1 pr-1">
-        <Segmented options={["只列這層", "含子標籤"]} active={props.subtree ? 1 : 0} size="phone" />
+        <Segmented options={["只列這層", "含子 tag"]} active={props.subtree ? 1 : 0} size="phone" />
         <SortButton size="phone" state={props.sortState} />
       </div>
       {props.subtree

@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-12-29
+- design: the desktop pages show the one view: its left panel, search bar and places; every page says "tag" (D134, step 6)
 - feat: a saved query keeps its place, keywords, text and 模糊 / 精確, and opens with them on the desktop and the phone; one whose place is gone names it (D134, step 4)
 - feat: 標籤 is "tag" in 繁體中文 and 简体中文, on the desktop, the phone and in every message; the halves of a switch stay on one line (D134, step 5)
 - feat: one view on the desktop: the Tag tree under root, the keywords in three groups (必須, 任一, 排除) and a text search stack as filters; keyword chips in the search bar, 模糊 / 精確, a line with 全部列出, and the switch kept per device. The box no longer reads the query grammar (D134, steps 1 to 3)

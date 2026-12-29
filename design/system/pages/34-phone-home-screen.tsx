@@ -44,7 +44,7 @@ export default function PhoneHomeScreen(): Markup {
         <Row columns={3}>
           <Figure title="Safari 分頁裡" caption="只在不是主畫面模式時出現；可以關掉，下次在 Safari 開還會再出現。">
             <PhoneFrame>
-              <PhoneScreen nav={<PhoneNavBar title="標籤" large />} tabs={0}>
+              <PhoneScreen nav={<PhoneNavBar title="tag" large />} tabs={0}>
                 <Banner tone="warn" size="phone" dismiss>
                   在 Safari 分頁裡，7 天沒打開，iOS 會清掉這裡的快取與 token。按分享 → 「加入主畫面」就不會。
                 </Banner>
@@ -65,7 +65,7 @@ export default function PhoneHomeScreen(): Markup {
               </div>
             </PhoneFrame>
           </Figure>
-          <Figure title="主畫面" caption="名稱用 wenmarks，圖示是標籤樹圖形；其他圖示只是示意。">
+          <Figure title="主畫面" caption="名稱用 wenmarks，圖示是 Tag tree 圖形；其他圖示只是示意。">
             <PhoneFrame>
               <div class="flex flex-1 flex-col justify-between bg-accent-soft px-6 pb-3 pt-6">
                 <div class="grid grid-cols-4 gap-x-4 gap-y-6">

@@ -1,7 +1,7 @@
 // deno-lint-ignore-file jsx-key
 // The string JSX runtime renders once and never reconciles, so list items need no key.
 import type { Markup } from "@design/jsx/jsx-runtime";
-import { QueryField } from "./field.tsx";
+import { SearchBar } from "./filter.tsx";
 import { DesktopShell, ListHeader, Sidebar } from "./shell.tsx";
 import { Button } from "./button.tsx";
 import { TagChip } from "./tag.tsx";
@@ -12,7 +12,7 @@ import { FINDINGS } from "../sample.ts";
 export function HealthView(props: { selected: string; detail?: Markup; layer?: Markup; bulk?: number }): Markup {
   return (
     <DesktopShell
-      query={<QueryField state="empty" width="w-96" />}
+      query={<SearchBar />}
       sidebar={<Sidebar active="health" />}
       hints={[["↑↓", "瀏覽"], ["Enter", "執行建議的操作"], ["/", "搜尋"]]}
       detail={props.detail}
@@ -33,8 +33,8 @@ export function HealthView(props: { selected: string; detail?: Markup; layer?: M
             {finding.tags.map((tag) => <TagChip path={tag} />)}
             {finding.note ? <span class="truncate text-caption text-muted">{finding.note}</span> : ""}
           </div>
-          {props.bulk && finding.check === "空標籤"
-            ? <Button label={`清除全部空標籤（${props.bulk}）…`} tone="secondary" />
+          {props.bulk && finding.check === "空 tag"
+            ? <Button label={`清除全部空 tag（${props.bulk}）…`} tone="secondary" />
             : ""}
           <Button label={finding.action} tone="secondary" />
         </div>

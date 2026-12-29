@@ -2,13 +2,23 @@
 // The string JSX runtime renders once and never reconciles, so list items need no key.
 import type { Child, Markup } from "@design/jsx/jsx-runtime";
 import { Figure, Page, Row, Section } from "../components/page.tsx";
-import { QueryField } from "../components/field.tsx";
-import { DesktopShell, DetailPanel, ListHeader, Sidebar } from "../components/shell.tsx";
+import { SearchBar } from "../components/filter.tsx";
+import { DesktopShell, DetailPanel, ListHeader, Sidebar, ViewTools } from "../components/shell.tsx";
 import { BookmarkRow, FolderRow } from "../components/bookmark.tsx";
-import { Button, type ControlState, Segmented, type Sort, SortButton, SORTS } from "../components/button.tsx";
+import { type ControlState, type Sort, SortButton, SORTS } from "../components/button.tsx";
 import { Stage } from "../components/chrome.tsx";
 import { Menu } from "../components/menu.tsx";
-import { AT_RUST, type Bookmark, BOOKMARKS, BY_TITLE, INBOX, OLDEST, RUST_CHILDREN, SAVED } from "../sample.ts";
+import {
+  AT_RUST,
+  type Bookmark,
+  BOOKMARKS,
+  BY_TITLE,
+  INBOX,
+  OLDEST,
+  RUST_CHILDREN,
+  RUST_TREE,
+  SAVED,
+} from "../sample.ts";
 
 const CURSOR = BOOKMARKS[4];
 const INBOX_OLDEST = [...INBOX].reverse();
@@ -30,23 +40,23 @@ function SortMenu(props: { sort: Sort; hover?: Sort }): Markup {
 
 const hasRust = (bookmark: Bookmark) => bookmark.tags.some((tag) => tag.split("/").includes("rust"));
 
-/// The keywords view on a query; the cursor stays on the same bookmark in each order.
+/// The one view at root with a keyword on; the cursor stays on the same bookmark in each order.
 function Keywords(props: { sort: Sort; list: Bookmark[]; sortState?: ControlState; layer?: Child }): Markup {
   const list = props.list.filter(hasRust);
   return (
     <DesktopShell
-      query={<QueryField state="filled" query="rust" width="w-96" />}
-      sidebar={<Sidebar active="flat" query="rust" saved={SAVED} />}
+      query={<SearchBar chips={[{ mode: "must", name: "rust" }]} />}
+      sidebar={<Sidebar active="view" query="rust" tree={RUST_TREE} filtered={list.length} saved={SAVED} />}
       detail={<DetailPanel bookmark={CURSOR} />}
-      hints={[["↑↓", "瀏覽"], ["Enter", "開啟"], ["Esc", "清除查詢"]]}
+      hints={[["↑↓", "瀏覽"], ["Enter", "開啟"], ["Esc", "清除篩選"]]}
       layer={props.layer}
     >
       <ListHeader
-        path={["查詢結果"]}
+        path={[]}
         count={list.length}
         sort={props.sort}
         sortState={props.sortState}
-        trailing={<Button label="儲存查詢…" tone="secondary" />}
+        trailing={<ViewTools subtree save />}
       />
       {list.map((bookmark) => <BookmarkRow bookmark={bookmark} state={bookmark === CURSOR ? "focus" : "default"} />)}
     </DesktopShell>
@@ -57,18 +67,18 @@ function AtTag(props: { sort: Sort; layer?: Child; sortState?: ControlState }): 
   const list = props.sort === "標題" ? BY_TITLE.filter((bookmark) => AT_RUST.includes(bookmark)) : AT_RUST;
   return (
     <DesktopShell
-      query={<QueryField state="empty" width="w-96" />}
-      sidebar={<Sidebar active="tree" states={{ 1: "selected" }} saved={SAVED} />}
+      query={<SearchBar />}
+      sidebar={<Sidebar active="view" states={{ 1: "selected" }} saved={SAVED} />}
       detail={<DetailPanel bookmark={list[0]} />}
-      hints={[["↑↓", "瀏覽"], ["Space", "勾選"], ["⌘X ⌘V", "移動"], ["Del", "移除標籤"]]}
+      hints={[["↑↓", "瀏覽"], ["Space", "勾選"], ["⌘X ⌘V", "移動"], ["Del", "移除 tag"]]}
       layer={props.layer}
     >
       <ListHeader
-        path={["標籤樹", "開發", "rust"]}
+        path={["root", "開發", "rust"]}
         count={list.length}
         sort={props.sort}
         sortState={props.sortState}
-        trailing={<Segmented options={["只列這層", "含子標籤"]} active={0} />}
+        trailing={<ViewTools />}
       />
       {RUST_CHILDREN.map((node) => <FolderRow name={node.name} count={node.count} />)}
       {list.map((bookmark, index) => <BookmarkRow bookmark={bookmark} state={index === 0 ? "focus" : "default"} />)}
@@ -82,7 +92,7 @@ export default function DesktopSort(): Markup {
   return (
     <Page
       title="桌面 · 排序書籤"
-      subtitle="BACKLOG D79。標籤樹、關鍵字、彙整、收件匣共用一個排序，每台裝置各記一個。"
+      subtitle="BACKLOG D79。單一 view、彙整、收件匣共用一個排序，每台裝置各記一個。"
     >
       <Section
         title="按鈕"
@@ -107,8 +117,8 @@ export default function DesktopSort(): Markup {
       </Section>
 
       <Section
-        title="關鍵字畫面與查詢結果"
-        description="和「儲存查詢…」並排，只放圖示。標籤樹頂層的查詢結果相同。已存查詢不記排序。"
+        title="篩選的結果"
+        description="和「儲存查詢…」、「只列這層／含子 tag」並排，只放圖示。已存查詢不記排序。"
       >
         <Row columns={1}>
           <Figure title="打開選單" caption="三選一，打勾的是目前的。↑↓ 移動、Enter 選定、Esc 關閉。">
@@ -131,9 +141,9 @@ export default function DesktopSort(): Markup {
         </Row>
       </Section>
 
-      <Section title="標籤樹" description="進到一個標籤時，按鈕在「只列這層 / 含子標籤」右邊，只放圖示。">
+      <Section title="在一個 tag 裡" description="按鈕在「只列這層 / 含子 tag」右邊，只放圖示。">
         <Row columns={1}>
-          <Figure title="打開選單" caption="子標籤列一律在前、按名稱排，不受這裡影響。">
+          <Figure title="打開選單" caption="子 tag 列一律在前、按名稱排，不受這裡影響。">
             <AtTag sort="最新優先" sortState="pressed" layer={<SortMenu sort="最新優先" hover="標題" />} />
           </Figure>
           <Figure title="選了「標題」" caption="只有書籤換順序。圖示變藍。">
@@ -146,10 +156,10 @@ export default function DesktopSort(): Markup {
         <Row columns={1}>
           <Figure title="收件匣" caption="整理舊書籤時，可以從最舊的開始。">
             <DesktopShell
-              query={<QueryField state="empty" width="w-96" />}
+              query={<SearchBar />}
               sidebar={<Sidebar active="inbox" />}
               detail={<DetailPanel bookmark={INBOX_OLDEST[0]} />}
-              hints={[["↑↓", "瀏覽"], ["Space", "勾選"], ["T", "加標籤"]]}
+              hints={[["↑↓", "瀏覽"], ["Space", "勾選"], ["T", "加 tag"]]}
             >
               <ListHeader path={["收件匣"]} count={INBOX_OLDEST.length} sort="最舊優先" />
               {INBOX_OLDEST.map((bookmark, index) => (

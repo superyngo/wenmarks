@@ -11,7 +11,7 @@ const ROW_NOTE: Record<string, string> = {
   focus: "鍵盤焦點：內框，永遠可見且唯一。",
   selected: "已選取但焦點在別處。",
   dropMove: "拖曳中，放開即移動。",
-  dropCopy: "按住 ⇧ 拖曳書籤，放開即加標籤；拖的是標籤時寫 + 連結。",
+  dropCopy: "按住 ⇧ 拖曳書籤，放開即加 tag；拖的是 tag 時寫 + 連結。",
   checked: "Inbox 多選中的一列。",
 };
 
@@ -21,7 +21,7 @@ export default function DesignComponents(): Markup {
       title="wenmarks 設計系統 · 清單與輸入"
       subtitle="共用元件與各狀態。亮色主題、繁體中文介面；桌面為 Firefox，手機為 iPhone 12。"
     >
-      <Section title="書籤列（桌面）" description="52px：標題、網域、標籤、日期。多選框只在收件匣顯示。">
+      <Section title="書籤列（桌面）" description="52px：標題、網域、tag、日期。多選框只在收件匣顯示。">
         {BOOKMARK_ROW_STATES.map((state) => (
           <Row columns={1}>
             <Figure title={state} caption={ROW_NOTE[state]}>
@@ -39,7 +39,7 @@ export default function DesignComponents(): Markup {
 
       <Section title="手機列" description="44px 以上觸控高度；每列都有 ⋯，長按標題以外的地方開同一個選單。">
         <Row columns={3}>
-          <Figure title="標籤列">
+          <Figure title="tag 列">
             <Stage width="w-97.5">
               <PhoneTagRow name="rust" count={128} />
               <PhoneTagRow name="旅行" count={0} leaf />
@@ -58,7 +58,10 @@ export default function DesignComponents(): Markup {
         </Row>
       </Section>
 
-      <Section title="查詢列" description="taganize 語法；排除 -x 紅色、+x 綠色。">
+      <Section
+        title="查詢列（手機）"
+        description="taganize 語法；排除 -x 紅色、+x 綠色。桌面的搜尋列和 chip 見第 12 頁。"
+      >
         <Row columns={FIELD_STATES.length - 2}>
           <Figure title="empty">
             <Stage>
@@ -97,14 +100,14 @@ export default function DesignComponents(): Markup {
         </Row>
       </Section>
 
-      <Section title="選單與標籤選擇器" description="同一個選單元件用於桌面右鍵與手機 ⋯。">
+      <Section title="選單與 tag 選擇器" description="同一個選單元件用於桌面右鍵與手機 ⋯。">
         <Row columns={3}>
           <Figure title="書籤選單（桌面）" caption="刪除進 Raindrop 垃圾桶，執行前會再確認。">
             <Menu
               items={[
                 { label: "開啟", shortcut: "Enter" },
                 { label: "編輯", shortcut: "E", state: "hover" },
-                { label: "加標籤…", shortcut: "T" },
+                { label: "加 tag…", shortcut: "T" },
                 "separator",
                 { label: "剪下", shortcut: "⌘X" },
                 { label: "複製", shortcut: "⌘C" },
@@ -114,23 +117,23 @@ export default function DesignComponents(): Markup {
               ]}
             />
           </Figure>
-          <Figure title="⋯ 選單（手機）" caption="移動到… / 加標籤… / 移除（spec §8.8）。">
+          <Figure title="⋯ 選單（手機）" caption="移動到… / 加 tag… / 移除（spec §8.8）。">
             <Menu
               size="phone"
               width="w-64"
               title="wasm-bindgen 使用指南"
               items={[
                 { label: "移動到…" },
-                { label: "加標籤…" },
+                { label: "加 tag…" },
                 { label: "編輯" },
                 "separator",
                 { label: "從「開發/rust/wasm」移除", tone: "danger" },
               ]}
             />
           </Figure>
-          <Figure title="標籤選擇器" caption="輸入即補全既有標籤；最後一列直接建立新標籤。">
+          <Figure title="tag 選擇器" caption="輸入即補全既有 tag；最後一列直接建立新 tag。">
             <TagPicker
-              target="為 3 個書籤加標籤"
+              target="為 3 個書籤加 tag"
               selected={["閱讀/待讀"]}
               typed="開發/da"
               width="w-80"

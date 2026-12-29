@@ -2,8 +2,9 @@
 // The string JSX runtime renders once and never reconciles, so list items need no key.
 import type { Markup } from "@design/jsx/jsx-runtime";
 import { Figure, Page, Row, Section } from "../components/page.tsx";
-import { QueryField, TagsField, TextField } from "../components/field.tsx";
-import { DesktopShell, DetailPanel, ListHeader, Sidebar } from "../components/shell.tsx";
+import { TagsField, TextField } from "../components/field.tsx";
+import { SearchBar } from "../components/filter.tsx";
+import { DesktopShell, DetailPanel, ListHeader, Sidebar, ViewTools } from "../components/shell.tsx";
 import { BookmarkRow } from "../components/bookmark.tsx";
 import { Button } from "../components/button.tsx";
 import { Dialog } from "../components/dialog.tsx";
@@ -14,13 +15,13 @@ const EXISTING = BOOKMARKS[1];
 function RustView(props: { layer: Markup }): Markup {
   return (
     <DesktopShell
-      query={<QueryField state="empty" width="w-96" />}
-      sidebar={<Sidebar active="tree" states={{ 1: "selected" }} />}
+      query={<SearchBar />}
+      sidebar={<Sidebar active="view" states={{ 1: "selected" }} />}
       detail={<DetailPanel bookmark={AT_RUST[0]} url="https://doc.rust-lang.org/book/" />}
       hints={[["Tab", "下一個欄位"], ["Enter", "確認"], ["Esc", "取消"]]}
       layer={props.layer}
     >
-      <ListHeader path={["標籤樹", "開發", "rust"]} count={AT_RUST.length} />
+      <ListHeader path={["root", "開發", "rust"]} count={AT_RUST.length} trailing={<ViewTools />} />
       {AT_RUST.map((bookmark, index) => <BookmarkRow bookmark={bookmark} state={index === 0 ? "focus" : "default"} />)}
     </DesktopShell>
   );
@@ -34,7 +35,7 @@ export default function DesktopAddDelete(): Markup {
     >
       <Section
         title="新增"
-        description="網址必填；標題留空由 Raindrop 解析；沒有標籤就進收件匣；收藏集預設 Unsorted。"
+        description="網址必填；標題留空由 Raindrop 解析；沒有 tag 就進收件匣；收藏集預設 Unsorted。"
       >
         <Row columns={1}>
           <Figure
@@ -72,7 +73,7 @@ export default function DesktopAddDelete(): Markup {
 
       <Section
         title="刪除"
-        description="一個指令，移到 Raindrop 的垃圾桶；執行前寫出要刪的是哪一個。移除標籤永遠不會刪除書籤。"
+        description="一個指令，移到 Raindrop 的垃圾桶；執行前寫出要刪的是哪一個。移除 tag 永遠不會刪除書籤。"
       >
         <Row columns={1}>
           <Figure

@@ -47,7 +47,7 @@ export default function PhoneStates(): Markup {
           </Figure>
           <Figure title="首次拉取" caption="橫幅在每個分頁頂端，拉完自動消失。">
             <PhoneFrame>
-              <PhoneScreen nav={<PhoneNavBar title="標籤" large />} tabs={0} inbox={5}>
+              <PhoneScreen nav={<PhoneNavBar title="tag" large />} tabs={0} inbox={5}>
                 <Banner tone="info" icon="sync" size="phone">
                   <span>已收到 1,250 個書籤，約 1 分 45 秒後完成。</span>
                   <Meter fill="w-1/8" />
@@ -63,7 +63,7 @@ export default function PhoneStates(): Markup {
               <PhoneScreen nav={<PhoneNavBar title="收件匣" trailing="完成" large />}>
                 {INBOX.map((bookmark) => <PhoneBookmarkRow bookmark={bookmark} checkbox state="checked" />)}
               </PhoneScreen>
-              <Toast size="phone">加標籤 閱讀/書：18 / 40 · 限流，12 秒後繼續</Toast>
+              <Toast size="phone">加 tag 閱讀/書：18 / 40 · 限流，12 秒後繼續</Toast>
             </PhoneFrame>
           </Figure>
         </Row>
@@ -85,7 +85,7 @@ export default function PhoneStates(): Markup {
                   items={[
                     { label: "編輯…", state: "disabled" },
                     { label: "移動到…", state: "disabled" },
-                    { label: "加標籤…", state: "disabled" },
+                    { label: "加 tag…", state: "disabled" },
                     { label: "移除「開發/rust」", state: "disabled" },
                     "separator",
                     { label: "刪除書籤…", state: "disabled" },
@@ -100,16 +100,16 @@ export default function PhoneStates(): Markup {
           <Figure title="收件匣清空" caption="分頁列的數字跟著消失。">
             <PhoneFrame>
               <PhoneScreen nav={<PhoneNavBar title="收件匣" large />} tabs={1} inbox={0}>
-                <EmptyState icon="check" title="收件匣是空的" size="phone">每個書籤都有標籤了。</EmptyState>
+                <EmptyState icon="check" title="收件匣是空的" size="phone">每個書籤都有 tag 了。</EmptyState>
               </PhoneScreen>
             </PhoneFrame>
           </Figure>
-          <Figure title="寫入失敗" caption="標籤目錄不見了也用警告框，按鈕是「稍後」與「重建」。">
+          <Figure title="寫入失敗" caption="tag 目錄不見了也用警告框，按鈕是「稍後」與「重建」。">
             <PhoneFrame>
               <PhoneScreen nav={<PhoneNavBar title="收件匣" trailing="完成" large />}>
                 {INBOX.map((bookmark) => <PhoneBookmarkRow bookmark={bookmark} checkbox state="checked" />)}
               </PhoneScreen>
-              <PhoneAlert title="加標籤停在第 19 個" actions={["稍後", "重試 22 個"]}>
+              <PhoneAlert title="加 tag 停在第 19 個" actions={["稍後", "重試 22 個"]}>
                 「CSS grid 版面指南」不確定有沒有寫入：連不上 api.raindrop.io。前 18 個已經加上 閱讀/書，剩下 22
                 個還沒確認。
               </PhoneAlert>

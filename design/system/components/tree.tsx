@@ -47,7 +47,7 @@ export function TreeRow(props: { node: TreeNode; state?: RowState; width?: strin
         {node.leaf ? "" : <Icon name={node.open ? "chevronDown" : "chevronRight"} size="size-3.5" />}
       </span>
       <span class={`min-w-0 flex-1 truncate ${node.count === 0 ? "text-muted" : "text-text"}`}>{node.name}</span>
-      {state === "dropCopy" ? <span class="text-micro text-ok">+ 加標籤</span> : ""}
+      {state === "dropCopy" ? <span class="text-micro text-ok">+ 加 tag</span> : ""}
       {state === "dropMove" ? <span class="text-micro text-accent">移到這裡</span> : ""}
       <Count value={node.count} />
     </div>

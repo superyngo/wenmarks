@@ -16,20 +16,20 @@ const ADD = <Icon name="plus" size="size-6" />;
 export default function PhoneTreeSearch(): Markup {
   return (
     <Page
-      title="iPhone · 標籤樹與搜尋"
+      title="iPhone · Tag tree 與搜尋"
       subtitle="spec §8.1、§8.2、§8.4。樹一層一個畫面（下一層見「版面 · iPhone 12」）；搜尋分頁放關鍵字與查詢。"
     >
       <Section
-        title="標籤樹的第一層"
-        description="根層只有標籤，沒有書籤：沒標籤的書籤都在收件匣。收藏集放在最下面，是唯讀篩選。"
+        title="Tag tree 的第一層"
+        description="根層只有 tag，沒有書籤：沒 tag 的書籤都在收件匣。收藏集放在最下面，是唯讀篩選。"
       >
         <Row columns={1}>
           <Figure
-            title="標籤 · 根層"
+            title="tag · 根層"
             caption="右上 ＋ 開新增書籤。點收藏集只篩選，和查詢是 AND；wenmarks 不在收藏集之間搬書籤。"
           >
             <PhoneFrame>
-              <PhoneScreen nav={<PhoneNavBar title="標籤" trailing={ADD} large />} tabs={0}>
+              <PhoneScreen nav={<PhoneNavBar title="tag" trailing={ADD} large />} tabs={0}>
                 {TREE.filter((node) => node.depth === 0).map((node) => (
                   <PhoneTagRow name={node.name} count={node.count} />
                 ))}
@@ -73,7 +73,7 @@ export default function PhoneTreeSearch(): Markup {
           </Figure>
           <Figure
             title="查詢 rust -async · 樹"
-            caption="同一個樹的下鑽畫面，只剩符合的標籤，數字是篩選後的數量。"
+            caption="同一個樹的下鑽畫面，只剩符合的 tag，數字是篩選後的數量。"
           >
             <PhoneFrame>
               <PhoneScreen nav={<PhoneNavBar title="搜尋" />} tabs={2}>

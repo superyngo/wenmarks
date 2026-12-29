@@ -14,7 +14,7 @@ const ROW_NOTE: Record<string, string> = {
   focus: "鍵盤焦點：內框，永遠可見且唯一。",
   selected: "已選取但焦點在別處。",
   dropMove: "拖曳中，放開即移動。",
-  dropCopy: "按住 ⇧ 拖曳書籤，放開即加標籤；拖的是標籤時寫 + 連結。",
+  dropCopy: "按住 ⇧ 拖曳書籤，放開即加 tag；拖的是 tag 時寫 + 連結。",
   checked: "Inbox 多選中的一列。",
 };
 
@@ -59,7 +59,7 @@ export default function DesignSystem(): Markup {
         ))}
       </Section>
 
-      <Section title="標籤" description="完整路徑，分隔線變淡。選取時反白；在選擇器中可移除。">
+      <Section title="tag" description="完整路徑，分隔線變淡。選取時反白；在選擇器中可移除。">
         <Row columns={CHIP_STATES.length + 1}>
           {CHIP_STATES.map((state) => (
             <Figure title={state}>
@@ -94,7 +94,7 @@ export default function DesignSystem(): Markup {
           </Figure>
           <Figure title="側欄目的地" caption="目前所在處以底色標示。">
             <Stage width="w-64" tone="pane">
-              <NavItem icon="tree" label="標籤樹" state="active" />
+              <NavItem icon="tree" label="Tag tree" state="active" />
               <NavItem icon="inbox" label="收件匣" count={37} />
               <NavItem icon="health" label="健康檢查" count={12} />
               <NavItem icon="settings" label="設定" />
@@ -108,7 +108,7 @@ export default function DesignSystem(): Markup {
           <Figure title="收件匣有焦點">
             <Stage width="w-200">
               <KeyHints
-                hints={[["↑↓", "瀏覽"], ["Space", "選取"], ["T", "加標籤"], ["N", "下一個"], ["/", "搜尋"], [
+                hints={[["↑↓", "瀏覽"], ["Space", "選取"], ["T", "加 tag"], ["N", "下一個"], ["/", "搜尋"], [
                   "Esc",
                   "取消",
                 ]]}

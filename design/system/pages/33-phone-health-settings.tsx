@@ -69,7 +69,7 @@ function SettingsList(props: { theme: string; sync: string }): Markup {
         <Item label="完整比對（約 45 次呼叫）" tone="accent" />
         <Item label="同步紀錄" more />
       </Group>
-      <Group title="標籤目錄與健康">
+      <Group title="tag 目錄與健康">
         <span class="flex flex-col gap-1.5 border-b border-border px-3 py-2.5 text-phone-body">
           <span class="flex justify-between">
             備註空間<span class="text-muted">3,412 / 10,000</span>
@@ -128,7 +128,7 @@ export default function PhoneHealthSettings(): Markup {
             <PhoneFrame>
               <PhoneScreen nav={<PhoneNavBar title="成員相同" back="健康" />} tabs={3}>
                 <div class="flex flex-1 flex-col gap-4 p-4 text-phone-body">
-                  <span>這兩個標籤標在同一組 9 個書籤上，可以合併成一個。</span>
+                  <span>這兩個 tag 標在同一組 9 個書籤上，可以合併成一個。</span>
                   <div class="flex flex-wrap items-center gap-1">
                     <TagChip path="工具/書籤" size="phone" />
                     <span class="text-muted">→</span>
@@ -139,7 +139,7 @@ export default function PhoneHealthSettings(): Markup {
                     <span>Raindrop 瀏覽器擴充功能</span>
                     <span>還有 7 個…</span>
                   </div>
-                  <CallNote>Raindrop 呼叫 3 次：重新命名 1 次＋標籤目錄 2 次</CallNote>
+                  <CallNote>Raindrop 呼叫 3 次：重新命名 1 次＋tag 目錄 2 次</CallNote>
                   <span class="flex-1" />
                   <span class="flex h-12 items-center justify-center rounded-panel bg-accent-fill font-semibold text-accent-ink">
                     合併…

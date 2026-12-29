@@ -1,8 +1,9 @@
 import type { Markup } from "@design/jsx/jsx-runtime";
 import { Figure, Page, Row, Section } from "../components/page.tsx";
 import { DesktopFrame, TopBar } from "../components/chrome.tsx";
-import { DesktopShell, DetailPanel, ListHeader, Sidebar } from "../components/shell.tsx";
-import { QueryField, TextField } from "../components/field.tsx";
+import { DesktopShell, DetailPanel, ListHeader, Sidebar, ViewTools } from "../components/shell.tsx";
+import { TextField } from "../components/field.tsx";
+import { SearchBar } from "../components/filter.tsx";
 import { BookmarkRow } from "../components/bookmark.tsx";
 import { Button } from "../components/button.tsx";
 import { Icon } from "../components/icon.tsx";
@@ -13,7 +14,7 @@ export default function DesktopFirstRun(): Markup {
   return (
     <Page
       title="桌面 · 第一次開啟與首次拉取"
-      subtitle="spec §7.1 與 §9：還沒有 token 時只有連接畫面；連上後先拉收藏集，再由新到舊一頁頁拉書籤，最後拉標籤目錄。"
+      subtitle="spec §7.1 與 §9：還沒有 token 時只有連接畫面；連上後先拉收藏集，再由新到舊一頁頁拉書籤，最後拉 tag 目錄。"
     >
       <Section title="沒有 token" description="這個瀏覽器還沒連接 Raindrop：只有連接畫面，沒有側欄與列表。">
         <Row columns={1}>
@@ -23,7 +24,7 @@ export default function DesktopFirstRun(): Markup {
           >
             <DesktopFrame>
               <TopBar
-                query={<QueryField state="disabled" width="w-96" />}
+                query={<SearchBar disabled />}
                 status={{ text: "未連接", icon: "key" }}
                 readOnly
               />
@@ -60,10 +61,10 @@ export default function DesktopFirstRun(): Markup {
         <Row columns={1}>
           <Figure
             title="拉取中"
-            caption="書籤由新到舊到達，所以最近存的先出現。標籤目錄最後才到，空標籤（例如 生活/旅行）要等它到了才出現。拉取中可以編輯：寫入排在背景讀取之前。"
+            caption="書籤由新到舊到達，所以最近存的先出現。tag 目錄最後才到，空 tag（例如 生活/旅行）要等它到了才出現。拉取中可以編輯：寫入排在背景讀取之前。"
           >
             <DesktopShell
-              query={<QueryField state="empty" width="w-96" />}
+              query={<SearchBar />}
               status={{ text: "首次拉取中" }}
               banner={
                 <Banner tone="info" icon="sync">
@@ -73,11 +74,11 @@ export default function DesktopFirstRun(): Markup {
                   </span>
                 </Banner>
               }
-              sidebar={<Sidebar active="tree" tree={FIRST_PULL_TREE} states={{ 1: "selected" }} />}
+              sidebar={<Sidebar active="view" tree={FIRST_PULL_TREE} states={{ 1: "selected" }} />}
               detail={<DetailPanel bookmark={AT_RUST[0]} url="https://doc.rust-lang.org/book/" />}
               hints={[["↑↓", "瀏覽"], ["Enter", "開啟"], ["/", "搜尋"]]}
             >
-              <ListHeader path={["開發", "rust"]} count={1} />
+              <ListHeader path={["root", "開發", "rust"]} count={1} trailing={<ViewTools />} />
               <BookmarkRow bookmark={AT_RUST[0]} state="selected" />
             </DesktopShell>
           </Figure>

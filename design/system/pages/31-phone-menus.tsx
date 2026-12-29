@@ -14,7 +14,7 @@ const TARGET = AT_RUST[1];
 const BOOKMARK_ITEMS: MenuItem[] = [
   { label: "編輯…" },
   { label: "移動到…" },
-  { label: "加標籤…" },
+  { label: "加 tag…" },
   { label: "移除「開發/rust」" },
   "separator",
   { label: "刪除書籤…", tone: "danger" },
@@ -35,14 +35,14 @@ export default function PhoneMenus(): Markup {
   return (
     <Page
       title="iPhone · 選單與長按"
-      subtitle="spec §8.8。手機沒有拖曳與剪下貼上：每個書籤列與標籤列都有 ⋯，選單裡的「移動到…」「加標籤…」（標籤列是「連結到…」）取代它們。"
+      subtitle="spec §8.8。手機沒有拖曳與剪下貼上：每個書籤列與 tag 列都有 ⋯，選單裡的「移動到…」「加 tag…」（tag 列是「連結到…」）取代它們。"
     >
       <Section
         title="書籤選單"
         description="⋯ 與長按列的空白處開同一個選單；長按標題留給 iOS 的連結預覽，wenmarks 不攔截。"
       >
         <Row columns={3}>
-          <Figure title="點 ⋯" caption="選單從按鈕往下長，不蓋住畫面。移除只移除目前這層的標籤，不刪書籤。">
+          <Figure title="點 ⋯" caption="選單從按鈕往下長，不蓋住畫面。移除只移除目前這層的 tag，不刪書籤。">
             <RustScreen>
               <div class="absolute right-3 top-108">
                 <Menu items={BOOKMARK_ITEMS} size="phone" title={TARGET.title} width="w-64" />
@@ -90,11 +90,11 @@ export default function PhoneMenus(): Markup {
         </Row>
       </Section>
       <Section
-        title="標籤選單與「移動到…」"
-        description="標籤的 ⋯ 和桌面右鍵選單同一組操作，剪下／複製／貼上換成「移動到…」「連結到…」（連結＝書籤加上對應的路徑，原標籤保留）。"
+        title="tag 選單與「移動到…」"
+        description="tag 的 ⋯ 和桌面右鍵選單同一組操作，剪下／複製／貼上換成「移動到…」「連結到…」（連結＝書籤加上對應的路徑，原 tag 保留）。"
       >
         <Row columns={2}>
-          <Figure title="標籤列的 ⋯" caption="長按標籤列的空白處也開這個選單。">
+          <Figure title="tag 列的 ⋯" caption="長按 tag 列的空白處也開這個選單。">
             <RustScreen>
               <div class="absolute right-12 top-41">
                 <Menu
@@ -105,7 +105,7 @@ export default function PhoneMenus(): Markup {
                     { label: "合併到…" },
                     { label: "描述…" },
                     "separator",
-                    { label: "刪除標籤…", tone: "danger" },
+                    { label: "刪除 tag…", tone: "danger" },
                   ]}
                   size="phone"
                   title="開發/rust/wasm"
@@ -116,7 +116,7 @@ export default function PhoneMenus(): Markup {
           </Figure>
           <Figure
             title="移動到…"
-            caption="同一個標籤選擇器，填滿底部面板。「移動」把 開發/rust 換成選的標籤；「加標籤…」則是加上它。"
+            caption="同一個 tag 選擇器，填滿底部面板。「移動」把 開發/rust 換成選的 tag；「加 tag…」則是加上它。"
           >
             <RustScreen>
               <PhoneSheet title="移動到" confirm="移動">

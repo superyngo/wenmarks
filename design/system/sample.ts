@@ -92,7 +92,10 @@ export const INBOX: Bookmark[] = [
   { title: "Deno 2.9 發布", domain: "deno.com", tags: [], date: "12/09", collection: "Unsorted" },
 ];
 
-/// Every keyword (path segment) with its distinct count, for the flat view (spec §8.2).
+/// Every bookmark, untagged ones too: the count of `root`.
+export const ROOT_COUNT = 1113;
+
+/// Every keyword (path segment) with its distinct count (spec §8.2).
 export const KEYWORDS = [
   { name: "開發", count: 412 },
   { name: "閱讀", count: 305 },
@@ -117,6 +120,16 @@ export const FILTERED_TREE: TreeNode[] = [
   { name: "書", count: 1, depth: 1, leaf: true },
 ];
 
+/// The same for `rust` alone.
+export const RUST_TREE: TreeNode[] = [
+  { name: "開發", count: 4, depth: 0, open: true },
+  { name: "rust", count: 4, depth: 1, open: true },
+  { name: "wasm", count: 1, depth: 2, leaf: true },
+  { name: "async", count: 1, depth: 2, leaf: true },
+  { name: "閱讀", count: 1, depth: 0, open: true },
+  { name: "書", count: 1, depth: 1, leaf: true },
+];
+
 export const COLLECTIONS = [
   { name: "Unsorted", count: 1204 },
   { name: "開發", count: 512 },
@@ -127,7 +140,7 @@ export type Finding = { check?: string; tags: string[]; note?: string; action: s
 
 /// One row per finding; the check name shows on the first row of its group (spec §8.6, view.health).
 export const FINDINGS: Finding[] = [
-  { check: "只有一個書籤的葉標籤", tags: ["生活/食譜/湯"], action: "合併到上層…" },
+  { check: "只有一個書籤的葉 tag", tags: ["生活/食譜/湯"], action: "合併到上層…" },
   { tags: ["工作/面試"], action: "合併到上層…" },
   { check: "相近的路徑段", tags: ["閱讀/書", "閱讀/書籍"], action: "合併…" },
   { check: "成員相同", tags: ["工具/書籤", "開發/web/raindrop"], note: "9 個書籤", action: "合併…" },
@@ -136,8 +149,8 @@ export const FINDINGS: Finding[] = [
   { check: "同一關鍵字在多處", tags: ["閱讀/待讀", "開發/待讀"], action: "檢視" },
   { check: "重複網址", tags: [], note: "developer.raindrop.io · 2 個書籤", action: "檢視" },
   { tags: [], note: "tokio.rs/tokio/tutorial · 2 個書籤", action: "檢視" },
-  { check: "空標籤", tags: ["生活/旅行"], action: "刪除標籤…" },
-  { check: "前綴與子標籤並存", tags: ["開發/rust", "開發/rust/wasm"], note: "1 個書籤", action: "移除 開發/rust" },
+  { check: "空 tag", tags: ["生活/旅行"], action: "刪除 tag…" },
+  { check: "前綴與子 tag 並存", tags: ["開發/rust", "開發/rust/wasm"], note: "1 個書籤", action: "移除 開發/rust" },
   { check: "只差大小寫", tags: ["開發/Rust", "開發/rust"], action: "合併…" },
   { check: "名稱不合規", tags: ["工具/-舊"], note: "以 - 開頭", action: "重新命名…" },
   { tags: ["生活/Cafe\u0301"], note: "不是 NFC", action: "轉成 NFC…" },

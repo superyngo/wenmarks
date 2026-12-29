@@ -22,7 +22,7 @@ function SelectionBar(): Markup {
       <span class="text-muted">已選 2 個</span>
       <span class="flex items-center gap-1 font-semibold text-accent">
         <Icon name="tag" size="size-5" />
-        加標籤
+        加 tag
       </span>
     </div>
   );
@@ -32,12 +32,12 @@ export default function LayoutPhone(): Markup {
   return (
     <Page
       title="版面 · iPhone 12"
-      subtitle="主畫面 Web App，390×844。底部分頁列版面（2026-12-17 選定）：標籤樹點進 開發/rust，以及收件匣多選。"
+      subtitle="主畫面 Web App，390×844。底部分頁列版面（2026-12-17 選定）：Tag tree 點進 開發/rust，以及收件匣多選。"
     >
-      <Section title="底部分頁列" description="標籤、收件匣、搜尋、健康、設定五個分頁；樹一層一個畫面。">
+      <Section title="底部分頁列" description="tag、收件匣、搜尋、健康、設定五個分頁；樹一層一個畫面。">
         <Row columns={2}>
           <Figure
-            title="標籤樹 › 開發 › rust"
+            title="Tag tree › 開發 › rust"
             caption="iOS 慣用的結構；任何時候一點就能回收件匣。代價：分頁列佔 50px。"
           >
             <PhoneFrame>
@@ -46,7 +46,7 @@ export default function LayoutPhone(): Markup {
               </PhoneScreen>
             </PhoneFrame>
           </Figure>
-          <Figure title="收件匣 · 多選" caption="選取後底部出現「加標籤」，取代分頁列。">
+          <Figure title="收件匣 · 多選" caption="選取後底部出現「加 tag」，取代分頁列。">
             <PhoneFrame>
               <PhoneScreen nav={<PhoneNavBar title="收件匣" trailing="完成" large />}>
                 <InboxList />

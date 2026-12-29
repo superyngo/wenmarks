@@ -44,9 +44,9 @@ export default function PhoneSort(): Markup {
       title="iPhone · 排序書籤"
       subtitle="BACKLOG D79。和桌面相同的三種排序；手機一律只放圖示，每台裝置各記一個。"
     >
-      <Section title="標籤分頁" description="圖示在書籤區最上面一列的最右邊，子標籤不受影響。">
+      <Section title="tag 分頁" description="圖示在書籤區最上面一列的最右邊，子 tag 不受影響。">
         <Row columns={3}>
-          <Figure title="進到一個標籤" caption="圖示可點的範圍是 44px。">
+          <Figure title="進到一個 tag" caption="圖示可點的範圍是 44px。">
             <Level sort="最新優先" />
           </Figure>
           <Figure title="點圖示" caption="選單掛在圖示下方，打勾的是目前的排序；點外面關閉。">

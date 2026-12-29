@@ -100,21 +100,21 @@ export default function PhoneKeywordsSubtree(): Markup {
 
       <Section
         title="子樹模式"
-        description="書籤區右上的開關，預設「只列這層」。「含子標籤」列出整棵子樹，每個書籤一次，不在這層的變淡並寫出子標籤。"
+        description="書籤區右上的開關，預設「只列這層」。「含子 tag」列出整棵子樹，每個書籤一次，不在這層的變淡並寫出子 tag。"
       >
         <Row columns={3}>
           <Figure title="只列這層（預設）" caption="和原本的下一層畫面一樣。">
             <RustScreen />
           </Figure>
-          <Figure title="含子標籤" caption="↳ 後面是相對路徑；在兩個子標籤的書籤只列一次。">
+          <Figure title="含子 tag" caption="↳ 後面是相對路徑；在兩個子 tag 的書籤只列一次。">
             <RustScreen subtree />
           </Figure>
           <Figure
             title="⋯ → 移動到… 閱讀/書"
-            caption="書籤在子樹裡超過一個標籤，先問。其他標籤保留。"
+            caption="書籤在子樹裡超過一個 tag，先問。其他 tag 保留。"
           >
             <RustScreen subtree>
-              <PhoneAlert title="移動這個書籤的 2 個標籤？" actions={["取消", "移動"]}>
+              <PhoneAlert title="移動這個書籤的 2 個 tag？" actions={["取消", "移動"]}>
                 {MULTI.inside.join("、")} 都換成 閱讀/書；閱讀/待讀 保留。Raindrop 呼叫 1 次。
               </PhoneAlert>
             </RustScreen>

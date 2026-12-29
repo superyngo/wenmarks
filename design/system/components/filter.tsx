@@ -70,18 +70,26 @@ function MoreChips(props: { count: number; open?: boolean }): Markup {
 }
 
 /// The search bar: text at the left with its 模糊 / 精確 switch, chips at the right, × clears it all.
-/// `fits` is how many chips have room; the rest sit behind `+N`.
+/// `fits` is how many chips have room; the rest sit behind `+N`. `disabled`: no token yet.
 export function SearchBar(
-  props: { text?: string; mode?: TextMode; focus?: boolean; chips?: FilterChip[]; fits?: number; moreOpen?: boolean },
+  props: {
+    text?: string;
+    mode?: TextMode;
+    focus?: boolean;
+    chips?: FilterChip[];
+    fits?: number;
+    moreOpen?: boolean;
+    disabled?: boolean;
+  },
 ): Markup {
   const chips = props.chips ?? [];
   const fits = props.fits ?? chips.length;
   const text = props.text ?? "";
   return (
     <div
-      class={`flex h-8 w-180 items-center gap-2 rounded-control border bg-canvas px-2.5 text-body ${
-        props.focus ? "border-focus ring-2 ring-accent-soft" : "border-border"
-      }`}
+      class={`flex h-8 w-180 items-center gap-2 rounded-control border px-2.5 text-body ${
+        props.disabled ? "bg-pane" : "bg-canvas"
+      } ${props.focus ? "border-focus ring-2 ring-accent-soft" : "border-border"}`}
     >
       <span class="text-muted">
         <Icon name="search" />
@@ -90,7 +98,7 @@ export function SearchBar(
         <span class={`truncate ${text === "" ? "text-dim" : "text-text"}`}>{text === "" ? "搜尋文字" : text}</span>
         {props.focus ? <span class="h-4 w-px bg-text" /> : ""}
       </span>
-      <Segmented options={["模糊", "精確"]} active={props.mode === "exact" ? 1 : 0} />
+      {props.disabled ? "" : <Segmented options={["模糊", "精確"]} active={props.mode === "exact" ? 1 : 0} />}
       {chips.slice(0, fits).map((chip) => <KeywordChip chip={chip} />)}
       {chips.length > fits ? <MoreChips count={chips.length - fits} open={props.moreOpen} /> : ""}
       {chips.length > 0 || text !== ""

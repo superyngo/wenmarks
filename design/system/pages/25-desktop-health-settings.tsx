@@ -1,7 +1,8 @@
 import type { Child, Markup } from "@design/jsx/jsx-runtime";
 import { Meter } from "../components/status.tsx";
 import { Figure, Page, Row, Section } from "../components/page.tsx";
-import { QueryField, TextField } from "../components/field.tsx";
+import { TextField } from "../components/field.tsx";
+import { SearchBar } from "../components/filter.tsx";
 import { DesktopShell, DetailPanel, Sidebar } from "../components/shell.tsx";
 import { Button, Segmented } from "../components/button.tsx";
 import { Menu } from "../components/menu.tsx";
@@ -63,14 +64,14 @@ function SettingsBody(props: { theme: number }): Markup {
           <Button label="完整比對（約 45 次呼叫）" tone="secondary" />
         </div>
       </SettingsGroup>
-      <SettingsGroup title="標籤目錄">
+      <SettingsGroup title="tag 目錄">
         <span class="text-body">備註空間 3,412 / 10,000 字元</span>
         <Meter fill="w-1/3" />
-        <span class="text-caption text-muted">存放空標籤與標籤描述；超過上限的修改會被拒絕。</span>
+        <span class="text-caption text-muted">存放空 tag 與 tag 描述；超過上限的修改會被拒絕。</span>
       </SettingsGroup>
       <SettingsGroup title="匯出">
         <span class="text-caption text-muted">
-          下載 wenmarks-export-20261217.json：書籤、收藏集、標籤目錄。不含 token。
+          下載 wenmarks-export-20261217.json：書籤、收藏集、tag 目錄。不含 token。
         </span>
         <div>
           <Button label="匯出 JSON" tone="secondary" />
@@ -120,7 +121,7 @@ export default function DesktopHealthSettings(): Markup {
               detail={
                 <DetailPanel>
                   <span class="text-title font-semibold">成員相同</span>
-                  <span class="text-body">這兩個標籤標在同一組 9 個書籤上，可以合併成一個。</span>
+                  <span class="text-body">這兩個 tag 標在同一組 9 個書籤上，可以合併成一個。</span>
                   <div class="flex flex-wrap items-center gap-1">
                     <TagChip path="工具/書籤" />
                     <span class="text-muted">→</span>
@@ -131,7 +132,7 @@ export default function DesktopHealthSettings(): Markup {
                     <span>Raindrop 瀏覽器擴充功能</span>
                     <span>還有 7 個…</span>
                   </div>
-                  <CallNote>Raindrop 呼叫 3 次：重新命名 1 次＋標籤目錄 2 次</CallNote>
+                  <CallNote>Raindrop 呼叫 3 次：重新命名 1 次＋tag 目錄 2 次</CallNote>
                   <span class="flex-1" />
                   <div class="flex gap-2">
                     <Button label="合併…" tone="primary" />
@@ -144,21 +145,21 @@ export default function DesktopHealthSettings(): Markup {
         <Row columns={1}>
           <Figure
             title="選取「名稱不合規 · 生活/Café」"
-            caption="這個標籤的 é 是 e 加上重音符號兩個字元（常見於 macOS），看起來一樣，比對時卻不同。轉成 NFC 就是重新命名成單一字元的寫法；那個寫法已經有標籤時合併過去。按了先確認，不會自動改。"
+            caption="這個 tag 的 é 是 e 加上重音符號兩個字元（常見於 macOS），看起來一樣，比對時卻不同。轉成 NFC 就是重新命名成單一字元的寫法；那個寫法已經有 tag 時合併過去。按了先確認，不會自動改。"
           >
             <HealthView
               selected={DECOMPOSED}
               detail={
                 <DetailPanel>
                   <span class="text-title font-semibold">名稱不合規 · 不是 NFC</span>
-                  <span class="text-body">名稱看起來一樣，但用了另一種字元寫法，會和同名的標籤分成兩個。</span>
+                  <span class="text-body">名稱看起來一樣，但用了另一種字元寫法，會和同名的 tag 分成兩個。</span>
                   <div class="flex flex-wrap items-center gap-1">
                     <TagChip path={DECOMPOSED} />
                     <span class="text-muted">→</span>
                     <TagChip path="生活/Café" />
                   </div>
                   <span class="text-caption text-muted">é 寫成 e＋重音符號（2 個字元）→ é（1 個字元）· 3 個書籤</span>
-                  <CallNote>Raindrop 呼叫 3 次：重新命名 1 次＋標籤目錄 2 次</CallNote>
+                  <CallNote>Raindrop 呼叫 3 次：重新命名 1 次＋tag 目錄 2 次</CallNote>
                   <span class="flex-1" />
                   <div class="flex gap-2">
                     <Button label="轉成 NFC…" tone="primary" />
@@ -170,14 +171,14 @@ export default function DesktopHealthSettings(): Markup {
         </Row>
       </Section>
 
-      <Section title="設定" description="語言與主題、token、快取與同步、標籤目錄空間、匯出、登出；版本號在頂列與這裡。">
+      <Section title="設定" description="語言與主題、token、快取與同步、tag 目錄空間、匯出、登出；版本號在頂列與這裡。">
         <Row columns={1}>
           <Figure
             title="設定"
             caption="token 只顯示「已設定」，存好就不再顯示。登出清掉這台瀏覽器的 token 與快取，不動 Raindrop 上的資料。"
           >
             <DesktopShell
-              query={<QueryField state="empty" width="w-96" />}
+              query={<SearchBar />}
               sidebar={<Sidebar active="settings" />}
               hints={[["Tab", "下一個"], ["Enter", "執行"]]}
             >
@@ -192,7 +193,7 @@ export default function DesktopHealthSettings(): Markup {
           >
             <div class="theme-dark">
               <DesktopShell
-                query={<QueryField state="empty" width="w-96" />}
+                query={<SearchBar />}
                 sidebar={<Sidebar active="settings" />}
                 hints={[["↑↓", "瀏覽"], ["Enter", "選擇"], ["Esc", "關閉"]]}
                 layer={

@@ -33,17 +33,17 @@ export default function PhoneInboxEdit(): Markup {
     >
       <Section
         title="收件匣分類"
-        description="多選後按「加標籤」（見「版面 · iPhone 12」），一個選擇器套用到全部，套用後它們離開收件匣。"
+        description="多選後按「加 tag」（見「版面 · iPhone 12」），一個選擇器套用到全部，套用後它們離開收件匣。"
       >
         <Row columns={2}>
-          <Figure title="加標籤" caption="可以補完既有標籤，也可以直接建立新標籤。">
+          <Figure title="加 tag" caption="可以補完既有 tag，也可以直接建立新 tag。">
             <PhoneFrame>
               <PhoneScreen nav={<PhoneNavBar title="收件匣" trailing="完成" large />}>
                 {INBOX.map((bookmark, index) => (
                   <PhoneBookmarkRow bookmark={bookmark} checkbox state={index < 2 ? "checked" : "default"} />
                 ))}
               </PhoneScreen>
-              <PhoneSheet title="加標籤" confirm="套用" height="h-3/5">
+              <PhoneSheet title="加 tag" confirm="套用" height="h-3/5">
                 <TagPicker
                   target="2 個書籤加上"
                   selected={[]}
@@ -68,7 +68,7 @@ export default function PhoneInboxEdit(): Markup {
           </Figure>
         </Row>
       </Section>
-      <Section title="編輯、新增、刪除" description="編輯與刪除從書籤選單進入；新增從標籤分頁右上的 ＋。">
+      <Section title="編輯、新增、刪除" description="編輯與刪除從書籤選單進入；新增從 tag 分頁右上的 ＋。">
         <Row columns={3}>
           <Figure title="編輯" caption="摘要只顯示不編輯。刪除放在最下面，和儲存分開。">
             <RustScreen>
@@ -129,7 +129,7 @@ export default function PhoneInboxEdit(): Markup {
                 <div class="flex flex-col overflow-hidden rounded-panel bg-canvas">
                   <span class="flex flex-col items-center gap-1 border-b border-border px-4 py-3 text-center text-phone-caption text-muted">
                     <span class="font-semibold">刪除「{EDITED.title}」？</span>
-                    移到 Raindrop 的垃圾桶，可以在 Raindrop 裡救回。只想移除標籤，請用「移除」。
+                    移到 Raindrop 的垃圾桶，可以在 Raindrop 裡救回。只想移除 tag，請用「移除」。
                   </span>
                   <span class="flex h-14 items-center justify-center text-phone-title text-danger">
                     刪除書籤

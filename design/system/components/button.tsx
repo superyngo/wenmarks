@@ -78,7 +78,7 @@ export function SortButton(
 }
 
 /// A segmented switch: one option active. The phone search result switch (清單 / 樹) and the tree's
-/// 只列這層 / 含子標籤 switch (view.subtree-mode) share it.
+/// 只列這層 / 含子 tag switch (view.subtree-mode) share it.
 export function Segmented(props: { options: string[]; active: number; size?: "desktop" | "phone" }): Markup {
   const phone = props.size === "phone";
   return (
