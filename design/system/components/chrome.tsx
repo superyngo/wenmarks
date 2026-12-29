@@ -92,7 +92,7 @@ export function NavItem(props: { icon: IconName; label: string; count?: number; 
   const active = props.state === "active";
   return (
     <div
-      class={`flex h-7 items-center gap-2 rounded-control px-2 text-body ${
+      class={`flex h-7 shrink-0 items-center gap-2 rounded-control px-2 text-body ${
         active ? "bg-selected font-medium text-accent" : "text-text"
       }`}
     >

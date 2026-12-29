@@ -1,6 +1,6 @@
 # A divider under the destinations in the left panel (D132)
 
-Status: waits for the owner's approval.
+Status: approved 2026-12-29. Step 1 is done; steps 2–5 wait for the owner's approval of the mock-up.
 
 The owner chose on 2026-12-29 a divider to drag and scrolling inside the block (over a folding
 heading and over a row of icons), and the term **Destinations**, 導覽區 in Chinese. Desktop only.

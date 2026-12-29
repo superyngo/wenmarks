@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-12-29
+- design: page 10 shows the destinations in the left panel dragged small, with a divider under them (D132); not in the app yet. The glossary has **Destinations**
 - docs: a plan for D132, the divider under the destinations; waits for the owner
 - docs: opened D132, a divider and scrolling for the destinations in the left panel
 - docs: the repo is public with a new history; D130 closed

@@ -63,7 +63,7 @@ export default function LayoutDesktop(): Markup {
       </Section>
       <Section
         title="側欄區塊"
-        description="標籤、已存查詢、收藏集各是一個可開闔的區塊；按標題列開闔，打開的占滿側欄。開闔與高度記在這台裝置（D121）。"
+        description="最上面是導覽區（標籤樹到設定），不開闔，高度可拖（D132）。標籤、已存查詢、收藏集各是一個可開闔的區塊；按標題列開闔，打開的占滿側欄。開闔與高度記在這台裝置（D121）。"
       >
         <Row columns={4}>
           <Figure
@@ -119,6 +119,30 @@ export default function LayoutDesktop(): Markup {
           >
             <SidebarFrame short>
               <Sidebar active="tree" saved={SAVED} heights={{ tags: 124, saved: 124, collections: 124 }} short />
+            </SidebarFrame>
+          </Figure>
+        </Row>
+        <Row columns={4}>
+          <Figure
+            title="拖矮導覽區"
+            caption="拖標籤上方的線：最高五列全顯示（預設），最矮兩列半，露出半列表示下面還有。導覽區自己捲，空間讓給標籤；雙擊恢復五列。標籤收起時不能拖。"
+          >
+            <SidebarFrame>
+              <Sidebar active="tree" states={{ 1: "selected" }} saved={SAVED} destinations={82} grip="tags" />
+            </SidebarFrame>
+          </Figure>
+          <Figure
+            title="矮視窗，導覽區已拖矮"
+            caption="導覽區不會自己變矮，只有拖過才會；下面的區塊因此多露出一些，整個側欄仍一起捲。"
+          >
+            <SidebarFrame short>
+              <Sidebar
+                active="tree"
+                saved={SAVED}
+                heights={{ tags: 124, saved: 124, collections: 124 }}
+                destinations={82}
+                short
+              />
             </SidebarFrame>
           </Figure>
         </Row>

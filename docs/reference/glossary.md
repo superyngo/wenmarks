@@ -17,6 +17,7 @@ Terms for this repo's own domain vocabulary.
 | **Saved query** | A query kept under a name in the **Tag catalog**, listed with its current count. UI 已存查詢. _Avoid_: smart folder |
 | **Pivot** | Every tag holding one keyword, re-rooted at it with their descendants merged. UI 彙整. A pivot row is not a **Tag** |
 | **Inbox** | The **Bookmarks** with no **Path tag**, shown as `(untagged)`; where bookmarks saved elsewhere wait to be classified. _Avoid_: unsorted (a Raindrop collection) |
+| **Destinations** | The block at the top of the left panel that lists the app's screens (標籤樹, 關鍵字, 收件匣, 健康檢查, 設定); one of them is a **Destination**. In Chinese 導覽區. _Avoid_: nav, menu |
 
 ## Operations
 

@@ -6,7 +6,7 @@ Status: In progress
 | ID | Opened | Verified | Pri | Finding | Evidence | Effort | Acceptance |
 |---|---|---|---|---|---|---|---|
 | D131 | 2026-12-29 | 2026-12-29 | P4 | The app has no link to the privacy document; the owner put it off | [PRIVACY.md](../../PRIVACY.md), [plan](2026-12-29-public-repo.md) | S | A link in the app's settings opens it |
-| D132 | 2026-12-29 | 2026-12-29 | P4 | Desktop: the block of destinations at the top of the left panel (標籤樹 to 設定) has a fixed height; the owner asks for a divider to drag between it and 標籤, scrolling inside it, and a glossary term for it | `frame()` and `applySections()` in `web/src/main.tsx`: `#nav` is `shrink-0`, about 156 px by its classes, and the tags section has no divider; [plan](2026-12-29-destinations-divider.md), waits for approval | S | Mock-up on page 10 approved, then: the divider drags, a double-click resets it, the height survives a reload, the shown destination stays in sight; term in the glossary |
+| D132 | 2026-12-29 | 2026-12-29 | P4 | Desktop: the block of destinations at the top of the left panel (標籤樹 to 設定) has a fixed height; the owner asks for a divider to drag between it and 標籤, scrolling inside it, and a glossary term for it | `frame()` and `applySections()` in `web/src/main.tsx`: `#nav` is `shrink-0`, about 156 px by its classes, and the tags section has no divider; [plan](2026-12-29-destinations-divider.md) approved, its mock-up waits for approval | S | Mock-up on page 10 approved, then: the divider drags, a double-click resets it, the height survives a reload, the shown destination stays in sight; term in the glossary |
 
 
 ## Pending verification

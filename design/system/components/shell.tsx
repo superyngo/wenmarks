@@ -27,7 +27,7 @@ export type Destination = "tree" | "flat" | "inbox" | "health" | "settings";
 /// the saved queries and the collection facet, in folding sections (D121). `states` marks rows by index (selected, focus, drop targets).
 /// `filtered` labels a tree pruned by the query (view.filtered-tree). The keyword list sits in
 /// depth sections; `query` gives it counts within the result, marks and levels, and `keywordStates`
-/// marks rows by keyword (spec §8.2).
+/// marks rows by keyword (spec §8.2). `destinations` is the dragged height of the block at the top (D132).
 /// The heading of one keyword section (view.keyword-tiers).
 export function levelLabel(level: number): string {
   return level === 1 ? "第 1 層 · 最上層" : `第 ${level} 層`;
@@ -86,6 +86,7 @@ export function Sidebar(
     pivot?: { keyword: string; rows: TreeNode[] };
     closed?: PanelName[];
     heights?: Partial<Record<PanelName, number>>;
+    destinations?: number;
     grip?: PanelName;
     short?: boolean;
   },
@@ -105,7 +106,10 @@ export function Sidebar(
   });
   return (
     <aside class="flex w-60 shrink-0 flex-col overflow-hidden border-r border-border bg-pane">
-      <div class="flex shrink-0 flex-col gap-0.5 p-2">
+      <div
+        class="flex shrink-0 flex-col gap-0.5 overflow-hidden p-2"
+        style={props.destinations ? `height:${props.destinations}px` : undefined}
+      >
         <NavItem icon="tree" label="標籤樹" state={nav("tree")} />
         <NavItem icon="tag" label="關鍵字" state={nav("flat")} />
         <NavItem icon="inbox" label="收件匣" count={37} state={nav("inbox")} />
