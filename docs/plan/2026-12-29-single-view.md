@@ -120,6 +120,17 @@ old grammar in the box would only have been thrown away. Step 5 went before step
 
 Each of steps 2 to 5 updates the documents it touches; step 6 is what is left.
 
+### The phone (step 7): for the owner's review
+
+Design page `13-phone-one-view`. Its own plan comes after these answers; nothing of it is in the app.
+
+| Question | Proposed |
+|---|---|
+| P1. One tab 書籤 in place of the tabs tag and 搜尋? | Yes: four tabs, with the search field and the keywords at every level |
+| P2. How are keywords picked? | A: a sheet from `+ 關鍵字`. B, a switch Tag tree / 關鍵字 over the list, hides the tags and bookmarks meanwhile |
+| P3. Do the filters also apply in 收件匣? | No, as now (D70): they are put aside and come back with 書籤. The desktop does filter its Inbox |
+| P4. The query grammar on the phone | Gone, as on the desktop; older saved queries still open, their other terms as chips with × only |
+
 ### Risks
 
 | Risk | Answer |
