@@ -64,3 +64,7 @@ repo can be made private again, but what was public may have been copied.
 - 2026-12-29, owner: all four kinds are settled. Other private repo names, the owner's machines, the
   work computer and the former local hosting are removed from the documents; tag names and counts
   stay.
+- 2026-12-29, B1–C3 done. The bundle verifies and a clone of it has the old head and 271 commits.
+  `wenmarks-archive` is private and archived at that head. The new repo started from one commit with
+  the same tree as the old head, without `secrets/`; gitleaks and the searches found nothing. It is
+  private on GitHub. C4 waits for the owner.
