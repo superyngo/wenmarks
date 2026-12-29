@@ -239,31 +239,33 @@ browserTest("the side panel's sections fold, fill the panel and come back as the
   expect(await p.text("#head")).toContain("工作");
 });
 
+/// Drags the divider over a section by `by` px.
+const pull = (p: Page, name: string, by: number) =>
+  p.eval((n, dy) => {
+    const el = document.querySelector(`[data-divider=${n}]`) as HTMLElement;
+    el.setPointerCapture = () => {};
+    const y = el.getBoundingClientRect().top;
+    const send = (type: string, clientY: number) => void el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, clientY }));
+    send("pointerdown", y);
+    send("pointermove", y + dy);
+    send("lostpointercapture", y + dy);
+  }, name, by);
+
 browserTest("the divider between two open sections moves height, and a double-click puts it back (D121)", { engines: ["chrome", "webkit"] }, async (p) => {
   await saveMine(p);
-  const pull = (name: string, by: number) =>
-    p.eval((n, dy) => {
-      const el = document.querySelector(`[data-divider=${n}]`) as HTMLElement;
-      el.setPointerCapture = () => {};
-      const y = el.getBoundingClientRect().top;
-      const send = (type: string, clientY: number) => void el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, clientY }));
-      send("pointerdown", y);
-      send("pointermove", y + dy);
-      send("lostpointercapture", y + dy);
-    }, name, by);
   const first = (await sections(p)).heights;
-  await pull("saved", -100);
+  await pull(p, "saved", -100);
   const taller = await sections(p);
   expect(taller.heights).toEqual([first[0] - 100, first[1] + 100, first[2]]);
   expect(taller.full).toBe(true);
   // Between the two lower ones the tags stay.
-  await pull("facet", -20);
+  await pull(p, "facet", -20);
   expect((await sections(p)).heights).toEqual([first[0] - 100, first[1] + 80, first[2] + 20]);
   await p.load();
   await p.see(MINE);
   expect((await sections(p)).heights).toEqual([first[0] - 100, first[1] + 80, first[2] + 20]);
   // Never past three rows of the tags.
-  await pull("saved", -2_000);
+  await pull(p, "saved", -2_000);
   const least = await sections(p);
   expect(least.heights[0]).toBe(125);
   expect(least.full).toBe(true);
@@ -271,9 +273,97 @@ browserTest("the divider between two open sections moves height, and a double-cl
   await again("saved");
   await again("facet");
   expect((await sections(p)).heights).toEqual(first);
-  // No divider beside a folded section.
+  // No divider beside a folded section; the one under the destinations stays (D132).
   await p.click(head("saved"));
-  await p.until(() => [...document.querySelectorAll<HTMLElement>("[data-divider]")].every((e) => e.hidden));
+  await p.until(() => ["saved", "facet"].every((n) => document.querySelector<HTMLElement>(`[data-divider=${n}]`)?.hidden));
+});
+
+/// The destinations at the top of the panel: their height, whether the shown one is in sight whole,
+/// how far the panel around them is scrolled, and the height of the tags.
+const destinations = (p: Page) =>
+  p.eval(() => {
+    const nav = document.getElementById("nav") as HTMLElement;
+    const box = nav.getBoundingClientRect();
+    const row = nav.querySelector(".bg-selected")?.getBoundingClientRect();
+    return {
+      height: nav.offsetHeight,
+      rows: Math.min(...[...nav.children].map((e) => (e as HTMLElement).offsetHeight)),
+      seen: row !== undefined && row.top >= box.top && row.bottom <= box.bottom,
+      panel: (document.getElementById("sidebar") as HTMLElement).scrollTop,
+      tags: (document.getElementById("tags-section") as HTMLElement).offsetHeight,
+    };
+  });
+
+browserTest("the divider under the destinations moves height to the tags, and a double-click puts it back (D132)", { engines: ["chrome", "webkit"] }, async (p) => {
+  await saveMine(p);
+  const first = await destinations(p);
+  expect(first.height).toBe(164);
+  await pull(p, "tags", -40);
+  expect(await destinations(p)).toMatchObject({ height: 124, rows: 28, tags: first.tags + 40 });
+  expect((await sections(p)).full).toBe(true);
+  // Two rows and a half at least, all five at most.
+  await pull(p, "tags", -2_000);
+  expect(await destinations(p)).toMatchObject({ height: 82, rows: 28, tags: first.tags + 82 });
+  await p.load();
+  await p.see(MINE);
+  expect((await destinations(p)).height).toBe(82);
+  await pull(p, "tags", 2_000);
+  expect(await destinations(p)).toEqual(first);
+  await pull(p, "tags", -60);
+  expect((await destinations(p)).height).toBe(104);
+  await p.eval(() => void document.querySelector("[data-divider=tags]")?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })));
+  expect(await destinations(p)).toEqual(first);
+});
+
+browserTest("the shown destination stays in sight in a small block (D132)", { engines: ["chrome", "webkit"] }, async (p) => {
+  await saveMine(p);
+  await p.click(nav("settings"));
+  await p.until((s) => document.querySelector(s)?.classList.contains("bg-selected"), nav("settings"));
+  await pull(p, "tags", -2_000);
+  expect(await destinations(p)).toMatchObject({ height: 82, seen: true });
+  // After a click on a tag the tree is shown again, at the top of the block.
+  await p.click(tag("工作"));
+  await p.until((s) => document.querySelector(s)?.classList.contains("bg-selected"), nav("tree"));
+  expect((await destinations(p)).seen).toBe(true);
+  // A scroll by hand holds while the destination is the same.
+  await p.eval(() => void ((document.getElementById("nav") as HTMLElement).scrollTop = 82));
+  await p.click(tag("開發"));
+  await p.settle();
+  expect(await p.eval(() => document.getElementById("nav")?.scrollTop)).toBe(82);
+});
+
+browserTest("the divider under the destinations goes with folded tags, and works in a short window (D132)", {}, async (p) => {
+  await saveMine(p);
+  const hidden = () => document.querySelector<HTMLElement>("[data-divider=tags]")?.hidden === true;
+  expect(await p.eval(hidden)).toBe(false);
+  await p.click(head("tags"));
+  await p.until(hidden);
+  await p.click(head("tags"));
+  await p.until(() => document.querySelector<HTMLElement>("[data-divider=tags]")?.hidden === false);
+  // The window alone does not make the block smaller; the panel scrolls.
+  await p.resize(960, 420);
+  await p.until(() => innerHeight === 420);
+  await p.settle();
+  expect(await p.eval(() => { const e = document.getElementById("sidebar") as HTMLElement; return e.scrollHeight > e.clientHeight; })).toBe(true);
+  expect((await destinations(p)).height).toBe(164);
+  await pull(p, "tags", -50);
+  expect((await destinations(p)).height).toBe(114);
+  await pull(p, "tags", 30);
+  expect((await destinations(p)).height).toBe(144);
+  // Another destination scrolls the block, not the panel around it.
+  await pull(p, "tags", -2_000);
+  await p.click(nav("flat"));
+  await p.until((s) => document.querySelector(s)?.classList.contains("bg-selected"), nav("flat"));
+  const down = await p.eval(() => {
+    const panel = document.getElementById("sidebar") as HTMLElement;
+    (document.getElementById("nav") as HTMLElement).scrollTop = 82;
+    panel.scrollTop = panel.scrollHeight;
+    return panel.scrollTop;
+  });
+  expect(down).toBeGreaterThan(0);
+  await p.eval((s) => (document.querySelector(s) as HTMLElement).click(), nav("tree"));
+  await p.until((s) => document.querySelector(s)?.classList.contains("bg-selected"), nav("tree"));
+  expect(await p.eval(() => ["nav", "sidebar"].map((id) => document.getElementById(id)?.scrollTop))).toEqual([0, down]);
 });
 
 browserTest("the side panel's keys pass over a folded section, and its first section is the keywords in that view (D121)", {}, async (p) => {

@@ -229,6 +229,7 @@ export function NavItem(props: { icon: IconName; label: string; count?: number; 
       class={`flex h-7 shrink-0 cursor-default items-center gap-2 rounded-control px-2 text-body ${
         active ? "bg-selected font-medium text-accent" : "text-text hover:bg-hover"
       }`}
+      aria-current={active ? "page" : undefined}
       data-act={props.act}
       data-arg={props.arg}
     >

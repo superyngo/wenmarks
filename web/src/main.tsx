@@ -89,8 +89,13 @@ const SECTION_BODY = { tags: "side", saved: "saved", facet: "facet" };
 const SECTION_FRAME = 37;
 const SECTION_MIN = SECTION_FRAME + 88;
 const SECTION_MAX = SECTION_FRAME + 178;
+/// The destinations above them: two rows and a half, so the cut one shows there is more, and all five.
+const NAV_MIN = 82;
+const NAV_MAX = 164;
 type Layout = Record<Side, { open: boolean; width: number }> & {
   sections: Record<Section, { open: boolean; height: number | null }>;
+  /// The dragged height of the destinations; without it all five show (D132).
+  nav: number | null;
 };
 const layout = loadLayout();
 
@@ -99,6 +104,7 @@ function loadLayout(): Layout {
     side: { open: true, width: PANES.side.base },
     detail: { open: true, width: PANES.detail.base },
     sections: { tags: { open: true, height: null }, saved: { open: true, height: null }, facet: { open: true, height: null } },
+    nav: null,
   };
   try {
     const p = JSON.parse(localStorage.getItem(LAYOUT) ?? "{}");
@@ -111,8 +117,14 @@ function loadLayout(): Layout {
       if (typeof kept?.open === "boolean") l.sections[s].open = kept.open;
       if (typeof kept?.height === "number") l.sections[s].height = kept.height;
     }
+    if (typeof p.nav === "number") l.nav = navHeight(p.nav);
   } catch { /* defaults */ }
   return l;
+}
+
+/// A height for the destinations within their bounds, null when all of them show.
+function navHeight(height: number): number | null {
+  return height >= NAV_MAX ? null : Math.round(Math.max(NAV_MIN, height));
 }
 
 /// Widths within their bounds, and the list at least LIST_MIN: the `keep` panel shrinks last, so
@@ -174,6 +186,8 @@ function sectionAbove(s: Section): Section | undefined {
 function applySections(): void {
   const all = sectionsShown();
   const fill = fillingSection();
+  const nav = $("nav");
+  if (nav !== null) nav.style.height = layout.nav === null ? "" : `${layout.nav}px`;
   for (const s of SECTIONS) {
     const el = $(`${s}-section`);
     const body = $(SECTION_BODY[s]);
@@ -186,8 +200,21 @@ function applySections(): void {
     el.style.flex = !open ? "none" : s === fill ? "1 1 0px" : `0 1 ${height ?? Math.min(whole, SECTION_MAX)}px`;
     el.style.minHeight = !open ? "" : `${s === "tags" ? SECTION_MIN : Math.min(whole, SECTION_MIN)}px`;
     const divider = document.querySelector<HTMLElement>(`[data-divider=${s}]`);
-    if (divider !== null) divider.hidden = sectionAbove(s) === undefined;
+    if (divider !== null) divider.hidden = s === "tags" ? !open : sectionAbove(s) === undefined;
   }
+}
+
+/// Scrolls the destinations until the shown one is in sight. Not `scrollIntoView`, which would move
+/// the panel around them too.
+function showDestination(): void {
+  const nav = $("nav");
+  const row = nav?.querySelector("[aria-current]");
+  if (!nav || !row) return;
+  const box = nav.getBoundingClientRect();
+  const { top, bottom } = row.getBoundingClientRect();
+  // With the 8 px around the rows.
+  if (top < box.top + 8) nav.scrollTop += top - box.top - 8;
+  else if (bottom > box.bottom - 8) nav.scrollTop += bottom - box.bottom + 8;
 }
 
 function toggleSection(s: Section): void {
@@ -196,22 +223,35 @@ function toggleSection(s: Section): void {
   render();
 }
 
-/// Dragging the divider over `s` moves height between it and the section above.
+/// Dragging the divider over `s` moves height between it and the section above, or the destinations.
 function dragDivider(divider: HTMLElement, ev: PointerEvent): void {
   const s = divider.dataset.divider as Section;
+  if (s === "tags") {
+    const from = $("nav")?.offsetHeight ?? NAV_MAX;
+    return followDivider(divider, ev, (by) => {
+      layout.nav = navHeight(from + by);
+      applySections();
+      showDestination();
+    });
+  }
   const above = sectionAbove(s);
   if (above === undefined) return;
   const height = (x: Section) => $(`${x}-section`)?.offsetHeight ?? 0;
   const least = (x: Section) => Number.parseFloat($(`${x}-section`)?.style.minHeight ?? "0");
   const from = { above: height(above), below: height(s) };
   const range = [least(above) - from.above, from.below - least(s)];
-  const move = (e: PointerEvent) => {
-    const by = Math.round(Math.max(range[0], Math.min(range[1], e.clientY - ev.clientY)));
+  followDivider(divider, ev, (dragged) => {
+    const by = Math.round(Math.max(range[0], Math.min(range[1], dragged)));
     const fill = fillingSection();
     if (above !== fill) layout.sections[above].height = from.above + by;
     if (s !== fill) layout.sections[s].height = from.below - by;
     applySections();
-  };
+  });
+}
+
+/// Calls `drag` with the distance from `ev` until the pointer lets go, then keeps the layout.
+function followDivider(divider: HTMLElement, ev: PointerEvent, drag: (by: number) => void): void {
+  const move = (e: PointerEvent) => drag(e.clientY - ev.clientY);
   const up = () => {
     divider.removeEventListener("pointermove", move);
     applyLayout(true);
@@ -221,8 +261,12 @@ function dragDivider(divider: HTMLElement, ev: PointerEvent): void {
   divider.addEventListener("lostpointercapture", up, { once: true });
 }
 
-/// A double-click on the divider over `s` gives both sections their own height back.
+/// A double-click on the divider over `s` gives both sections, or the destinations, their own height back.
 function resetDivider(s: Section): void {
+  if (s === "tags") {
+    layout.nav = null;
+    return applyLayout(true);
+  }
   const above = sectionAbove(s);
   if (above === undefined) return;
   layout.sections[above].height = null;
@@ -395,9 +439,7 @@ function frame(kind: R.BodyKind): string {
     : <main id="center" class="flex min-w-0 flex-1 flex-col" />;
   const section = (name: Section) => (
     <section id={`${name}-section`} class="relative flex shrink-0 flex-col border-t border-border">
-      {name === "tags" ? "" : (
-        <div data-divider={name} class="absolute inset-x-0 -top-0.5 z-10 h-1 cursor-row-resize hover:bg-accent" title={S.dividerHint} />
-      )}
+      <div data-divider={name} class="absolute inset-x-0 -top-0.5 z-10 h-1 cursor-row-resize hover:bg-accent" title={S.dividerHint} />
       <div id={`${name}-head`} class="flex h-7 shrink-0 items-center gap-2 pr-4" />
       <div id={SECTION_BODY[name]} class="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 pb-2" />
     </section>
@@ -405,7 +447,7 @@ function frame(kind: R.BodyKind): string {
   return (
     <>
       <aside id="sidebar" class="flex shrink-0 flex-col overflow-x-hidden overflow-y-auto border-r border-border bg-pane">
-        <div id="nav" class="flex shrink-0 flex-col gap-0.5 p-2" />
+        <div id="nav" class="flex shrink-0 flex-col gap-0.5 overflow-y-auto p-2" />
         {SECTIONS.map(section)}
       </aside>
       <div data-resize="side" class="relative z-10 -mx-0.5 w-1 shrink-0 cursor-col-resize hover:bg-accent" title={S.resizeHint} />
@@ -740,6 +782,9 @@ function relayout(): void {
   mount();
 }
 
+/// The destination shown at the last draw; a new one is scrolled into sight (D132).
+let destination = "";
+
 function draw(): void {
   ui.now = Date.now();
   if (ui.phone) return renderPhone();
@@ -756,12 +801,18 @@ function draw(): void {
     if (body !== null) body.innerHTML = kind === "connect" ? R.connect(ui).html : frame(kind);
     shown.set("body", "");
     bodyKind = kind;
+    destination = "";
     applyLayout();
   }
   if (kind === "connect") {
     put("body", R.connect(ui).html);
   } else {
     put("nav", R.nav(snap, ui).html);
+    const at = $("nav")?.querySelector<HTMLElement>("[aria-current]")?.dataset.arg ?? "";
+    if (at !== destination) {
+      destination = at;
+      showDestination();
+    }
     put("tags-head", R.sideHead(snap, ui, layout.sections.tags.open).html);
     put("saved-head", R.sectionHead("saved", S.savedQueries, layout.sections.saved.open).html);
     put("facet-head", R.sectionHead("facet", S.collections, layout.sections.facet.open).html);

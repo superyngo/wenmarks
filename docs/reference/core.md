@@ -479,7 +479,8 @@ Writes (M3):
   drag them, `togglePanel()` serves ⌘B / ⌥⌘B and the top bar buttons (`paneButton()`; MVP spec §8.8).
 - Side panel sections (D121): `layout.sections` holds what is open and the dragged heights;
   `applySections()` sizes them, again whenever the saved queries or the collections change;
-  `[data-divider]` grips drag, `toggleSection()` folds.
+  `[data-divider]` grips drag, `toggleSection()` folds. `layout.nav` is the dragged height of the
+  destinations (`#nav`, D132), null for all five; `showDestination()` scrolls the shown one into sight.
 - Cut, Copy and Paste (⌘X, ⌘C, ⌘V): bookmarks cut in the tree view remember the tag shown and
   Paste moves them (`move_tag`); copied, or cut outside the tree view, Paste adds the tag. A cut
   tag pastes as `reparent`; a copied tag adds the target to its bookmarks (`members`). Paste goes

@@ -1,6 +1,6 @@
 # A divider under the destinations in the left panel (D132)
 
-Status: approved 2026-12-29. Step 1 is done; steps 2–5 wait for the owner's approval of the mock-up.
+Status: approved 2026-12-29, mock-up included; done 2026-12-29.
 
 The owner chose on 2026-12-29 a divider to drag and scrolling inside the block (over a folding
 heading and over a row of icons), and the term **Destinations**, 導覽區 in Chinese. Desktop only.
@@ -9,8 +9,8 @@ heading and over a row of icons), and the term **Destinations**, 導覽區 in Ch
 
 | Case | What happens |
 |---|---|
-| Never dragged | As now: all five rows, about 156 px |
-| Drag the line over 標籤 | The block is 82 px (two rows and a half, so the cut row shows there is more) to 156 px; the tags take the rest. Its rows scroll |
+| Never dragged | As now: all five rows, 164 px |
+| Drag the line over 標籤 | The block is 82 px (two rows and a half, so the cut row shows there is more) to 164 px; the tags take the rest. Its rows scroll |
 | Double-click the line | Back to all five rows |
 | Reload | The height is kept on the device, in `wenmarks.layout`; a layout saved before this has none and gets the default |
 | The shown destination changes, or the block is dragged | The block scrolls by itself until that row is in sight. The panel around it does not move |
@@ -34,3 +34,6 @@ heading and over a row of icons), and the term **Destinations**, 導覽區 in Ch
 - New keys: the destinations take none now.
 
 Rollback: revert the commit and deploy. A height left in `wenmarks.layout` is ignored by the older code.
+
+Beyond the plan: `NavItem` in `web/src/ui/parts.tsx` marks the shown destination with `aria-current`, which the
+scrolling looks for.
