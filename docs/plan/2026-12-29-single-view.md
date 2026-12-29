@@ -1,8 +1,8 @@
 # One view: tree and keywords as filters that stack
 
 Date: 2026-12-29
-Status: The owner agreed on the plan (BACKLOG D134) and asked for the desktop mock-up; it is drawn
-(design page `12-desktop-one-view`) and waits for the owner's second look. No app code yet.
+Status: Mock-up approved 2026-12-29 (design page `12-desktop-one-view`). [ADR 0008](../adr/0008-one-view-with-stacked-filters.md),
+the [spec](../spec/2026-12-29-single-view.md) and the steps at the end wait for the owner's approval. No app code yet.
 
 ## The owner's proposal (2026-12-29)
 
@@ -53,7 +53,7 @@ After using the app, the owner finds the two views (標籤樹, 關鍵字) not in
 - Wording: heading "Tag tree", and "tag" in place of 標籤 in every operation (加 tag, 子 tag), so one
   thing has one name; keywords stay 關鍵字.
 
-### Settled in the mock-up, for the owner to review
+### Settled in the mock-up (approved 2026-12-29)
 
 - Chips sit in the search bar, the rest behind `+N` (owner, 2026-12-29; a row under the bar was the
   other option).
@@ -66,7 +66,6 @@ After using the app, the owner finds the two views (標籤樹, 關鍵字) not in
   and more bookmarks match below than are listed; its button reads 全部列出.
 - 任一 is picked in the menu of a chip; a click and ⇧-click on a keyword stay 必須 and 排除.
 - 已存查詢 and 收藏集 start closed. 清除篩選 clears the search bar and keeps the place.
-- Open for the app step: whether a saved query also keeps the place, the text and its 模糊 / 精確.
 
 ## Recommendations of the first evaluation
 
@@ -88,9 +87,43 @@ Model: `taganize-design` `view.primary` asks for two views, and `view.leaf-place
 members by default. The proposal keeps both abilities on one screen; the deviation needs an ADR here,
 and an update of the skill is the owner's call.
 
-## Order, if approved
+## Implementation plan (waits for approval)
 
-1. Agree on the open points, then ADR and spec change.
-2. Desktop mock-ups, with the chip row in the bar and under it side by side; owner review.
-3. Core and desktop app; free text as its own step; the new word as its own step.
-4. Phone: own mock-up, then app. Until then the phone keeps its tabs.
+What the code gives already: the core ANDs place, query and collection; the grammar has `a|b`, and reads
+`a|` as `a`; the catalog keeps shapes it does not know. So the three groups need no new storage.
+
+### For the owner to decide with the plan
+
+| # | Point | Proposed |
+|---|---|---|
+| Q1 | What a saved query keeps | Place, keywords, text and 模糊 / 精確. A saved query that dropped a part would list something else than what was on screen |
+| Q2 | Typed grammar (`a/b`, `*/x/y`) on the desktop | Goes. Older saved queries keep working, such a term shows as a chip with × only |
+| Q3 | A click on a tag chip of a bookmark | Always opens that place |
+| Q4 | Wording in 简体中文 | tag as well, like 繁體中文 |
+
+### Steps
+
+Each step leaves a working app and ends with the checks, CHANGELOG, docs, one commit, push and deploy.
+
+| Step | Change | Check |
+|---|---|---|
+| 1. Core: groups and counts | `query.rs`: `Mark::Any`, `set_keyword` for the three groups, chips read from the query, a term taken out. `views.rs`: `tree` keeps the selected place at 0. `session.rs`: keywords and collections counted within the place; `Snapshot` gains the chips and the number of matches; root lists nothing directly, everything under 含子標籤. `web/src/main.tsx`: the phone opens a saved query in its search tab through `show_keywords`, as root no longer lists matches | `scripts/check-core` with the new cases and the linear-scan comparison; `scripts/check-web`: the phone is unchanged. **Not deployed alone**: it changes the desktop's root, so it ships with step 2 |
+| 2. Desktop: the one view | `render.tsx`, `main.tsx`, `ui/parts.tsx`: destinations, root row, breadcrumbs, four sections, chips with menu and `+N`, the line with 全部列出, one cursor through the sections, Pivot in the new panel, kept switch. The box still takes the old grammar in this step: Enter turns what was typed into chips | Browser tests first, failing on the current build: root, stacking, the three groups, counts, the line and its button, reload, keys, drops on root. The desktop tests that use the 關鍵字 destination (9 places) are rewritten for the new panel. `scripts/check-web` all pass |
+| 3. Text search | `pool.rs`: the folded text of each bookmark, kept with the record. New `text.rs`: 模糊 and 精確. `session.rs`: `SetText`, the text in the filter and in the Inbox. Desktop box: plain text, 模糊 / 精確, suggestions. Phone: the row with ×. Until step 4, 儲存查詢… hides while text is on, so no text is lost in saving | Linear-scan comparison; hand cases for Chinese, case, white space and `-` `\|` `"`; the speed limits of spec §8, measured before step 1 and after this step |
+| 4. Saved queries | `catalog.rs`, `ops.rs`, `session.rs`: string or object, save, update, open, count, missing place; undo and redo. Desktop and phone open them | Round-trip and unknown-shape tests; the note as written by the current version reads the same; browser test on desktop and phone |
+| 5. Wording | `strings.rs`, `web/src/strings.ts` and the few words in the components; design pages; glossary | No 標籤 or 标签 left in the shown strings (`rg`); long strings looked at in the built client, desktop and phone |
+| 6. Documents | ADR to Accepted when the plan is approved; MVP spec sections point to the new spec; `core.md`; glossary (**Root**, **Chip**, **Any group**; **Destinations** loses two); design pages 10, 20 to 29, 41 and 42 get the new panel, and what page 12 replaces on 20 and 26 says so | Read against the built client |
+| 7. Phone | Its own mock-up, for review, then its own plan; `Mode::Keywords` goes after it | — |
+
+Each of steps 2 to 5 updates the documents it touches; step 6 is what is left.
+
+### Risks
+
+| Risk | Answer |
+|---|---|
+| The core serves desktop and phone, and only one changes | The phone tests run in every step; the phone uses `Mode::Keywords`, which the desktop no longer enters |
+| The panel cursor and heights now cross four sections; this code had many small faults (D68, D76, D118, D121) | Tests for ↑↓ over folded, empty and short sections, in Chrome and WebKit, before the code |
+| Saved queries live in the real account | Strings stay strings; only a new kind of query writes an object. Before step 4 is deployed the owner exports the JSON in settings |
+
+Rollback: deploy the commit before the step. After step 4, an older version hides saved queries that hold a
+place or text, and does not lose them.

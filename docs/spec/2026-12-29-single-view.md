@@ -1,0 +1,133 @@
+# Spec: one view (D134)
+
+Status: Proposed. Decision: [ADR 0008](../adr/0008-one-view-with-stacked-filters.md); look: design page
+`12-desktop-one-view`; steps: [plan](../plan/2026-12-29-single-view.md).
+
+Desktop only. It changes these parts of the [MVP spec](2026-12-17-mvp.md); what is not named here stays.
+The phone keeps the MVP text, except where a line says "phone".
+
+| MVP spec | Change |
+|---|---|
+| §1 Goal | "Full-text search" leaves "Not in the MVP": the text search runs over the local cache, not Raindrop |
+| §4.1 | The shape of a saved query (§5 here) |
+| §8.1 | Root, header, side panel sections, the switch (§1, §2, §4) |
+| §8.2 | Keyword view, query bar, saved queries, Pivot (§2, §3, §5, §6) |
+| §8.3, §8.4 | Filters in the Inbox; the folded collections heading (§2, §4) |
+| §8.8 | Drop targets for the top level, menu entries of a tag chip (§1, §6) |
+
+## 1. Places
+
+- The destinations are 收件匣, 健康檢查 and 設定. With none of them shown, the one view is.
+- The tree starts with the row `root`: always there, its count is every bookmark in the result, untagged
+  ones too. It folds like a tag, for the session. It has no menu, rename, delete or drag.
+- A click on `root`, in the tree or the breadcrumbs, clears the place. The app starts at root.
+- Under 只列這層, root lists the top-level tags as folder rows and no bookmark. Under 含子 tag it lists
+  every bookmark, untagged ones too, each with its full tag chips. Remove (Del) does nothing at root.
+- Breadcrumbs, `root / 開發 / rust`, show only while a place is selected; root shows the count alone, and
+  no count under 只列這層.
+- The `root` row and the `root` crumb take the tag drops that the 標籤 heading and the 標籤樹 crumb took.
+- A tag chip on a row, in the detail panel or in a menu always opens that tag. It no longer edits the query.
+
+## 2. Filters
+
+The list is: place AND collection AND keywords AND text.
+
+| Part | Set by | Cleared by |
+|---|---|---|
+| Place | Tree, breadcrumbs, folder rows, tag chips | `root` |
+| Keywords | The keyword list, the box's suggestions, the menu of a chip | × on the chip; × in the box; Esc |
+| Text | Typing | × in the box; Esc |
+| Collection | 收藏集 | A second click, as now |
+
+- × in the box, Esc and 清除篩選 clear keywords and text. Place, collection, 只列這層 and 模糊 / 精確 stay.
+- The switch 只列這層 / 含子 tag shows at root too. It and 模糊 / 精確 are kept per device.
+- While keywords or text are on, the switch is at 只列這層 and more bookmarks match below than are listed,
+  a line over the list says 含子 tag 共 N 個書籤 with the button 全部列出. The button turns the switch.
+- Picking a place or a keyword in the Inbox, Health or settings goes to the one view. In the Inbox the text
+  and the keywords filter its list, as the query does now; when they leave nothing, the page offers
+  清除篩選 and does not say the Inbox is empty.
+
+Counts take the whole subtree under both settings of the switch:
+
+| Count | Within |
+|---|---|
+| Tree, `root`, folder rows | Keywords, text and collection; not the place |
+| Keywords | The whole result, place included |
+| Collections | Place, keywords and text; not the collection (D2) |
+
+A tag with no hit is pruned, except the selected place and its ancestors, which stay with 0.
+
+## 3. The search box
+
+**Keywords**
+
+- A bookmark matches when it has every 必須, at least one 任一 (if there are any) and no 排除.
+- A click on a keyword in the list adds it as 必須, or takes it out whatever its group; ⇧-click makes it
+  排除. The menu of a chip and of a keyword offers the three groups and 拿掉.
+- Chips stand in the order they were picked, 任一 ones together. A chip's group shows by look alone:
+  必須 filled, 任一 a dashed outline, 排除 red and struck through; tooltip and accessible name say it. The
+  keyword list uses the same looks.
+- A chip's arrow or name opens its menu, × takes it out. Tab reaches both; Enter or ↓ opens the menu.
+- Chips that find no room go behind `+N`, which opens the rest. The text field keeps a least width.
+- Kept as one query text in the existing grammar: `rust wasm|async -待讀`. The first OR term of plain
+  keywords is the 任一 group; a group of one is written `wasm|`, which already reads as `wasm`.
+- Any other term of an older saved query (`a/b`, `*/x/y`, `(untagged)`, a second OR term) is a chip with
+  the term as written and ×, without an arrow; it looks 必須, or 排除 with a leading `-`.
+
+**Text**
+
+- Title, URL, description (Raindrop's `excerpt`) and note, case folded. It filters while typing, with the
+  delay the query has now.
+- 模糊 (default): every word, split at white space, is somewhere in these fields, in any order.
+  精確: the whole text is in one field as typed, outer white space dropped. No typo tolerance.
+- No character has a special meaning: `-`, `|` and quotes are searched for.
+- While typing, up to 8 keywords that contain the text are offered with their count in the result, those
+  starting with it first, picked ones left out. ↓↑ move, Enter or a click makes a 必須 chip and empties
+  the text. With none marked, Enter keeps the text. Esc closes the offer first, then clears.
+
+## 4. Left panel
+
+- Sections: Tag tree, 關鍵字, 已存查詢, 收藏集, each folding and dragged as now (D121, D118, D132). The
+  height left goes to Tag tree and 關鍵字 in equal parts until their divider is dragged.
+- 已存查詢 and 收藏集 start folded on a device with no kept layout. A kept layout stays as it is, with
+  關鍵字 open.
+- While 收藏集 is folded and one is chosen, its heading names it, so no filter is out of sight.
+- ↑↓ run from the tree through the keywords into the saved queries, over open sections only. In the tree the
+  cursor opens the place, as now; in the other two it only marks. ↑ from the first keyword goes back to the
+  selected place.
+
+## 5. Saved queries
+
+- 儲存查詢… shows while keywords or text are on. It keeps the place, the keywords, the text and 模糊 / 精確,
+  not the switch, the order or the collection.
+- In the catalog a query of keywords alone stays a string. Otherwise it is an object with the parts in use:
+  `{ "q": "rust -待讀", "in": "開發/rust", "text": "設計", "exact": true }`.
+- Opening one replaces place, keywords, text and 模糊 / 精確; without a place it opens at root. The switch stays.
+- Its count is every bookmark that matches, the place's subtree included, whatever is on screen.
+- A place that is gone is marked like a missing term (D115). Opening it shows no bookmark, never more.
+- Phone: these queries are listed and open too. One with a place opens that level. While text is on, a row
+  over the list says 文字：「設計」 with ×, as the phone's box does not show it. The row also shows when a
+  desktop window is narrowed to the phone layout.
+
+## 6. Pivot
+
+彙整 stays (R11). Its merged tree takes the place of the Tag tree section, headed 彙整 · k; 關鍵字 stays below.
+Keywords, text and collection filter it. The header is 彙整 · k / path. Esc clears the filters, then goes to root.
+
+## 7. Wording
+
+| Now | New |
+|---|---|
+| 標籤樹, the heading 標籤 | Tag tree |
+| 標籤 in every other string (加標籤, 子標籤, 刪除標籤, 空標籤) | tag (加 tag, 子 tag, 刪除 tag, 空 tag) |
+
+It covers 繁體中文 and 简体中文 (标签), in the host, the core and on the phone, with a space between tag and
+Chinese text. 關鍵字 stays. English changes only the heading; 日本語 keeps タグ, with タグツリー for the heading.
+
+## 8. Checks
+
+- Core: the three groups and the text search compared with a linear scan; old saved queries read the same as
+  before; object and string forms round-trip; an unknown shape is kept.
+- Speed, in the built wasm with 10,000 bookmarks: a keystroke's `dispatch` takes under 100 ms, and no other
+  step more than 1.5 times what it takes before the change.
+- Browser: each row of §2 to §6 on the built client in Chrome and WebKit.
