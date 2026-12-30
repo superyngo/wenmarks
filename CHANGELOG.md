@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-12-29
+- design: page 26 shows a button beside Tag tree and 關鍵字 that folds or opens every branch (D144), and level 1 reads 第 1 層 (D145); not in the app yet
 - docs: D144 and D145 opened with a plan: a button that folds or opens every branch in the left panel, and a shorter heading for level 1
 - docs: update to repo-guides 5.11.0 (version stamps only; no new MUST, no template hunk applies; new SHOULD `conduct.route-work`)
 - docs: lessons 22–24 and the one on messages outside git are absorbed (`taganize-design` 3.0.0, `repo-guides` 5.11.0); lesson 22 corrected on keyword counts and collections

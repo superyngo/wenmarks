@@ -1,6 +1,7 @@
 # One button for every branch in the left panel (D144), and a shorter level heading (D145)
 
-Status: proposed 2026-12-29, waits for the owner.
+Status: approved 2026-12-29 (a mixed state folds first; no button in the pivot). Step 1 is drawn on page 26 and waits for the
+owner to approve the look; steps 2–4 have not started.
 
 The owner asks for a small button beside the headings Tag tree and 關鍵字, shown while the section is open,
 that folds or opens every branch, with an icon that follows the state; and for 第 1 層 · 最上層 to read 第 1 層.

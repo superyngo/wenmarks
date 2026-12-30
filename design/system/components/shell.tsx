@@ -31,7 +31,7 @@ export type Destination = "view" | "inbox" | "health" | "settings";
 
 /// The heading of one keyword section (view.keyword-tiers).
 export function levelLabel(level: number): string {
-  return level === 1 ? "第 1 層 · 最上層" : `第 ${level} 層`;
+  return `第 ${level} 層`;
 }
 
 /// The folding parts of the sidebar (D121, D134). `tags` holds the Pivot while that is shown.
@@ -74,6 +74,22 @@ export function SidebarSection(
   );
 }
 
+/// The button beside an open heading that folds or opens every branch below it (D144). Its icon is what a
+/// click does: fold while `anyOpen`, else open.
+export function FoldAllButton(props: { anyOpen: boolean; state?: "default" | "hover" | "focus" }): Markup {
+  const state = props.state ?? "default";
+  return (
+    <span
+      class={`flex size-5 shrink-0 items-center justify-center rounded-control ${
+        state === "default" ? "text-muted" : "text-text"
+      } ${state === "hover" ? "bg-hover" : ""} ${state === "focus" ? "ring-2 ring-inset ring-focus" : ""}`}
+      title={props.anyOpen ? "全部收合" : "全部展開"}
+    >
+      <Icon name={props.anyOpen ? "foldAll" : "openAll"} size="size-3.5" />
+    </span>
+  );
+}
+
 /// Desktop sidebar (D134): three destinations, then the Tag tree and the keywords at once, the saved
 /// queries and the collections, in folding sections (D121). Counts are those of the shared sample; page
 /// 12 has its own panel, with every number computed. `states` marks tree rows by index; with none
@@ -108,6 +124,7 @@ export function Sidebar(
   const closed = props.closed ?? ["saved", "collections"];
   const open = (name: PanelName) => !closed.includes(name);
   const tree = props.tree ?? TREE;
+  const levels = keywordSections(props.query);
   const root: TreeNode = {
     name: "root",
     count: props.filtered ?? ROOT_COUNT,
@@ -146,9 +163,12 @@ export function Sidebar(
           <SidebarSection
             label={props.filtered !== undefined ? "Tag tree · 已篩選" : "Tag tree"}
             trailing={
-              <span class="text-muted" title="新增最上層 tag…">
-                <Icon name="plus" size="size-3.5" />
-              </span>
+              <>
+                <FoldAllButton anyOpen={tree.some((node) => node.open)} />
+                <span class="text-muted" title="新增最上層 tag…">
+                  <Icon name="plus" size="size-3.5" />
+                </span>
+              </>
             }
             {...panel("tags")}
           >
@@ -156,8 +176,12 @@ export function Sidebar(
             {tree.map((node, index) => <TreeRow node={{ ...node, depth: node.depth + 1 }} state={states[index]} />)}
           </SidebarSection>
         )}
-      <SidebarSection label="關鍵字" {...panel("keywords")}>
-        {keywordSections(props.query).map((section) => (
+      <SidebarSection
+        label="關鍵字"
+        trailing={<FoldAllButton anyOpen={levels.some(({ level }) => !props.foldedLevels?.includes(level))} />}
+        {...panel("keywords")}
+      >
+        {levels.map((section) => (
           <>
             <LevelRow
               label={levelLabel(section.level)}

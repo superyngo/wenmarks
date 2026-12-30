@@ -2,13 +2,23 @@
 // The string JSX runtime renders once and never reconciles, so list items need no key.
 import type { Child, Markup } from "@design/jsx/jsx-runtime";
 import { Figure, Page, Row, Section } from "../components/page.tsx";
+import { Stage } from "../components/chrome.tsx";
+import { Icon } from "../components/icon.tsx";
 import { SearchBar } from "../components/filter.tsx";
-import { DesktopShell, DetailPanel, ListHeader, Sidebar, ViewTools } from "../components/shell.tsx";
+import {
+  DesktopShell,
+  DetailPanel,
+  FoldAllButton,
+  ListHeader,
+  Sidebar,
+  SidebarSection,
+  ViewTools,
+} from "../components/shell.tsx";
 import { BookmarkRow } from "../components/bookmark.tsx";
 import { Button } from "../components/button.tsx";
 import { CallNote, Dialog } from "../components/dialog.tsx";
 import { TagChip } from "../components/tag.tsx";
-import { BOOKMARKS, type FilterChip, FILTERED_TREE, RUST_ROOT, RUST_SUBTREE } from "../sample.ts";
+import { BOOKMARKS, type FilterChip, FILTERED_TREE, RUST_ROOT, RUST_SUBTREE, TREE } from "../sample.ts";
 
 const segments = (tags: string[]) => new Set(tags.flatMap((tag) => tag.split("/")));
 const RUST_NOT_ASYNC = BOOKMARKS.filter((bookmark) => {
@@ -28,6 +38,10 @@ const AT_ROOT = RUST_SUBTREE.filter((entry) => entry.under === undefined);
 const MULTI = RUST_SUBTREE.find((entry) => entry.inside.length > 1)!;
 const TAGS_INSIDE = RUST_SUBTREE.reduce((sum, entry) => sum + entry.inside.length, 0);
 const TO_INBOX = RUST_SUBTREE.filter((entry) => entry.bookmark.tags.length === entry.inside.length).length;
+
+/// The tree and the levels with every branch folded (D144).
+const FOLDED_TREE = TREE.filter((node) => node.depth === 0).map((node) => ({ ...node, open: false }));
+const BUTTON_TITLE = { default: "平常", hover: "滑過", focus: "鍵盤焦點" } as const;
 
 /// The one view at 開發/rust with the 只列這層 / 含子 tag switch in the list header.
 function RustView(props: { subtree: boolean; layer?: Child; checked?: boolean }): Markup {
@@ -150,6 +164,56 @@ export default function DesktopKeywordsSubtree(): Markup {
               ))}
             </DesktopShell>
           </Figure>
+        </Row>
+      </Section>
+
+      <Section
+        title="全部收合與全部展開"
+        description="Tag tree 和關鍵字的標題右側各有一個按鈕，區塊打開時才出現。圖示是按下去會做的事：有任何一支開著就全部收合，全都收著就全部展開。上面各圖是有分支開著的樣子。"
+      >
+        <Row columns={1}>
+          <Figure
+            title="兩邊都按了全部收合"
+            caption="圖示換成全部展開。root 不收，首層 tag 都看得到。正在看的 開發/rust 收進去了，位置和清單不變，breadcrumbs 仍寫出它在哪裡。"
+          >
+            <DesktopShell
+              query={<SearchBar />}
+              sidebar={<Sidebar active="view" tree={FOLDED_TREE} states={{ 9: "selected" }} foldedLevels={[1, 2, 3]} />}
+              detail={<DetailPanel bookmark={AT_ROOT[0].bookmark} />}
+              hints={TREE_HINTS}
+            >
+              <ListHeader path={["root", ...RUST_ROOT.split("/")]} count={AT_ROOT.length} trailing={<ViewTools />} />
+              {AT_ROOT.map((entry, index) => (
+                <BookmarkRow bookmark={entry.bookmark} state={index === 0 ? "focus" : "default"} />
+              ))}
+            </DesktopShell>
+          </Figure>
+        </Row>
+        <Row columns={3}>
+          {(["default", "hover", "focus"] as const).map((state) => (
+            <Figure title={`${BUTTON_TITLE[state]} · 左欄最窄 180px`}>
+              <Stage width="w-51" tone="pane">
+                {[true, false].map((anyOpen) => (
+                  <SidebarSection
+                    label="Tag tree · 已篩選"
+                    open
+                    trailing={
+                      <>
+                        <FoldAllButton anyOpen={anyOpen} state={state} />
+                        <span class="text-muted">
+                          <Icon name="plus" size="size-3.5" />
+                        </span>
+                      </>
+                    }
+                  >
+                    <span class="px-2 text-caption text-muted">
+                      {anyOpen ? "有分支開著：全部收合" : "全都收著：全部展開"}
+                    </span>
+                  </SidebarSection>
+                ))}
+              </Stage>
+            </Figure>
+          ))}
         </Row>
       </Section>
 

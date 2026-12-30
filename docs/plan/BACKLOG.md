@@ -5,8 +5,8 @@ Status: In progress
 ## Open
 | ID | Opened | Verified | Pri | Finding | Evidence | Effort | Acceptance |
 |---|---|---|---|---|---|---|---|
-| D144 | 2026-12-29 | 2026-12-29 | P4 | Desktop: no way to fold or open every branch of the Tag tree or every level of the keywords at once (owner) | `toggle_open` takes one tag; [plan](2026-12-29-toggle-all-branches.md), waits for approval | S | A button beside each heading folds or opens all, and its icon follows the state |
-| D145 | 2026-12-29 | 2026-12-29 | P4 | The heading 第 1 層 · 最上層 should read 第 1 層 (owner) | `S.tier` in `web/src/strings.ts`; the same plan, waits for approval | S | No second half in the four languages, desktop and phone |
+| D144 | 2026-12-29 | 2026-12-29 | P4 | Desktop: no way to fold or open every branch of the Tag tree or every level of the keywords at once (owner) | `toggle_open` takes one tag; [plan](2026-12-29-toggle-all-branches.md) approved; the mock-up on page 26 waits for the owner | S | A button beside each heading folds or opens all, and its icon follows the state |
+| D145 | 2026-12-29 | 2026-12-29 | P4 | The heading 第 1 層 · 最上層 should read 第 1 層 (owner) | `S.tier` in `web/src/strings.ts`; the same plan and mock-up | S | No second half in the four languages, desktop and phone |
 
 
 ## Pending verification

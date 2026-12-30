@@ -7,7 +7,7 @@ import { Icon } from "./icon.tsx";
 import { Segmented } from "./button.tsx";
 import { Count } from "./tag.tsx";
 import { type KeywordMark, KeywordRow, LevelRow, type RowState, TreeRow } from "./tree.tsx";
-import { levelLabel, SidebarSection } from "./shell.tsx";
+import { FoldAllButton, levelLabel, SidebarSection } from "./shell.tsx";
 import { type ChipMode, type FilterChip, type oneView, type TextMode, UNTAGGED } from "../sample.ts";
 
 export const CHIP_MODES = ["must", "any", "not"] as const satisfies readonly ChipMode[];
@@ -173,9 +173,12 @@ export function FilterSidebar(
         open={open("tree")}
         fill
         trailing={
-          <span class="text-muted" title="新增最上層 tag…">
-            <Icon name="plus" size="size-3.5" />
-          </span>
+          <>
+            <FoldAllButton anyOpen={view.rows.some(({ node }) => node.open)} />
+            <span class="text-muted" title="新增最上層 tag…">
+              <Icon name="plus" size="size-3.5" />
+            </span>
+          </>
         }
       >
         <TreeRow node={root} state={props.treeStates?.root ?? (props.place === undefined ? "selected" : "default")} />
@@ -183,7 +186,7 @@ export function FilterSidebar(
           <TreeRow node={node} state={props.treeStates?.[path] ?? (path === props.place ? "selected" : "default")} />
         ))}
       </SidebarSection>
-      <SidebarSection label="關鍵字" open={open("keywords")} fill>
+      <SidebarSection label="關鍵字" open={open("keywords")} fill trailing={<FoldAllButton anyOpen />}>
         {view.levels.map((section) => (
           <>
             <LevelRow label={levelLabel(section.level)} open />
