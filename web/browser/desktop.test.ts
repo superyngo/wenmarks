@@ -475,6 +475,127 @@ const under = (p: Page, n: number) =>
     return names;
   }, level(n));
 
+const foldAll = (what: "tags" | "keywords") => `#sidebar [data-act=fold_all][data-arg=${what}]`;
+/// Waits until the button beside a heading says what its click does, in its name and its tooltip.
+const says = (p: Page, what: "tags" | "keywords", want: "全部收合" | "全部展開") =>
+  p.until((s, w) => {
+    const b = document.querySelector(s);
+    return b?.getAttribute("aria-label") === w && b.getAttribute("title") === w;
+  }, foldAll(what), want);
+const tagRows = (p: Page) => p.eval(() => document.querySelectorAll("#side [data-act=tag]").length);
+
+browserTest("one button folds or opens every branch of the Tag tree (D144)", { engines: ["chrome", "webkit"] }, async (p) => {
+  await p.ready();
+  await p.see(tag("開發"));
+  const icon = () => p.eval((s) => document.querySelector(s)?.innerHTML, foldAll("tags"));
+  await says(p, "tags", "全部展開");
+  const openIcon = await icon();
+  const top = await tagRows(p);
+  await p.click(foldAll("tags"));
+  await says(p, "tags", "全部收合");
+  await p.see(tag("閱讀/待讀/論文"));
+  expect(await icon()).not.toBe(openIcon);
+  const all = await tagRows(p);
+  expect([top, all]).toEqual([5, 16]);
+  // The shown tag folds away: the place and the list stay.
+  await p.click(tag("開發/rust"));
+  await p.see("#list [data-act=row]");
+  const list = await p.text("#list");
+  const head = await p.text("#head");
+  await p.click(foldAll("tags"));
+  await says(p, "tags", "全部展開");
+  expect(await tagRows(p)).toBe(top);
+  expect([await p.text("#list"), await p.text("#head")]).toEqual([list, head]);
+  // From a mixed state one click folds all; a parent opened after it shows its children folded.
+  await p.click(`${tag("開發")} [data-act=toggle]`);
+  await p.see(tag("開發/rust"));
+  expect(await p.has(tag("開發/rust/wasm"))).toBe(false);
+  await says(p, "tags", "全部收合");
+  await p.click(foldAll("tags"));
+  await p.gone(tag("開發/rust"));
+  // A folded root hides every branch, so the button opens all, the root too.
+  await p.click(`${ROOT} [data-act=toggle]`);
+  await p.gone(tag("開發"));
+  await says(p, "tags", "全部展開");
+  await p.click(foldAll("tags"));
+  await p.see(tag("閱讀/待讀/論文"));
+  expect(await tagRows(p)).toBe(all);
+  // No button while the section is folded; the tree starts folded after a reload.
+  await p.click("#sidebar [data-act=toggle_section][data-arg=tags]");
+  await p.gone(foldAll("tags"));
+  await p.click("#sidebar [data-act=toggle_section][data-arg=tags]");
+  await says(p, "tags", "全部收合");
+  await p.load();
+  await p.ready();
+  await says(p, "tags", "全部展開");
+});
+
+browserTest("with a filter on, the button acts on the whole Tag tree (D144)", { engines: ["chrome", "webkit"] }, async (p) => {
+  await p.ready();
+  await p.click(keyword("食譜"));
+  await p.see(chip("食譜"));
+  await p.click(foldAll("tags"));
+  await p.see(tag("生活/食譜"));
+  expect(await p.has(tag("開發"))).toBe(false);
+  await p.click(CLEAR);
+  await p.see(tag("閱讀/待讀/論文"));
+  expect(await tagRows(p)).toBe(16);
+  // A branch open outside the result counts too.
+  await p.click(foldAll("tags"));
+  await p.click(`${tag("開發")} [data-act=toggle]`);
+  await p.click(keyword("食譜"));
+  await p.gone(tag("開發"));
+  await says(p, "tags", "全部收合");
+  expect(await p.filters()).toBe('食譜 ""');
+});
+
+browserTest("one button folds or opens every level of the keywords, kept after a reload (D144)", { engines: ["chrome", "webkit"] }, async (p) => {
+  await p.ready();
+  await p.see(level(1));
+  const names = () => p.eval(() => document.querySelectorAll("#keywords [data-act=keyword]").length);
+  const all = await names();
+  await says(p, "keywords", "全部收合");
+  // From a mixed state it folds the rest.
+  await p.click(level(1));
+  await says(p, "keywords", "全部收合");
+  await p.click(level(1));
+  // A picked keyword gives its heading the cursor, and stays picked.
+  await p.click(keyword("rust"));
+  await p.click(foldAll("keywords"));
+  await says(p, "keywords", "全部展開");
+  await onRow(p, level(2));
+  expect(await names()).toBe(0);
+  expect(await p.filters()).toBe('rust ""');
+  await p.load();
+  await p.ready();
+  await says(p, "keywords", "全部展開");
+  expect(await names()).toBe(0);
+  await p.click(foldAll("keywords"));
+  await says(p, "keywords", "全部收合");
+  expect(await names()).toBe(all);
+});
+
+browserTest("the heading of the filtered Tag tree fits beside its buttons in the narrowest panel (D144)", { engines: ["chrome", "webkit"] }, async (p) => {
+  await p.ready();
+  await p.eval(() => localStorage.setItem("wenmarks.layout", JSON.stringify({ side: { open: true, width: 180 } })));
+  await p.load();
+  await p.ready();
+  await p.click(keyword("rust"));
+  await p.until(() => document.getElementById("tags-head")?.textContent?.includes("已篩選"));
+  const [panel, shown, needed] = await p.eval(() => {
+    const label = document.querySelector("#tags-head .truncate") as HTMLElement;
+    return [document.getElementById("sidebar")?.offsetWidth, label.clientWidth, label.scrollWidth];
+  });
+  expect(panel).toBe(180);
+  expect(shown).toBe(needed);
+});
+
+browserTest("the heading of level 1 says only its number (D145)", {}, async (p) => {
+  await p.ready();
+  await p.see(level(1));
+  expect((await p.text(level(1))).trim()).toBe("第 1 層");
+});
+
 browserTest("a level of the keyword list folds with a click and stays folded after a reload and in a query (D133)", { engines: ["chrome", "webkit"] }, async (p) => {
   await p.ready();
   await p.see(level(1));

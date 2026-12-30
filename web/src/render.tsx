@@ -423,19 +423,58 @@ export function sectionHead(name: "tags" | "keywords" | "saved" | "facet", label
   );
 }
 
+/// The button beside an open heading that folds or opens every branch below it (D144). Its icon is what a
+/// click does: fold while `anyOpen`, else open.
+function foldAllButton(name: "tags" | "keywords", anyOpen: boolean): Markup {
+  const label = anyOpen ? S.foldAll : S.openAll;
+  return (
+    <button
+      type="button"
+      class="flex size-5 shrink-0 items-center justify-center rounded-control text-muted hover:bg-hover hover:text-text focus-visible:text-text focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
+      data-act="fold_all"
+      data-arg={name}
+      title={label}
+      aria-label={label}
+    >
+      <Icon name={anyOpen ? "foldAll" : "openAll"} size="size-3.5" />
+    </button>
+  );
+}
+
 /// Keywords or text are on (D134); a query that does not parse filters nothing.
 export function filtered(snap: Snapshot): boolean {
   return (snap.view.query.trim() !== "" && snap.query_error === null) || snap.view.text.trim() !== "";
 }
 
+/// Whether the Tag tree shows an open branch; a folded root hides them all (D144).
+export function anyBranchOpen(snap: Snapshot, ui: Ui): boolean {
+  return !ui.rootFolded && snap.any_open;
+}
+
+/// Whether a level of the keyword list is open.
+export function anyLevelOpen(snap: Snapshot, ui: Ui): boolean {
+  return snap.keywords.some((k) => !ui.foldedLevels.includes(k.tier));
+}
+
+/// The heading over the keyword list.
+export function keywordHead(snap: Snapshot, ui: Ui, open: boolean): Markup {
+  return (
+    <>
+      {sectionHead("keywords", S.keywords, open)}
+      {open ? foldAllButton("keywords", anyLevelOpen(snap, ui)) : ""}
+    </>
+  );
+}
+
 /// The heading over the Tag tree, or over the pivot in its place.
-export function sideHead(snap: Snapshot, open: boolean): Markup {
+export function sideHead(snap: Snapshot, ui: Ui, open: boolean): Markup {
   if (snap.pivot !== null) return sectionHead("tags", S.pivotGroup(snap.pivot.name), open);
   const tag = snap.view.mode === "tree" ? snap.view.tag : null;
   const add = tag === null ? S.newTopTag : `${S.createTitle(tag)}…`;
   return (
     <>
       {sectionHead("tags", filtered(snap) ? S.tagTreeFiltered : S.tagTree, open)}
+      {open ? foldAllButton("tags", anyBranchOpen(snap, ui)) : ""}
       {open && snap.can_edit
         ? (
           <button

@@ -109,6 +109,7 @@ export type Intent =
   | { intent: "show_pivot"; keyword: string; path: string[] }
   | { intent: "toggle_pivot"; path: string[] }
   | { intent: "toggle_open"; tag: TagPath }
+  | { intent: "open_all"; on: boolean }
   | { intent: "set_keyword"; name: string; mark: Mark }
   | { intent: "drop_term"; term: string }
   | { intent: "set_text"; text: string; exact: boolean }
@@ -269,6 +270,8 @@ export type Snapshot = {
   query_error: string | null;
   chips: Chip[];
   root_count: number;
+  /// Whether a branch of the whole tree is open, filtered out or not (D144).
+  any_open: boolean;
   /// Bookmarks in the shown place's subtree that pass the filters, listed or not.
   matches: number;
   tree: TreeRow[];
@@ -308,6 +311,7 @@ export const SNAPSHOT_KEYS = {
   query_error: true,
   chips: true,
   root_count: true,
+  any_open: true,
   matches: true,
   tree: true,
   folders: true,

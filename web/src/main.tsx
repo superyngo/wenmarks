@@ -258,6 +258,20 @@ function toggleLevel(level: number): void {
   render();
 }
 
+/// Folds every branch of the Tag tree or every level of the keywords, or opens them when none is open (D144).
+function foldAll(what: string): void {
+  if (what === "tags") {
+    const on = !R.anyBranchOpen(snap, ui);
+    if (on) ui.rootFolded = false;
+    dispatch({ intent: "open_all", on });
+    return;
+  }
+  layout.levels = R.anyLevelOpen(snap, ui) ? [...new Set(snap.keywords.map((k) => k.tier))] : [];
+  ui.foldedLevels = layout.levels;
+  applyLayout(true);
+  render();
+}
+
 /// Dragging the divider over `s` moves height between it and the section above, or the destinations.
 function dragDivider(divider: HTMLElement, ev: PointerEvent): void {
   const s = divider.dataset.divider as Section;
@@ -496,7 +510,7 @@ function frame(kind: R.BodyKind): string {
   const section = (name: Section) => (
     <section id={`${name}-section`} class="relative flex shrink-0 flex-col border-t border-border">
       <div data-divider={name} class="absolute inset-x-0 -top-0.5 z-10 h-1 cursor-row-resize hover:bg-accent" title={S.dividerHint} />
-      <div id={`${name}-head`} class="flex h-7 shrink-0 items-center gap-2 pr-4" />
+      <div id={`${name}-head`} class="flex h-7 shrink-0 items-center gap-1 pr-4" />
       <div id={SECTION_BODY[name]} class="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 pb-2" />
     </section>
   );
@@ -915,8 +929,8 @@ function draw(): void {
       destination = at;
       showDestination();
     }
-    put("tags-head", R.sideHead(snap, layout.sections.tags.open).html);
-    put("keywords-head", R.sectionHead("keywords", S.keywords, layout.sections.keywords.open).html);
+    put("tags-head", R.sideHead(snap, ui, layout.sections.tags.open).html);
+    put("keywords-head", R.keywordHead(snap, ui, layout.sections.keywords.open).html);
     put("saved-head", R.sectionHead("saved", S.savedQueries, layout.sections.saved.open).html);
     put("facet-head", R.facetHead(snap, layout.sections.facet.open).html);
     put("side", R.side(snap, ui).html);
@@ -2499,6 +2513,8 @@ function onClick(ev: MouseEvent): void {
     case "toggle_side":
     case "toggle_detail":
       return togglePanel(el.dataset.act === "toggle_side" ? "side" : "detail");
+    case "fold_all":
+      return foldAll(arg);
     case "toggle_section":
       return toggleSection(arg as Section);
     case "subtree":

@@ -284,7 +284,7 @@ milliseconds) on the intents that need it.
 | `Run { op }` | Plans against the cache: a refusal is a toast; delete tag, delete bookmarks, a subtree-mode edit that touches more tags than bookmarks (design page 26: the tags inside the subtree as chips, `移動` or a danger `移除`), and batches over 20 requests are confirmed first; otherwise queued |
 | `Undo { record }`, `Redo { record }` | Runs the latest record as `Op::Restore` through `Run`; nothing to undo, a stale `record` or a running write is a toast (D46) |
 | `Confirmed`, `Dismissed` | Answers to a `Confirm`: run, retry the rest of a stopped batch, rebuild the catalog |
-| `ShowTree`, `ShowInbox`, `ShowHealth`, `ToggleOpen`, `SetQuery`, `SetCollection`, `Select`, `SetMaxDepth` | View state |
+| `ShowTree`, `ShowInbox`, `ShowHealth`, `ToggleOpen`, `OpenAll`, `SetQuery`, `SetCollection`, `Select`, `SetMaxDepth` | View state |
 | `SetKeyword { name, mark }`, `DropTerm { term }` | Rewrite the query with `query::set_keyword` and `drop_term` |
 | `SetText { text, exact }`, `ClearFilters` | The text search; clearing it and the keywords |
 | `SetSubtree { on }` | The 只列這層 / 含子 tag switch; `list` is then the subtree of the shown tag, with each entry's relative paths in `under`, or every bookmark at the root |
@@ -554,6 +554,10 @@ Writes (M3):
   `toggleLevel()` folds. `keywordRows()` in `render.tsx` gives the rows for drawing and for the
   keys. On a heading the cursor is `Ui.level` with `Ui.keyword` null, so no keyword key acts;
   `draw()` moves the cursor there when its keyword comes into a folded level.
+- Folding or opening all (D144): `foldAll()` sends `open_all` for the Tag tree and sets `layout.levels` for
+  the keywords. `Snapshot.any_open` says whether a top-level tag is open, whatever the filter; under a
+  folded root the button counts none as open. Opening 1,220 tags over 12,500 bookmarks took about 25 ms
+  in Chrome and 80 ms in WebKit on the development Mac (2026-12-30).
 - Subtree mode (pages 12, 26): the list header's 只列這層 / 含子 tag switch runs
   `set_subtree`; indirect rows are dimmed with `↳` and their `under` paths. In subtree mode, Cut and
   Paste, drag and the picker's move send `move_within`, and Del in the list sends `remove_within`

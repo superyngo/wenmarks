@@ -5,8 +5,6 @@ Status: In progress
 ## Open
 | ID | Opened | Verified | Pri | Finding | Evidence | Effort | Acceptance |
 |---|---|---|---|---|---|---|---|
-| D144 | 2026-12-29 | 2026-12-29 | P4 | Desktop: no way to fold or open every branch of the Tag tree or every level of the keywords at once (owner) | `toggle_open` takes one tag; [plan](2026-12-29-toggle-all-branches.md) approved; the mock-up on page 26 waits for the owner | S | A button beside each heading folds or opens all, and its icon follows the state |
-| D145 | 2026-12-29 | 2026-12-29 | P4 | The heading 第 1 層 · 最上層 should read 第 1 層 (owner) | `S.tier` in `web/src/strings.ts`; the same plan and mock-up | S | No second half in the four languages, desktop and phone |
 
 
 ## Pending verification
@@ -27,6 +25,8 @@ Status: In progress
 ## Done
 | ID | Finding | Closed by |
 |---|---|---|
+| D145 | The heading 第 1 層 · 最上層 should read 第 1 層 (owner) | Done 2026-12-30 in the four languages, desktop, phone and design; the browser tests fail on the build of version 0.2.0 and pass on the new one |
+| D144 | Desktop: no way to fold or open every branch of the Tag tree or every level of the keywords at once (owner) | Done 2026-12-30 per [plan](2026-12-29-toggle-all-branches.md): a button beside each heading. The browser tests fail on the build of version 0.2.0 in Chrome and WebKit and pass on the new one |
 | D143 | The version shown had stayed 0.1.0 since the start; no step or rule raised it (owner) | Fixed 2026-12-29: 0.2.0, a rule in [core.md](../reference/core.md), and `scripts/deploy` stops when another commit with the same version is served; seen stopping in a clone with 0.1.0 |
 | D142 | The heading 收藏集（篩選） should read 收藏集 (owner) | Done 2026-12-29 in the four languages, desktop, phone and design; the browser tests fail on the build of `e5e862e` and pass on the new one |
 | D131 | The app had no link to the privacy document | Done 2026-12-29: 隱私說明 in the settings opens [PRIVACY.md](../../PRIVACY.md) on GitHub, on desktop and phone; the browser tests fail on the build of `e5e862e` and pass on the new one |
@@ -35,5 +35,3 @@ Status: In progress
 | D139 | The text of a selected row (sidebar destination, collection) had less contrast than 4.5:1: 3.86 light, 3.39 dark | Fixed 2026-12-29 with D135's `accentOnSoft`: 4.60 light, 4.78 dark. The browser test measures both themes; it fails on the build of `2b3da71` in Chrome and WebKit and passes on the fixed one |
 | D135 | The text of every tag chip had less contrast than 4.5:1: `accent` on `accentSoft` was 4.12 light, 3.97 dark | Fixed 2026-12-29: a new role `accentOnSoft` (`#2563cc` light, `#78a4f4` dark) for accent text on a soft fill: 4.90 light, 5.59 dark, in the design and the app. The browser tests measure desktop and phone chips in both themes; they fail on the build of `2b3da71` in Chrome and WebKit and pass on the fixed one. The dim `/` between segments is unchanged |
 | D138 | Desktop: 描述… on a tag row of the list opened empty when its parent was closed in the Tag tree, and 儲存 then cleared the description | Fixed 2026-12-29: `askDescribe()` also reads the list's own tag rows. The browser test fails on the build of `3a7434a` in Chrome and WebKit and passes on the fixed one, over the fake. The phone did not have it |
-| D137 | For a tag whose name holds an escaped `/`, the detail panel's button said 移除「O」 at `m/I\/O`, and a top-level tag `I\/O` could be dropped on root, where it already is | Fixed 2026-12-29: both read the tag's segments. The browser test fails in Chrome and WebKit without each of the two fixes and passes with them, over the fake |
-| D134 | The owner found the two views (標籤樹, 關鍵字) not intuitive and proposed one view where the tree and the keywords stack as filters | Done 2026-12-29: [ADR 0008](../adr/0008-one-view-with-stacked-filters.md), [spec](../spec/2026-12-29-single-view.md), on the desktop per [plan](2026-12-29-single-view.md) and on the phone per [plan](2026-12-29-phone-one-view.md). Browser tests in Chrome and WebKit, desktop and phone, over the fake |

@@ -38,6 +38,12 @@ async function saveAs(p: Page, name: string): Promise<void> {
   await p.gone("[role=dialog]");
 }
 
+browserTest("the keyword sheet heads level 1 with only its number (D145)", { phone: true }, async (p) => {
+  await p.ready();
+  await p.click("[data-act=keyword_sheet]");
+  await p.until(() => [...document.querySelectorAll("*")].some((e) => e.childElementCount === 0 && e.textContent?.trim() === "第 1 層"));
+});
+
 browserTest("drills into a tag, lists what is under it, and goes back", BOTH, async (p) => {
   await p.ready();
   await p.click('[data-act=drill][data-arg="工作"]');

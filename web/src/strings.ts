@@ -48,7 +48,10 @@ const zhHant = {
     clearFilters: "清除篩選",
     textRow: (text: string) => `文字：「${text}」`,
     /// A keyword section (`view.keyword-tiers`, design shell.tsx `levelLabel`).
-    tier: (n: number) => (n === 1 ? "第 1 層 · 最上層" : `第 ${n} 層`),
+    tier: (n: number) => `第 ${n} 層`,
+    /// The button beside Tag tree and the keywords (D144).
+    foldAll: "全部收合",
+    openAll: "全部展開",
     collections: "收藏集",
     // The order of every bookmark list (spec §8.1, page 29).
     sort: "排序",
@@ -359,7 +362,10 @@ const zhHans: Strings = {
     listAll: "全部列出",
     clearFilters: "清除筛选",
     textRow: (text: string) => `文字：“${text}”`,
-    tier: (n: number) => (n === 1 ? "第 1 层 · 最上层" : `第 ${n} 层`),
+    tier: (n: number) => `第 ${n} 层`,
+    /// The button beside Tag tree and the keywords (D144).
+    foldAll: "全部收起",
+    openAll: "全部展开",
     collections: "收藏集",
     // The order of every bookmark list (spec §8.1, page 29).
     sort: "排序",
@@ -653,7 +659,10 @@ const en: Strings = {
     listAll: "List them all",
     clearFilters: "Clear filters",
     textRow: (text: string) => `Text: “${text}”`,
-    tier: (n: number) => (n === 1 ? "Level 1 · top" : `Level ${n}`),
+    tier: (n: number) => `Level ${n}`,
+    /// The button beside Tag tree and the keywords (D144).
+    foldAll: "Fold all",
+    openAll: "Open all",
     collections: "Collections",
     // The order of every bookmark list (spec §8.1, page 29).
     sort: "Sort",
@@ -949,7 +958,10 @@ const ja: Strings = {
     listAll: "すべて表示",
     clearFilters: "絞り込みを解除",
     textRow: (text: string) => `テキスト：「${text}」`,
-    tier: (n: number) => (n === 1 ? "第 1 階層 · 最上位" : `第 ${n} 階層`),
+    tier: (n: number) => `第 ${n} 階層`,
+    /// The button beside Tag tree and the keywords (D144).
+    foldAll: "すべて折りたたむ",
+    openAll: "すべて展開",
     collections: "コレクション",
     // The order of every bookmark list (spec §8.1, page 29).
     sort: "並べ替え",

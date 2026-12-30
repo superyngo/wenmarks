@@ -5,6 +5,8 @@ export type IconName =
   | "chevronRight"
   | "chevronDown"
   | "chevronLeft"
+  | "foldAll"
+  | "openAll"
   | "search"
   | "plus"
   | "more"
@@ -51,6 +53,10 @@ function paths(name: IconName): Markup {
       return <path d="M9 6l6 6-6 6" />;
     case "chevronDown":
       return <path d="M6 9l6 6 6-6" />;
+    case "foldAll":
+      return <path d="M7 4l5 5 5-5M7 20l5-5 5 5" />;
+    case "openAll":
+      return <path d="M7 9l5-5 5 5M7 15l5 5 5-5" />;
     case "chevronLeft":
       return <path d="M15 6l-6 6 6 6" />;
     case "sideOpen":

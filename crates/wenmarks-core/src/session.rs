@@ -131,6 +131,10 @@ pub enum Intent {
     ToggleOpen {
         tag: TagPath,
     },
+    /// Open or fold every branch of the tree (D144).
+    OpenAll {
+        on: bool,
+    },
     /// Set how the query names a keyword (spec §8.2): the keyword list's click, ⇧-click and the
     /// phone menu.
     SetKeyword {
@@ -368,6 +372,8 @@ pub struct Snapshot {
     /// Those of them in the subtree of the shown place, listed or not.
     pub matches: u64,
     pub tree: Vec<TreeRow>,
+    /// Whether a branch of the whole tree is open, filtered out or not (D144).
+    pub any_open: bool,
     /// The merged tree and contexts in the pivot view (`view.derived`).
     pub pivot: Option<Pivot>,
     pub keywords: Vec<KeywordRow>,
@@ -819,6 +825,14 @@ impl Session {
                 if !self.view.open.remove(&tag) {
                     self.view.open.insert(tag);
                 }
+            }
+            Intent::OpenAll { on } => {
+                let pool = &self.cache.pool;
+                self.view.open = pool
+                    .live_nodes()
+                    .filter(|&n| on && pool.has_children(n))
+                    .map(|n| pool.path(n))
+                    .collect();
             }
             Intent::SetQuery { query } => self.view.query = query,
             Intent::SetKeyword { name, mark } => {
@@ -1740,6 +1754,9 @@ impl Session {
             root_count: f.unwrap_or(pool.alive()).len(),
             matches: result.as_ref().unwrap_or(pool.alive()).len(),
             tree: views::tree(pool, f, v.tag.as_ref(), |p| v.open.contains(p)),
+            any_open: pool
+                .children(crate::pool::ROOT)
+                .any(|n| pool.has_children(n) && v.open.contains(&pool.path(n))),
             pivot,
             keywords: views::keywords(pool, result.as_ref(), &v.query),
             folders: if v.mode == Mode::Tree && !v.subtree {
@@ -3888,6 +3905,51 @@ mod tests {
         assert!(snap.catalog_used > 0 && snap.catalog_limit == CATALOG_LIMIT);
     }
 
+    /// One intent opens or folds every branch, also those a filter leaves out (D144).
+    #[test]
+    fn open_all_opens_and_folds_every_branch() {
+        let mut srv = Server::new();
+        srv.add(&["dev/rust/wasm"], -1);
+        srv.add(&["life/food"], -1);
+        srv.add(&["read"], -1);
+        let mut h = Host::new(srv);
+        h.load();
+        let paths = |s: &Snapshot| s.tree.iter().map(|r| r.path.clone()).collect::<Vec<_>>();
+        let all = [
+            "dev",
+            "dev/rust",
+            "dev/rust/wasm",
+            "life",
+            "life/food",
+            "read",
+        ];
+        assert!(!h.send(Intent::ShowTree { tag: None }).any_open);
+        h.send(Intent::SetQuery {
+            query: "food".into(),
+        });
+        let snap = h.send(Intent::OpenAll { on: true }).clone();
+        assert_eq!(paths(&snap), ["life", "life/food"]);
+        let snap = h.send(Intent::ClearFilters).clone();
+        assert_eq!(paths(&snap), all);
+        assert_eq!(snap.view.open, [p("dev"), p("dev/rust"), p("life")].into());
+        // Only a branch outside the result is open: it still counts.
+        h.send(Intent::OpenAll { on: false });
+        h.send(Intent::ToggleOpen { tag: p("dev") });
+        let snap = h.send(Intent::SetQuery {
+            query: "food".into(),
+        });
+        assert!(snap.any_open);
+        // Folding leaves nothing open further down, and the shown place stays.
+        h.send(Intent::ClearFilters);
+        h.send(Intent::ShowTree {
+            tag: Some(p("dev/rust/wasm")),
+        });
+        let snap = h.send(Intent::OpenAll { on: false }).clone();
+        assert_eq!(paths(&snap), ["dev", "life", "read"]);
+        assert!(!snap.any_open && snap.view.open.is_empty());
+        assert_eq!(snap.view.tag, Some(p("dev/rust/wasm")));
+    }
+
     /// The one view (D134): place, keywords, text and collection stack on one list, and each count
     /// leaves out only its own kind of filter.
     #[test]
@@ -4154,6 +4216,7 @@ mod tests {
             Intent::ShowInbox,
             Intent::ShowHealth,
             Intent::ToggleOpen { tag: p("a") },
+            Intent::OpenAll { on: true },
             Intent::SetQuery {
                 query: "a -b".into(),
             },

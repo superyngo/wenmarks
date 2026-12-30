@@ -14,4 +14,4 @@ beyond the 10 most recent are in [BACKLOG-done.md](BACKLOG-done.md).
 | [2026-12-29-keyword-level-folding.md](2026-12-29-keyword-level-folding.md) | BACKLOG D133 | Done 2026-12-29 |
 | [2026-12-29-single-view.md](2026-12-29-single-view.md) | BACKLOG D134 | Done 2026-12-29; the phone (step 7) in its own plan |
 | [2026-12-29-phone-one-view.md](2026-12-29-phone-one-view.md) | BACKLOG D134, D136 | Done 2026-12-29 |
-| [2026-12-29-toggle-all-branches.md](2026-12-29-toggle-all-branches.md) | BACKLOG D144, D145 | Approved 2026-12-29; the mock-up waits for the owner |
+| [2026-12-29-toggle-all-branches.md](2026-12-29-toggle-all-branches.md) | BACKLOG D144, D145 | Done 2026-12-30 |
