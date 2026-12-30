@@ -1,10 +1,10 @@
-<!-- repo-guides template context v5 @5.11.0 -->
+<!-- repo-guides template context v5 @5.13.0 -->
 # CONTEXT
 
 Entry point for all documentation. Root files (`README.md`, `CHANGELOG.md`, `LICENSE`, `PRIVACY.md`) stay
 at the root; everything else lives under `docs/`.
 
-Guide: repo-guides 5.11.0
+Guide: repo-guides 5.13.0
 Profile: dev
 VCS: git
 
