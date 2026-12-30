@@ -26,7 +26,7 @@ Status: In progress
 | ID | Finding | Closed by |
 |---|---|---|
 | D145 | The heading 第 1 層 · 最上層 should read 第 1 層 (owner) | Done 2026-12-30 in the four languages, desktop, phone and design; the browser tests fail on the build of version 0.2.0 and pass on the new one |
-| D144 | Desktop: no way to fold or open every branch of the Tag tree or every level of the keywords at once (owner) | Done 2026-12-30 per [plan](2026-12-29-toggle-all-branches.md): a button beside each heading. The browser tests fail on the build of version 0.2.0 in Chrome and WebKit and pass on the new one |
+| D144 | Desktop: no way to fold or open every branch of the Tag tree or every level of the keywords at once (owner) | Done 2026-12-30 per [plan](2026-12-29-toggle-all-branches.md): a button beside each heading; folding all leaves only root in the tree (0.3.1). The browser tests fail on the build of version 0.2.0 in Chrome and WebKit and pass on the new one |
 | D143 | The version shown had stayed 0.1.0 since the start; no step or rule raised it (owner) | Fixed 2026-12-29: 0.2.0, a rule in [core.md](../reference/core.md), and `scripts/deploy` stops when another commit with the same version is served; seen stopping in a clone with 0.1.0 |
 | D142 | The heading 收藏集（篩選） should read 收藏集 (owner) | Done 2026-12-29 in the four languages, desktop, phone and design; the browser tests fail on the build of `e5e862e` and pass on the new one |
 | D131 | The app had no link to the privacy document | Done 2026-12-29: 隱私說明 in the settings opens [PRIVACY.md](../../PRIVACY.md) on GitHub, on desktop and phone; the browser tests fail on the build of `e5e862e` and pass on the new one |

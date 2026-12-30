@@ -18,7 +18,7 @@ import { BookmarkRow } from "../components/bookmark.tsx";
 import { Button } from "../components/button.tsx";
 import { CallNote, Dialog } from "../components/dialog.tsx";
 import { TagChip } from "../components/tag.tsx";
-import { BOOKMARKS, type FilterChip, FILTERED_TREE, RUST_ROOT, RUST_SUBTREE, TREE } from "../sample.ts";
+import { BOOKMARKS, type FilterChip, FILTERED_TREE, RUST_ROOT, RUST_SUBTREE } from "../sample.ts";
 
 const segments = (tags: string[]) => new Set(tags.flatMap((tag) => tag.split("/")));
 const RUST_NOT_ASYNC = BOOKMARKS.filter((bookmark) => {
@@ -39,8 +39,6 @@ const MULTI = RUST_SUBTREE.find((entry) => entry.inside.length > 1)!;
 const TAGS_INSIDE = RUST_SUBTREE.reduce((sum, entry) => sum + entry.inside.length, 0);
 const TO_INBOX = RUST_SUBTREE.filter((entry) => entry.bookmark.tags.length === entry.inside.length).length;
 
-/// The tree and the levels with every branch folded (D144).
-const FOLDED_TREE = TREE.filter((node) => node.depth === 0).map((node) => ({ ...node, open: false }));
 const BUTTON_TITLE = { default: "平常", hover: "滑過", focus: "鍵盤焦點" } as const;
 
 /// The one view at 開發/rust with the 只列這層 / 含子 tag switch in the list header.
@@ -174,11 +172,11 @@ export default function DesktopKeywordsSubtree(): Markup {
         <Row columns={1}>
           <Figure
             title="兩邊都按了全部收合"
-            caption="圖示換成全部展開。root 不收，首層 tag 都看得到。正在看的 開發/rust 收進去了，位置和清單不變，breadcrumbs 仍寫出它在哪裡。"
+            caption="圖示換成全部展開。Tag tree 收到只剩 root。正在看的 開發/rust 收進去了，位置和清單不變，breadcrumbs 仍寫出它在哪裡。"
           >
             <DesktopShell
               query={<SearchBar />}
-              sidebar={<Sidebar active="view" tree={FOLDED_TREE} states={{ 9: "selected" }} foldedLevels={[1, 2, 3]} />}
+              sidebar={<Sidebar active="view" rootFolded states={{ 9: "selected" }} foldedLevels={[1, 2, 3]} />}
               detail={<DetailPanel bookmark={AT_ROOT[0].bookmark} />}
               hints={TREE_HINTS}
             >

@@ -270,8 +270,6 @@ export type Snapshot = {
   query_error: string | null;
   chips: Chip[];
   root_count: number;
-  /// Whether a branch of the whole tree is open, filtered out or not (D144).
-  any_open: boolean;
   /// Bookmarks in the shown place's subtree that pass the filters, listed or not.
   matches: number;
   tree: TreeRow[];
@@ -311,7 +309,6 @@ export const SNAPSHOT_KEYS = {
   query_error: true,
   chips: true,
   root_count: true,
-  any_open: true,
   matches: true,
   tree: true,
   folders: true,

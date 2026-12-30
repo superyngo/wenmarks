@@ -1,7 +1,8 @@
 # One button for every branch in the left panel (D144), and a shorter level heading (D145)
 
 Status: done 2026-12-30, version 0.3.0. Approved 2026-12-29 (a mixed state folds first; no button in the pivot); the owner
-approved the look on page 26 on 2026-12-30. Under a folded root no branch shows, so the button opens all.
+approved the look on page 26 on 2026-12-30. Changed after his test the same day, version
+0.3.1: folding all folds root too, so the button follows root alone. The rows on root below are superseded.
 
 The owner asks for a small button beside the headings Tag tree and 關鍵字, shown while the section is open,
 that folds or opens every branch, with an icon that follows the state; and for 第 1 層 · 最上層 to read 第 1 層.

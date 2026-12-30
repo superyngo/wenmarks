@@ -107,6 +107,7 @@ export function Sidebar(
     query?: string;
     keywordStates?: Record<string, RowState>;
     foldedLevels?: number[];
+    rootFolded?: boolean;
     levelStates?: Record<number, RowState>;
     saved?: SavedQuery[];
     savedStates?: Record<string, RowState>;
@@ -123,13 +124,13 @@ export function Sidebar(
   const saved = props.pivot ? undefined : props.saved;
   const closed = props.closed ?? ["saved", "collections"];
   const open = (name: PanelName) => !closed.includes(name);
-  const tree = props.tree ?? TREE;
+  const tree = props.rootFolded ? [] : props.tree ?? TREE;
   const levels = keywordSections(props.query);
   const root: TreeNode = {
     name: "root",
     count: props.filtered ?? ROOT_COUNT,
     depth: 0,
-    open: true,
+    open: !props.rootFolded,
   };
   const placed = props.active !== "view" || Object.keys(states).length > 0;
   // The tags and the keywords share what is left; with both closed, the last open section takes it.
@@ -164,7 +165,7 @@ export function Sidebar(
             label={props.filtered !== undefined ? "Tag tree · 已篩選" : "Tag tree"}
             trailing={
               <>
-                <FoldAllButton anyOpen={tree.some((node) => node.open)} />
+                <FoldAllButton anyOpen={!props.rootFolded} />
                 <span class="text-muted" title="新增最上層 tag…">
                   <Icon name="plus" size="size-3.5" />
                 </span>

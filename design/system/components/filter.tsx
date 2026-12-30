@@ -174,7 +174,7 @@ export function FilterSidebar(
         fill
         trailing={
           <>
-            <FoldAllButton anyOpen={view.rows.some(({ node }) => node.open)} />
+            <FoldAllButton anyOpen />
             <span class="text-muted" title="新增最上層 tag…">
               <Icon name="plus" size="size-3.5" />
             </span>

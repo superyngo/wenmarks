@@ -446,11 +446,6 @@ export function filtered(snap: Snapshot): boolean {
   return (snap.view.query.trim() !== "" && snap.query_error === null) || snap.view.text.trim() !== "";
 }
 
-/// Whether the Tag tree shows an open branch; a folded root hides them all (D144).
-export function anyBranchOpen(snap: Snapshot, ui: Ui): boolean {
-  return !ui.rootFolded && snap.any_open;
-}
-
 /// Whether a level of the keyword list is open.
 export function anyLevelOpen(snap: Snapshot, ui: Ui): boolean {
   return snap.keywords.some((k) => !ui.foldedLevels.includes(k.tier));
@@ -474,7 +469,7 @@ export function sideHead(snap: Snapshot, ui: Ui, open: boolean): Markup {
   return (
     <>
       {sectionHead("tags", filtered(snap) ? S.tagTreeFiltered : S.tagTree, open)}
-      {open ? foldAllButton("tags", anyBranchOpen(snap, ui)) : ""}
+      {open ? foldAllButton("tags", !ui.rootFolded) : ""}
       {open && snap.can_edit
         ? (
           <button

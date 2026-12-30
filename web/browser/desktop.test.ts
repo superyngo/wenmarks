@@ -484,19 +484,22 @@ const says = (p: Page, what: "tags" | "keywords", want: "全部收合" | "全部
   }, foldAll(what), want);
 const tagRows = (p: Page) => p.eval(() => document.querySelectorAll("#side [data-act=tag]").length);
 
-browserTest("one button folds or opens every branch of the Tag tree (D144)", { engines: ["chrome", "webkit"] }, async (p) => {
+browserTest("one button folds the Tag tree to its root or opens every branch (D144)", { engines: ["chrome", "webkit"] }, async (p) => {
   await p.ready();
   await p.see(tag("開發"));
   const icon = () => p.eval((s) => document.querySelector(s)?.innerHTML, foldAll("tags"));
+  // The tree starts with only the root open: that is a branch too.
+  await says(p, "tags", "全部收合");
+  const foldIcon = await icon();
+  await p.click(foldAll("tags"));
   await says(p, "tags", "全部展開");
-  const openIcon = await icon();
-  const top = await tagRows(p);
+  expect(await tagRows(p)).toBe(0);
+  expect(await p.has(ROOT)).toBe(true);
+  expect(await icon()).not.toBe(foldIcon);
   await p.click(foldAll("tags"));
   await says(p, "tags", "全部收合");
   await p.see(tag("閱讀/待讀/論文"));
-  expect(await icon()).not.toBe(openIcon);
-  const all = await tagRows(p);
-  expect([top, all]).toEqual([5, 16]);
+  expect(await tagRows(p)).toBe(16);
   // The shown tag folds away: the place and the list stay.
   await p.click(tag("開發/rust"));
   await p.see("#list [data-act=row]");
@@ -504,30 +507,27 @@ browserTest("one button folds or opens every branch of the Tag tree (D144)", { e
   const head = await p.text("#head");
   await p.click(foldAll("tags"));
   await says(p, "tags", "全部展開");
-  expect(await tagRows(p)).toBe(top);
+  expect(await tagRows(p)).toBe(0);
   expect([await p.text("#list"), await p.text("#head")]).toEqual([list, head]);
-  // From a mixed state one click folds all; a parent opened after it shows its children folded.
+  // The root opened by hand shows its tags folded; from this mixed state one click folds all.
+  await p.click(`${ROOT} [data-act=toggle]`);
+  await p.see(tag("開發"));
+  expect(await tagRows(p)).toBe(5);
   await p.click(`${tag("開發")} [data-act=toggle]`);
   await p.see(tag("開發/rust"));
   expect(await p.has(tag("開發/rust/wasm"))).toBe(false);
   await says(p, "tags", "全部收合");
   await p.click(foldAll("tags"));
-  await p.gone(tag("開發/rust"));
-  // A folded root hides every branch, so the button opens all, the root too.
-  await p.click(`${ROOT} [data-act=toggle]`);
   await p.gone(tag("開發"));
-  await says(p, "tags", "全部展開");
-  await p.click(foldAll("tags"));
-  await p.see(tag("閱讀/待讀/論文"));
-  expect(await tagRows(p)).toBe(all);
-  // No button while the section is folded; the tree starts folded after a reload.
+  // No button while the section is folded; after a reload the tree starts at its first level.
   await p.click("#sidebar [data-act=toggle_section][data-arg=tags]");
   await p.gone(foldAll("tags"));
   await p.click("#sidebar [data-act=toggle_section][data-arg=tags]");
-  await says(p, "tags", "全部收合");
+  await says(p, "tags", "全部展開");
   await p.load();
   await p.ready();
-  await says(p, "tags", "全部展開");
+  await says(p, "tags", "全部收合");
+  expect(await tagRows(p)).toBe(5);
 });
 
 browserTest("with a filter on, the button acts on the whole Tag tree (D144)", { engines: ["chrome", "webkit"] }, async (p) => {
@@ -535,18 +535,14 @@ browserTest("with a filter on, the button acts on the whole Tag tree (D144)", { 
   await p.click(keyword("食譜"));
   await p.see(chip("食譜"));
   await p.click(foldAll("tags"));
+  await p.gone(tag("生活"));
+  await p.click(foldAll("tags"));
   await p.see(tag("生活/食譜"));
   expect(await p.has(tag("開發"))).toBe(false);
+  expect(await p.filters()).toBe('食譜 ""');
   await p.click(CLEAR);
   await p.see(tag("閱讀/待讀/論文"));
   expect(await tagRows(p)).toBe(16);
-  // A branch open outside the result counts too.
-  await p.click(foldAll("tags"));
-  await p.click(`${tag("開發")} [data-act=toggle]`);
-  await p.click(keyword("食譜"));
-  await p.gone(tag("開發"));
-  await says(p, "tags", "全部收合");
-  expect(await p.filters()).toBe('食譜 ""');
 });
 
 browserTest("one button folds or opens every level of the keywords, kept after a reload (D144)", { engines: ["chrome", "webkit"] }, async (p) => {

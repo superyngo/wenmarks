@@ -4,6 +4,7 @@
 
 ### 2026-12-30
 - desktop: a button beside Tag tree and 關鍵字 folds or opens every branch or level, and its icon follows the state (D144); the first keyword level reads 第 1 層, in the four languages, on the phone too (D145). Version 0.3.0
+- desktop: folding all folds the Tag tree to its root (owner), so its button follows whether root is open (D144). Version 0.3.1
 
 ### 2026-12-29
 - design: page 26 shows a button beside Tag tree and 關鍵字 that folds or opens every branch (D144), and level 1 reads 第 1 層 (D145); not in the app yet

@@ -258,12 +258,12 @@ function toggleLevel(level: number): void {
   render();
 }
 
-/// Folds every branch of the Tag tree or every level of the keywords, or opens them when none is open (D144).
+/// Folds the Tag tree to its root or every level of the keywords, or opens all when none is open (D144). The
+/// root is a branch too: open, there is something to fold.
 function foldAll(what: string): void {
   if (what === "tags") {
-    const on = !R.anyBranchOpen(snap, ui);
-    if (on) ui.rootFolded = false;
-    dispatch({ intent: "open_all", on });
+    ui.rootFolded = !ui.rootFolded;
+    dispatch({ intent: "open_all", on: !ui.rootFolded });
     return;
   }
   layout.levels = R.anyLevelOpen(snap, ui) ? [...new Set(snap.keywords.map((k) => k.tier))] : [];
