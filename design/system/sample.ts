@@ -2,6 +2,10 @@
 
 export type Bookmark = { title: string; domain: string; tags: string[]; date: string; collection: string };
 
+/// The names in a tag: a path tag starts with `/`, a plain tag is one name (D146).
+export const placed = (tag: string) => tag.startsWith("/");
+export const segments = (tag: string) => tag.replace(/^\//, "").split("/");
+
 export type TreeNode = { name: string; count: number; depth: number; open?: boolean; leaf?: boolean };
 
 export const TREE: TreeNode[] = [
@@ -22,49 +26,49 @@ export const BOOKMARKS: Bookmark[] = [
   {
     title: "wasm-bindgen 使用指南",
     domain: "rustwasm.github.io",
-    tags: ["開發/rust/wasm"],
+    tags: ["/開發/rust/wasm"],
     date: "12/16",
     collection: "Unsorted",
   },
   {
     title: "Raindrop.io REST API 文件",
     domain: "developer.raindrop.io",
-    tags: ["開發/web", "工具/書籤"],
+    tags: ["/開發/web", "/工具/書籤"],
     date: "12/15",
     collection: "Unsorted",
   },
   {
     title: "Tailwind CSS v4.0 發布說明",
     domain: "tailwindcss.com",
-    tags: ["開發/web/css"],
+    tags: ["/開發/web/css"],
     date: "12/12",
     collection: "開發",
   },
   {
     title: "The Rust Programming Language",
     domain: "doc.rust-lang.org",
-    tags: ["開發/rust", "閱讀/書"],
+    tags: ["/開發/rust", "/閱讀/書"],
     date: "12/10",
     collection: "開發",
   },
   {
     title: "Tokio 教學：非同步 Rust",
     domain: "tokio.rs",
-    tags: ["開發/rust/async"],
+    tags: ["/開發/rust/async"],
     date: "12/08",
     collection: "開發",
   },
   {
     title: "台南牛肉湯地圖",
     domain: "www.instagram.com",
-    tags: ["生活/食譜"],
+    tags: ["/生活/食譜"],
     date: "12/05",
     collection: "Unsorted",
   },
   {
     title: "Rust 設計模式",
     domain: "rust-unofficial.github.io",
-    tags: ["開發/rust"],
+    tags: ["/開發/rust"],
     date: "12/02",
     collection: "開發",
   },
@@ -140,27 +144,27 @@ export type Finding = { check?: string; tags: string[]; note?: string; action: s
 
 /// One row per finding; the check name shows on the first row of its group (spec §8.6, view.health).
 export const FINDINGS: Finding[] = [
-  { check: "只有一個書籤的葉 tag", tags: ["生活/食譜/湯"], action: "合併到上層…" },
-  { tags: ["工作/面試"], action: "合併到上層…" },
-  { check: "相近的路徑段", tags: ["閱讀/書", "閱讀/書籍"], action: "合併…" },
-  { check: "成員相同", tags: ["工具/書籤", "開發/web/raindrop"], note: "9 個書籤", action: "合併…" },
-  { check: "路徑過深（上限 4）", tags: ["開發/web/css/layout/grid"], action: "移動…" },
-  { tags: ["閱讀/待讀/論文/ml/llm"], action: "移動…" },
-  { check: "同一關鍵字在多處", tags: ["閱讀/待讀", "開發/待讀"], action: "檢視" },
+  { check: "只有一個書籤的葉 tag", tags: ["/生活/食譜/湯"], action: "合併到上層…" },
+  { tags: ["/工作/面試"], action: "合併到上層…" },
+  { check: "相近的路徑段", tags: ["/閱讀/書", "/閱讀/書籍"], action: "合併…" },
+  { check: "成員相同", tags: ["/工具/書籤", "/開發/web/raindrop"], note: "9 個書籤", action: "合併…" },
+  { check: "路徑過深（上限 4）", tags: ["/開發/web/css/layout/grid"], action: "移動…" },
+  { tags: ["/閱讀/待讀/論文/ml/llm"], action: "移動…" },
+  { check: "同一關鍵字在多處", tags: ["/閱讀/待讀", "/開發/待讀"], action: "檢視" },
   { check: "重複網址", tags: [], note: "developer.raindrop.io · 2 個書籤", action: "檢視" },
   { tags: [], note: "tokio.rs/tokio/tutorial · 2 個書籤", action: "檢視" },
-  { check: "空 tag", tags: ["生活/旅行"], action: "刪除 tag…" },
-  { check: "前綴與子 tag 並存", tags: ["開發/rust", "開發/rust/wasm"], note: "1 個書籤", action: "移除 開發/rust" },
-  { check: "只差大小寫", tags: ["開發/Rust", "開發/rust"], action: "合併…" },
-  { check: "名稱不合規", tags: ["工具/-舊"], note: "以 - 開頭", action: "重新命名…" },
-  { tags: ["生活/Cafe\u0301"], note: "不是 NFC", action: "轉成 NFC…" },
+  { check: "空 tag", tags: ["/生活/旅行"], action: "刪除 tag…" },
+  { check: "前綴與子 tag 並存", tags: ["/開發/rust", "/開發/rust/wasm"], note: "1 個書籤", action: "移除 /開發/rust" },
+  { check: "只差大小寫", tags: ["/開發/Rust", "/開發/rust"], action: "合併…" },
+  { check: "名稱不合規", tags: ["/工具/-舊"], note: "以 - 開頭", action: "重新命名…" },
+  { tags: ["/生活/Cafe\u0301"], note: "不是 NFC", action: "轉成 NFC…" },
 ];
 
 export const APP = { name: "wenmarks", version: "0.1.0" } as const;
 
-/// The `開發/rust` level used across mock-ups: its child tags and the bookmarks tagged exactly there.
+/// The `/開發/rust` level used across mock-ups: its child tags and the bookmarks tagged exactly there.
 export const RUST_CHILDREN: TreeNode[] = TREE.filter((node) => node.depth === 2);
-export const AT_RUST: Bookmark[] = BOOKMARKS.filter((bookmark) => bookmark.tags.includes("開發/rust"));
+export const AT_RUST: Bookmark[] = BOOKMARKS.filter((bookmark) => bookmark.tags.includes("/開發/rust"));
 
 /// The tree part-way through the first pull (spec §7.1): counts still rising, and no empty tags
 /// yet, since the Tag catalog arrives last.
@@ -169,14 +173,14 @@ export const FIRST_PULL_TREE: TreeNode[] = TREE.filter((node) => node.count > 0)
   count: Math.ceil(node.count / 7),
 }));
 
-/// Subtree mode at 開發/rust (spec §8.1 view.subtree-mode): every bookmark of the subtree once,
-/// plus one with two tags inside it, which only these pages use. `under` is the path below 開發/rust
-/// for an entry not tagged at 開發/rust itself.
-export const RUST_ROOT = "開發/rust";
+/// Subtree mode at /開發/rust (spec §8.1 view.subtree-mode): every bookmark of the subtree once,
+/// plus one with two tags inside it, which only these pages use. `under` is the path below /開發/rust
+/// for an entry not tagged at /開發/rust itself.
+export const RUST_ROOT = "/開發/rust";
 const TWO_INSIDE: Bookmark = {
   title: "用 Rust 寫非同步的 wasm",
   domain: "blog.example.dev",
-  tags: ["開發/rust/async", "開發/rust/wasm", "閱讀/待讀"],
+  tags: ["/開發/rust/async", "/開發/rust/wasm", "/閱讀/待讀"],
   date: "12/15",
   collection: "Unsorted",
 };
@@ -201,7 +205,7 @@ const TAG_PATHS: string[][] = (() => {
     stack.push(node.name);
     return [...stack];
   });
-  return [...paths, ...BOOKMARKS.flatMap((bookmark) => bookmark.tags.map((tag) => tag.split("/")))];
+  return [...paths, ...BOOKMARKS.flatMap((bookmark) => bookmark.tags.map((tag) => segments(tag)))];
 })();
 
 /// The keyword list in depth sections (view.keyword-tiers): each keyword once, at its shallowest
@@ -219,13 +223,13 @@ export function keywordSections(query = ""): { level: number; rows: KeywordEntry
   const terms = query.split(/[\s,]+/).filter((term) => term !== "");
   const include = terms.filter((term) => !term.startsWith("-"));
   const exclude = terms.filter((term) => term.startsWith("-")).map((term) => term.slice(1));
-  const keys = (bookmark: Bookmark) => new Set(bookmark.tags.flatMap((tag) => tag.split("/")));
+  const keys = (bookmark: Bookmark) => new Set(bookmark.tags.flatMap((tag) => segments(tag)));
   const result = BOOKMARKS.filter((bookmark) =>
     include.every((name) => keys(bookmark).has(name)) && !exclude.some((name) => keys(bookmark).has(name))
   );
   const related = new Set(
     result.flatMap((bookmark) =>
-      bookmark.tags.map((tag) => tag.split("/")).filter((path) => include.some((name) => path.includes(name))).flat()
+      bookmark.tags.map((tag) => segments(tag)).filter((path) => include.some((name) => path.includes(name))).flat()
     ),
   );
   const entry = (name: string): KeywordEntry => {
@@ -256,16 +260,16 @@ export const SAVED: SavedQuery[] = [
 export const STALE_SAVED: SavedQuery[] = [
   { name: "rust 不含 tokio", query: "rust -tokio", count: 4, missing: ["tokio"] },
   { name: "待讀的開發文章", query: "開發 待讀", count: 12 },
-  { name: "舊專案文件", query: "工作/舊專案/文件", count: 0, missing: ["工作/舊專案/文件"] },
+  { name: "舊專案文件", query: "/工作/舊專案/文件", count: 0, missing: ["/工作/舊專案/文件"] },
   {
     name: "旅行與食譜",
-    query: "生活/旅行/日本|生活/食譜/甜點|生活/食譜",
+    query: "/生活/旅行/日本|/生活/食譜/甜點|/生活/食譜",
     count: 73,
-    missing: ["生活/旅行/日本", "生活/食譜/甜點"],
+    missing: ["/生活/旅行/日本", "/生活/食譜/甜點"],
   },
 ];
 
-/// The pivot on `rust`: `rust`, `開發/rust` and `閱讀/rust` merged at `rust`. These tags only the
+/// The pivot on `rust`: `rust`, `/開發/rust` and `/閱讀/rust` merged at `rust`. These tags only the
 /// pivot pages use.
 export const PIVOT_CONTEXTS = [{ name: "開發", count: 128 }, { name: "閱讀", count: 17 }, { name: "頂層", count: 4 }];
 export const PIVOT_ROWS: TreeNode[] = [
@@ -278,12 +282,12 @@ export const PIVOT_BOOKMARKS: Bookmark[] = [
   {
     title: "The Rust Programming Language",
     domain: "doc.rust-lang.org",
-    tags: ["開發/rust", "閱讀/書"],
+    tags: ["/開發/rust", "/閱讀/書"],
     date: "12/10",
     collection: "開發",
   },
-  { title: "Rust 週報 612", domain: "this-week-in-rust.org", tags: ["閱讀/rust"], date: "12/07", collection: "開發" },
-  { title: "Rust Playground", domain: "play.rust-lang.org", tags: ["rust"], date: "12/03", collection: "Unsorted" },
+  { title: "Rust 週報 612", domain: "this-week-in-rust.org", tags: ["/閱讀/rust"], date: "12/07", collection: "開發" },
+  { title: "Rust Playground", domain: "play.rust-lang.org", tags: ["/rust"], date: "12/03", collection: "Unsorted" },
 ];
 
 /// The one view (D134): one small pool in which every count on the page is computed, so the numbers of
@@ -299,16 +303,16 @@ export const POOL: Bookmark[] = [
   ...BOOKMARKS,
   TWO_INSIDE,
   own("用 Rust 設計嵌入式系統", "blog.example.dev", [], "12/14"),
-  own("京都紅葉季住宿整理", "www.ptt.cc", [], "12/11"),
-  own("Rust 與 WebAssembly 入門書", "rustwasm.github.io", ["開發/rust/wasm", "閱讀/書"], "12/09"),
-  own("設計 Rust API 的原則", "rust-lang.github.io", ["開發/rust"], "12/07"),
-  own("HTTP 快取完整說明", "developer.mozilla.org", ["開發/web"], "12/06"),
-  own("開發環境設定清單", "github.com", ["開發"], "12/04"),
-  own("軟體設計的哲學：讀書筆記", "blog.example.dev", ["閱讀/書"], "12/03"),
-  own("ripgrep 使用手冊", "github.com", ["開發/工具", "工具/搜尋"], "12/01"),
-  own("京都三日行程", "www.japan.travel", ["生活/旅行"], "11/30"),
-  own("番茄燉牛肉", "icook.tw", ["生活/食譜"], "11/28"),
-  own("會議記錄範本", "docs.example.com", ["工作"], "11/25"),
+  own("京都紅葉季住宿整理", "www.ptt.cc", ["待讀"], "12/11"),
+  own("Rust 與 WebAssembly 入門書", "rustwasm.github.io", ["/開發/rust/wasm", "/閱讀/書"], "12/09"),
+  own("設計 Rust API 的原則", "rust-lang.github.io", ["/開發/rust"], "12/07"),
+  own("HTTP 快取完整說明", "developer.mozilla.org", ["/開發/web"], "12/06"),
+  own("開發環境設定清單", "github.com", ["/開發"], "12/04"),
+  own("軟體設計的哲學：讀書筆記", "blog.example.dev", ["/閱讀/書"], "12/03"),
+  own("ripgrep 使用手冊", "github.com", ["/開發/工具", "/工具/搜尋", "repo"], "12/01"),
+  own("京都三日行程", "www.japan.travel", ["/生活/旅行"], "11/30"),
+  own("番茄燉牛肉", "icook.tw", ["/生活/食譜"], "11/28"),
+  own("會議記錄範本", "docs.example.com", ["/工作"], "11/25"),
 ].sort((a, b) => b.date.localeCompare(a.date));
 
 export type ChipMode = "must" | "any" | "not";
@@ -317,7 +321,7 @@ export type TextMode = "fuzzy" | "exact";
 export type Filter = { place?: string; chips?: FilterChip[]; text?: string; textMode?: TextMode };
 
 const within = (tag: string, place: string) => tag === place || tag.startsWith(`${place}/`);
-const keywordsOf = (bookmark: Bookmark) => new Set(bookmark.tags.flatMap((tag) => tag.split("/")));
+const keywordsOf = (bookmark: Bookmark) => new Set(bookmark.tags.flatMap((tag) => segments(tag)));
 
 /// Has all of 必須, at least one of 任一, none of 排除, and the text. 精確: the whole phrase in one
 /// field; 模糊: every word somewhere in the bookmark, in any order.
@@ -345,24 +349,24 @@ export function oneView(filter: Filter, open: string[]) {
   const result = POOL.filter((bookmark) => matches(bookmark, filter));
   const paths = [
     ...new Set(
-      POOL.flatMap((bookmark) => bookmark.tags).flatMap((tag) =>
-        tag.split("/").map((_, index, parts) => parts.slice(0, index + 1).join("/"))
+      POOL.flatMap((bookmark) => bookmark.tags).filter(placed).flatMap((tag) =>
+        segments(tag).map((_, index, parts) => `/${parts.slice(0, index + 1).join("/")}`)
       ),
     ),
   ];
   const count = (path: string) => result.filter((bookmark) => bookmark.tags.some((tag) => within(tag, path))).length;
   const children = (parent?: string) =>
     paths.filter((path) =>
-      (parent === undefined ? !path.includes("/") : path.startsWith(`${parent}/`)) &&
-      path.split("/").length === (parent?.split("/").length ?? 0) + 1 &&
+      (parent === undefined || path.startsWith(`${parent}/`)) &&
+      segments(path).length === (parent === undefined ? 0 : segments(parent).length) + 1 &&
       (count(path) > 0 || (place !== undefined && within(place, path)))
     ).sort((a, b) => a.localeCompare(b, "zh-Hant"));
   const row = (path: string): PlaceRow => ({
     path,
     node: {
-      name: path.split("/").at(-1)!,
+      name: segments(path).at(-1)!,
       count: count(path),
-      depth: path.split("/").length,
+      depth: segments(path).length,
       open: open.includes(path),
       leaf: children(path).length === 0,
     },
@@ -374,10 +378,13 @@ export function oneView(filter: Filter, open: string[]) {
     : result.filter((bookmark) => bookmark.tags.some((tag) => within(tag, place)));
   const tier = new Map<string, number>();
   for (const path of paths) {
-    const depth = path.split("/").length;
-    const name = path.split("/").at(-1)!;
+    const depth = segments(path).length;
+    const name = segments(path).at(-1)!;
     tier.set(name, Math.min(tier.get(name) ?? Infinity, depth));
   }
+  const plain = new Set(POOL.flatMap((bookmark) => bookmark.tags).filter((tag) => !placed(tag)));
+  const inTree = new Set(tier.keys());
+  for (const name of plain) tier.set(name, 0);
   const holders = (list: Bookmark[], name: string) => list.filter((bookmark) => keywordsOf(bookmark).has(name)).length;
   const levels = [...new Set(tier.values())].sort((a, b) => a - b).map((level) => ({
     level,
@@ -387,6 +394,7 @@ export function oneView(filter: Filter, open: string[]) {
         name,
         count: holders(subtree, name),
         mode: (filter.chips ?? []).find((chip) => chip.name === name)?.mode,
+        both: level === 0 && inTree.has(name),
       })),
   }));
   return {

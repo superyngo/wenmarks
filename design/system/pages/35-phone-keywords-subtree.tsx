@@ -83,12 +83,12 @@ export default function PhoneKeywordsSubtree(): Markup {
             <RustScreen subtree />
           </Figure>
           <Figure
-            title="⋯ → 移動到… 閱讀/書"
+            title="⋯ → 移動到… /閱讀/書"
             caption="書籤在子樹裡超過一個 tag，先問。其他 tag 保留。"
           >
             <RustScreen subtree>
               <PhoneAlert title="移動這個書籤的 2 個 tag？" actions={["取消", "移動"]}>
-                {MULTI.inside.join("、")} 都換成 閱讀/書；閱讀/待讀 保留。Raindrop 呼叫 1 次。
+                {MULTI.inside.join("、")} 都換成 /閱讀/書；/閱讀/待讀 保留。Raindrop 呼叫 1 次。
               </PhoneAlert>
             </RustScreen>
           </Figure>

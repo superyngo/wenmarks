@@ -131,9 +131,9 @@ export default function PhoneHealthSettings(): Markup {
                 <div class="flex flex-1 flex-col gap-4 p-4 text-phone-body">
                   <span>這兩個 tag 標在同一組 9 個書籤上，可以合併成一個。</span>
                   <div class="flex flex-wrap items-center gap-1">
-                    <TagChip path="工具/書籤" size="phone" />
+                    <TagChip path="/工具/書籤" size="phone" />
                     <span class="text-muted">→</span>
-                    <TagChip path="開發/web/raindrop" size="phone" />
+                    <TagChip path="/開發/web/raindrop" size="phone" />
                   </div>
                   <div class="flex flex-col gap-1 text-phone-caption text-muted">
                     <span>Raindrop.io REST API 文件</span>

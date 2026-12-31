@@ -31,7 +31,7 @@ export type Destination = "view" | "inbox" | "health" | "settings";
 
 /// The heading of one keyword section (view.keyword-tiers).
 export function levelLabel(level: number): string {
-  return `第 ${level} 層`;
+  return level === 0 ? "tag" : `第 ${level} 層`;
 }
 
 /// The folding parts of the sidebar (D121, D134). `tags` holds the Pivot while that is shown.

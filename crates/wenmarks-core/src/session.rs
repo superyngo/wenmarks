@@ -112,8 +112,11 @@ pub enum Intent {
     ReconcileNow {
         now: u64,
     },
+    /// The one view: at `tag`, at the row root (`root`), or at no place, which lists every bookmark.
     ShowTree {
         tag: Option<TagPath>,
+        #[serde(default)]
+        root: bool,
     },
     /// The pivot on a keyword (`view.derived`), at a row of its merged tree; empty `path` is the
     /// root.
@@ -254,7 +257,7 @@ pub enum Auth {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Mode {
-    /// The one view (D134): the place, the root for no tag.
+    /// The one view (D134): the place, the row root, or neither (D146).
     #[default]
     Tree,
     Pivot,
@@ -277,6 +280,8 @@ pub struct PivotAt {
 pub struct View {
     pub mode: Mode,
     pub tag: Option<TagPath>,
+    /// The row root is selected. With no `tag` either, no place is, and every bookmark is listed.
+    pub root: bool,
     /// The keywords, in the query grammar.
     pub query: String,
     /// The text search, as typed, and whether it is 精確.
@@ -296,6 +301,7 @@ impl Default for View {
         View {
             mode: Mode::Tree,
             tag: None,
+            root: false,
             query: String::new(),
             text: String::new(),
             exact: false,
@@ -375,8 +381,8 @@ pub struct Snapshot {
     /// The merged tree and contexts in the pivot view (`view.derived`).
     pub pivot: Option<Pivot>,
     pub keywords: Vec<KeywordRow>,
-    /// The child tags of the shown tag or the root, listed before its bookmarks under 只列這層 (D42); empty
-    /// elsewhere. Pruned by the filter like the tree.
+    /// The child tags of the shown tag or the row root, listed before its bookmarks under 只列這層 (D42);
+    /// empty elsewhere. Pruned by the filter like the tree.
     pub folders: Vec<TreeRow>,
     pub list: Vec<Bookmark>,
     /// In subtree mode, for each bookmark of `list`, its tags below the shown tag, relative to it;
@@ -788,7 +794,7 @@ impl Session {
                 self.time(now);
                 self.restore(false, record);
             }
-            Intent::ShowTree { tag } => {
+            Intent::ShowTree { tag, root } => {
                 if let Some(t) = &tag {
                     let mut p = t.parent();
                     while let Some(q) = p {
@@ -796,7 +802,9 @@ impl Session {
                         self.view.open.insert(q);
                     }
                 }
+                let root = root && tag.is_none();
                 self.navigate(Mode::Tree, tag);
+                self.view.root = root;
             }
             Intent::ShowPivot { keyword, path } => {
                 let closed = match self.view.pivot.take() {
@@ -876,9 +884,23 @@ impl Session {
         }
     }
 
+    /// After a keyword is renamed everywhere: the place, the open tags and the picked keyword.
+    fn follow_keyword(&mut self, name: &str, to: &str) {
+        let v = &mut self.view;
+        v.open = v.open.iter().map(|p| p.rename_all(name, to)).collect();
+        v.tag = v.tag.as_ref().map(|p| p.rename_all(name, to));
+        let key = crate::path::fold(name);
+        let marks = crate::query::marks(&v.query);
+        if let Some((_, mark)) = marks.into_iter().find(|(k, _)| k == &key) {
+            v.query = crate::query::set_keyword(&v.query, name, crate::query::Mark::None);
+            v.query = crate::query::set_keyword(&v.query, to, mark);
+        }
+    }
+
     fn navigate(&mut self, mode: Mode, tag: Option<TagPath>) {
         self.view.mode = mode;
         self.view.tag = tag;
+        self.view.root = false;
         if mode != Mode::Pivot {
             self.view.pivot = None;
         }
@@ -1051,6 +1073,29 @@ impl Session {
                     s::cleanup(),
                     s::cancel(),
                     true,
+                );
+            }
+            // Listed every time (`op.rename-keyword`): the picked filters do not narrow it.
+            Op::RenameKeyword { name, to } => {
+                let key = crate::path::fold(name);
+                let mut tags: Vec<TagPath> = pool
+                    .live_nodes()
+                    .filter(|&n| crate::path::fold(pool.segment(n)) == key)
+                    .map(|n| pool.path(n))
+                    .collect();
+                tags.sort();
+                let title = s::rename_keyword_title(name, to.trim());
+                let lines = vec![s::rename_keyword_counts(tags.len(), edit.tags.len())];
+                let chips = tags.iter().map(TagPath::format).collect();
+                self.confirm(
+                    Pending::Run(op),
+                    title,
+                    chips,
+                    lines,
+                    Some(note),
+                    s::rename_all(),
+                    s::cancel(),
+                    false,
                 );
             }
             // Confirmed every time (D45); kept with undo in place (D46, owner decision 3a).
@@ -1406,6 +1451,9 @@ impl Session {
                         let text = s::done(&b.op, e);
                         let action = self.recorded(&b.op, b.record(), &text);
                         self.toast_with(text, Tone::Info, action);
+                        if let Op::RenameKeyword { name, to } = &b.op {
+                            self.follow_keyword(name, &crate::path::normalize_segment(to));
+                        }
                         for (from, to) in subtree_moves(&b.op) {
                             self.follow(&from, &to);
                         }
@@ -1418,6 +1466,7 @@ impl Session {
                                 && self.view.tag.as_ref().is_some_and(|t| t.starts_with(tag))
                             {
                                 self.view.tag = tag.parent();
+                                self.view.root = self.view.tag.is_none();
                             }
                         }
                     }
@@ -1596,9 +1645,14 @@ impl Session {
         crate::ops::path_refusal(&self.cache.pool, text)
     }
 
-    /// Tag-picker completions for `text` (spec §8.3).
-    pub fn complete(&self, text: &str, limit: usize) -> Vec<crate::views::Completion> {
-        crate::views::complete(&self.cache.pool, text, limit)
+    /// Tag-picker completions for `text` (spec §8.3); `places` leaves the plain tags out.
+    pub fn complete(
+        &self,
+        text: &str,
+        places: bool,
+        limit: usize,
+    ) -> Vec<crate::views::Completion> {
+        crate::views::complete(&self.cache.pool, text, places, limit)
     }
 
     /// The backup file of spec §8.7 (`wenmarks-export-YYYYMMDD.json`): every bookmark in the
@@ -1705,7 +1759,9 @@ impl Session {
         let ixs = match (v.mode, &v.tag) {
             (Mode::Tree, Some(t)) if v.subtree => views::in_subtree(pool, t, f),
             (Mode::Tree, Some(t)) => views::at_tag(pool, t, f),
-            (Mode::Tree, None) if v.subtree => views::newest_first(pool, f.unwrap_or(pool.alive())),
+            (Mode::Tree, None) if v.subtree || !v.root => {
+                views::newest_first(pool, f.unwrap_or(pool.alive()))
+            }
             (Mode::Tree, None) => Vec::new(),
             (Mode::Pivot, _) => pivot_list,
             (Mode::Inbox, _) => views::inbox(pool, f),
@@ -1754,7 +1810,7 @@ impl Session {
             tree: views::tree(pool, f, v.tag.as_ref(), |p| v.open.contains(p)),
             pivot,
             keywords: views::keywords(pool, result.as_ref(), &v.query),
-            folders: if v.mode == Mode::Tree && !v.subtree {
+            folders: if v.mode == Mode::Tree && !v.subtree && (v.tag.is_some() || v.root) {
                 views::children(pool, v.tag.as_ref(), f)
             } else {
                 Vec::new()
@@ -1967,8 +2023,8 @@ mod tests {
         let mut srv = Server::new();
         for i in 0..30 {
             let tags: &[&str] = match i % 3 {
-                0 => &["dev/rust"],
-                1 => &["read", "dev/web"],
+                0 => &["/dev/rust"],
+                1 => &["/read", "/dev/web"],
                 _ => &[],
             };
             srv.add(tags, -1);
@@ -1978,7 +2034,7 @@ mod tests {
         srv.edit(meta, |it| {
             it.link = CATALOG_LINK.into();
             it.note = catalog::serialize(
-                &BTreeMap::from([(p("life/travel"), TagEntry::default())]),
+                &BTreeMap::from([(p("/life/travel"), TagEntry::default())]),
                 &Default::default(),
                 &Default::default(),
             );
@@ -2042,56 +2098,56 @@ mod tests {
             h.load();
             h
         };
-        let rust = tagged(&probe, "dev/rust");
-        let web = tagged(&probe, "dev/web");
+        let rust = tagged(&probe, "/dev/rust");
+        let web = tagged(&probe, "/dev/web");
         let ops = vec![
             Op::AddTag {
                 ids: vec![rust[0], web[0]],
-                tag: p("new/x"),
+                tag: p("/new/x"),
             },
             Op::RemoveTag {
                 ids: vec![web[0]],
-                tag: p("read"),
+                tag: p("/read"),
             },
             Op::MoveTag {
                 ids: vec![web[0], web[1]],
-                from: Some(p("dev/web")),
-                to: p("dev/rust"),
+                from: Some(p("/dev/web")),
+                to: p("/dev/rust"),
             },
             Op::MoveWithin {
                 ids: vec![web[0]],
-                root: p("dev"),
-                to: p("life/travel"),
+                root: p("/dev"),
+                to: p("/life/travel"),
             },
             Op::RemoveWithin {
                 ids: vec![web[0]],
-                root: p("dev"),
+                root: p("/dev"),
             },
             Op::CreateTag {
-                tag: p("new/empty"),
+                tag: p("/new/empty"),
                 description: Some("d".into()),
             },
             Op::Describe {
-                tag: p("life/travel"),
+                tag: p("/life/travel"),
                 description: Some("trips".into()),
             },
             Op::Rename {
-                tag: p("dev"),
+                tag: p("/dev"),
                 name: "code".into(),
             },
             Op::Reparent {
-                tag: p("dev/web"),
-                parent: Some(p("life")),
+                tag: p("/dev/web"),
+                parent: Some(p("/life")),
             },
             Op::LinkFolder {
-                tag: p("dev"),
-                parent: Some(p("life")),
+                tag: p("/dev"),
+                parent: Some(p("/life")),
             },
             Op::Merge {
-                from: p("dev/web"),
-                into: p("dev/rust"),
+                from: p("/dev/web"),
+                into: p("/dev/rust"),
             },
-            Op::DeleteTag { tag: p("dev") },
+            Op::DeleteTag { tag: p("/dev") },
             Op::EditBookmark {
                 id: rust[0],
                 title: Some("New title".into()),
@@ -2124,6 +2180,118 @@ mod tests {
         }
     }
 
+    /// Root and no place are two states (D146): only the second lists every bookmark under 只列這層.
+    #[test]
+    fn no_place_lists_every_bookmark() {
+        let mut srv = Server::new();
+        srv.add(&["/dev/rust", "repo"], -1);
+        srv.add(&["repo"], -1);
+        srv.add(&[], -1);
+        let mut h = Host::new(srv);
+        let snap = h.load().clone();
+        assert!(!snap.view.root && snap.view.tag.is_none() && !snap.view.subtree);
+        assert_eq!((snap.list.len(), snap.folders.len()), (3, 0));
+        let show = |tag: Option<&str>, root| Intent::ShowTree {
+            tag: tag.map(p),
+            root,
+        };
+        let snap = h.send(show(None, true)).clone();
+        assert!(snap.view.root);
+        assert_eq!((snap.list.len(), snap.folders.len()), (0, 1));
+        assert_eq!(h.send(Intent::SetSubtree { on: true }).list.len(), 3);
+        h.send(Intent::SetSubtree { on: false });
+        // Clearing the place keeps the filters.
+        h.send(show(Some("/dev/rust"), false));
+        h.send(Intent::SetQuery {
+            query: "repo".into(),
+        });
+        let snap = h.send(show(None, false)).clone();
+        assert_eq!((snap.list.len(), snap.view.query.as_str()), (2, "repo"));
+        let paths: Vec<&str> = snap.tree.iter().map(|r| r.path.as_str()).collect();
+        assert_eq!(
+            paths,
+            ["/dev", "/dev/rust"],
+            "a plain tag is never in the tree"
+        );
+        // The place whose tag is deleted goes to root, as before.
+        h.send(show(Some("/dev"), false));
+        h.run(Op::DeleteTag { tag: p("/dev") });
+        h.yes();
+        assert!(h.last.view.root && h.last.view.tag.is_none());
+        // `a/b` without the `/` is refused, with the form that works.
+        let snap = h.send(Intent::SetQuery {
+            query: "dev/rust".into(),
+        });
+        assert_eq!(
+            snap.query_error.as_deref(),
+            Some("「dev/rust」要寫成 /dev/rust，才是 Tag tree 裡的位置。")
+        );
+    }
+
+    /// `op.rename-keyword`: every tag of that name, whatever the filter; one dialog, one undo step.
+    #[test]
+    fn a_keyword_is_renamed_everywhere() {
+        let mut srv = Server::new();
+        let a = srv.add(&["/dev/rust/wasm", "x"], -1);
+        let b = srv.add(&["Rust"], -1);
+        let c = srv.add(&["/lang/rust"], -1);
+        let mut h = Host::new(srv);
+        h.load();
+        let before = world(&h);
+        h.send(Intent::ShowTree {
+            tag: Some(p("/dev/rust")),
+            root: false,
+        });
+        h.send(Intent::SetQuery {
+            query: "x rust|wasm".into(),
+        });
+        h.run(Op::RenameKeyword {
+            name: "rust".into(),
+            to: " Rs ".into(),
+        });
+        let Some(Effect::Confirm {
+            title,
+            tags,
+            lines,
+            danger,
+            ..
+        }) = h.confirms.last().cloned()
+        else {
+            panic!("no dialog")
+        };
+        assert_eq!(title, "把所有「rust」重新命名為「Rs」？");
+        assert_eq!(tags, ["Rust", "/dev/rust", "/lang/rust"]);
+        assert_eq!(lines, ["上面 3 個 tag，連同它們的子 tag，共 3 個書籤。"]);
+        assert!(!danger);
+        h.yes();
+        assert_eq!(h.server_tags(a), ["/dev/Rs/wasm", "x"]);
+        assert_eq!(
+            (h.server_tags(b), h.server_tags(c)),
+            (vec!["Rs".to_string()], vec!["/lang/Rs".to_string()])
+        );
+        assert_eq!(h.last.view.tag, Some(p("/dev/Rs")), "the place follows");
+        assert_eq!(
+            h.last.view.query, "x wasm|Rs",
+            "the picked keyword stays picked"
+        );
+        let after = world(&h);
+        undo(&mut h);
+        assert_eq!(world(&h), before);
+        redo(&mut h);
+        assert_eq!(world(&h), after);
+        for (to, why) in [("", "空的"), ("-x", "開頭"), ("(unplaced)", "保留")] {
+            h.run(Op::RenameKeyword {
+                name: "Rs".into(),
+                to: to.into(),
+            });
+            assert!(
+                h.toasts.last().unwrap().contains(why),
+                "{:?}",
+                h.toasts.last()
+            );
+        }
+    }
+
     fn group(ops: Vec<Op>) -> Op {
         Op::Group { ops }
     }
@@ -2135,7 +2303,7 @@ mod tests {
             h.load();
             h
         };
-        let rust = tagged(&probe, "dev/rust");
+        let rust = tagged(&probe, "/dev/rust");
         let reparent = |t: &str, to: Option<&str>| Op::Reparent {
             tag: p(t),
             parent: to.map(p),
@@ -2144,40 +2312,42 @@ mod tests {
             // Several folders.
             (
                 group(vec![
-                    reparent("dev/rust", Some("life")),
-                    reparent("dev/web", Some("life")),
+                    reparent("/dev/rust", Some("/life")),
+                    reparent("/dev/web", Some("/life")),
                 ]),
-                "2 個子 tag 已移到「life」",
+                "2 個子 tag 已移到「/life」",
             ),
             // Folders and bookmarks.
             (
                 group(vec![
-                    reparent("dev/web", Some("life/travel")),
+                    reparent("/dev/web", Some("/life/travel")),
                     Op::MoveTag {
                         ids: vec![rust[0], rust[1]],
-                        from: Some(p("dev/rust")),
-                        to: p("life/travel"),
+                        from: Some(p("/dev/rust")),
+                        to: p("/life/travel"),
                     },
                 ]),
-                "1 個子 tag、2 個書籤已移到「life/travel」",
+                "1 個子 tag、2 個書籤已移到「/life/travel」",
             ),
             (
                 group(vec![
                     Op::LinkFolder {
-                        tag: p("dev/web"),
-                        parent: Some(p("life")),
+                        tag: p("/dev/web"),
+                        parent: Some(p("/life")),
                     },
                     Op::AddTag {
                         ids: vec![rust[0]],
-                        tag: p("life"),
+                        tag: p("/life"),
                     },
                 ]),
-                "1 個子 tag、1 個書籤已連結到「life」",
+                "1 個子 tag、1 個書籤已連結到「/life」",
             ),
             (
                 group(vec![
-                    Op::DeleteTag { tag: p("read") },
-                    Op::DeleteTag { tag: p("dev/rust") },
+                    Op::DeleteTag { tag: p("/read") },
+                    Op::DeleteTag {
+                        tag: p("/dev/rust"),
+                    },
                 ]),
                 "已刪除 2 個 tag",
             ),
@@ -2233,17 +2403,17 @@ mod tests {
         let now = h.now();
         let op = group(vec![
             Op::Reparent {
-                tag: p("dev/rust"),
-                parent: Some(p("life")),
+                tag: p("/dev/rust"),
+                parent: Some(p("/life")),
             },
             Op::Reparent {
-                tag: p("dev/web"),
-                parent: Some(p("life")),
+                tag: p("/dev/web"),
+                parent: Some(p("/life")),
             },
         ]);
         let n = h.srv.log.len();
         step(&mut h, Intent::Run { now, op });
-        assert!(!tagged(&h, "life/rust").is_empty() && !tagged(&h, "life/web").is_empty());
+        assert!(!tagged(&h, "/life/rust").is_empty() && !tagged(&h, "/life/web").is_empty());
         assert_eq!(writes(&h, n), ["/tags/0", "/tags/0"]);
         let n = h.srv.log.len();
         undo(&mut h);
@@ -2259,34 +2429,34 @@ mod tests {
         // dev/web moves with dev.
         let op = group(vec![
             Op::Reparent {
-                tag: p("dev"),
-                parent: Some(p("life")),
+                tag: p("/dev"),
+                parent: Some(p("/life")),
             },
             Op::Reparent {
-                tag: p("dev/web"),
-                parent: Some(p("life")),
+                tag: p("/dev/web"),
+                parent: Some(p("/life")),
             },
         ]);
         step(&mut h, Intent::Run { now, op });
-        assert!(!tagged(&h, "life/dev/web").is_empty());
-        assert!(tagged(&h, "life/web").is_empty());
+        assert!(!tagged(&h, "/life/dev/web").is_empty());
+        assert!(tagged(&h, "/life/web").is_empty());
         assert!(
             h.toasts
                 .last()
                 .unwrap()
-                .starts_with("1 個子 tag 已移到「life」")
+                .starts_with("1 個子 tag 已移到「/life」")
         );
         // A target inside a picked folder refuses the whole group: nothing is written.
         let seen = world(&h);
         let now = h.now();
         let op = group(vec![
             Op::Reparent {
-                tag: p("read"),
-                parent: Some(p("life/dev/rust")),
+                tag: p("/read"),
+                parent: Some(p("/life/dev/rust")),
             },
             Op::Reparent {
-                tag: p("life/dev"),
-                parent: Some(p("life/dev/rust")),
+                tag: p("/life/dev"),
+                parent: Some(p("/life/dev/rust")),
             },
         ]);
         step(&mut h, Intent::Run { now, op });
@@ -2298,7 +2468,7 @@ mod tests {
     fn cleanup_is_confirmed_and_undone_with_descriptions() {
         let mut h = Host::new(seeded());
         h.load();
-        for (tag, description) in [("zz/one", Some("d".to_string())), ("zz/two", None)] {
+        for (tag, description) in [("/zz/one", Some("d".to_string())), ("/zz/two", None)] {
             h.run(Op::CreateTag {
                 tag: p(tag),
                 description,
@@ -2342,9 +2512,9 @@ mod tests {
                 .map(|q| (q.name, q.query.q, q.count))
                 .collect::<Vec<_>>()
         };
-        let rust = tagged(&h, "dev/rust").len() as u64;
-        h.run(save(" r ", "dev/rust"));
-        assert_eq!(listed(&h), [("r".into(), "dev/rust".into(), rust)]);
+        let rust = tagged(&h, "/dev/rust").len() as u64;
+        h.run(save(" r ", "/dev/rust"));
+        assert_eq!(listed(&h), [("r".into(), "/dev/rust".into(), rust)]);
         assert_eq!(h.toasts.last().unwrap(), "已儲存查詢「r」");
         // Counts ignore the view's own query.
         h.s.dispatch(Intent::SetQuery {
@@ -2368,12 +2538,12 @@ mod tests {
         undo(&mut h); // save t
         undo(&mut h); // rename
         undo(&mut h); // overwrite
-        assert_eq!(listed(&h), [("r".into(), "dev/rust".into(), rust)]);
+        assert_eq!(listed(&h), [("r".into(), "/dev/rust".into(), rust)]);
         undo(&mut h);
         assert!(listed(&h).is_empty());
 
         for (op, message) in [
-            (save("  ", "dev"), "請輸入名稱。"),
+            (save("  ", "/dev"), "請輸入名稱。"),
             (save("x", "  "), "這個查詢是空的或無法讀取，沒有儲存。"),
             (save("x", "\"dev"), "這個查詢是空的或無法讀取，沒有儲存。"),
             (
@@ -2408,8 +2578,8 @@ mod tests {
             query,
         };
         let saved = |h: &Host| h.s.snapshot().saved[0].clone();
-        let full = kept("-life", Some("dev"), "example", true);
-        h.run(save("q", kept(" -life ", Some("dev"), " example ", true)));
+        let full = kept("-life", Some("/dev"), "example", true);
+        h.run(save("q", kept(" -life ", Some("/dev"), " example ", true)));
         assert_eq!(saved(&h).query, full, "trimmed");
         assert_eq!(h.catalog.queries, BTreeMap::new());
         assert_eq!(h.catalog.filters, [("q".into(), full.clone())].into());
@@ -2418,7 +2588,8 @@ mod tests {
         let count = saved(&h).count;
         for intent in [
             Intent::ShowTree {
-                tag: Some(p("dev")),
+                tag: Some(p("/dev")),
+                root: false,
             },
             Intent::SetSubtree { on: true },
             Intent::SetQuery {
@@ -2443,22 +2614,23 @@ mod tests {
         redo(&mut h);
         assert_eq!(saved(&h).query, "rust".into());
         undo(&mut h);
-        h.run(save("empty", kept(" ", Some("dev"), " ", false)));
+        h.run(save("empty", kept(" ", Some("/dev"), " ", false)));
         assert_eq!(h.s.snapshot().saved.len(), 1, "a place alone is no query");
 
         // A place that is gone is named, and never shows more.
         h.run(Op::Rename {
-            tag: p("dev"),
+            tag: p("/dev"),
             name: "code".into(),
         });
         assert_eq!(
             (saved(&h).count, saved(&h).missing),
-            (0, vec!["dev".to_string()])
+            (0, vec!["/dev".to_string()])
         );
         for on in [false, true] {
             h.s.dispatch(Intent::SetSubtree { on });
             h.s.dispatch(Intent::ShowTree {
-                tag: Some(p("dev")),
+                tag: Some(p("/dev")),
+                root: false,
             });
             let snap = h.s.snapshot();
             assert_eq!(
@@ -2489,16 +2661,16 @@ mod tests {
         h.load();
         h.run(Op::SaveQuery {
             name: "q".into(),
-            query: "dev -rust life/travel".into(),
+            query: "dev -rust /life/travel".into(),
         });
         let missing = |h: &Host| h.s.snapshot().saved[0].missing.clone();
         assert!(missing(&h).is_empty());
         h.run(Op::Rename {
-            tag: p("dev/rust"),
+            tag: p("/dev/rust"),
             name: "crab".into(),
         });
         assert_eq!(missing(&h), ["rust"]);
-        assert_eq!(h.s.snapshot().saved[0].query.q, "dev -rust life/travel");
+        assert_eq!(h.s.snapshot().saved[0].query.q, "dev -rust /life/travel");
         let load = |sync: SyncState| Intent::Load {
             now: h.now(),
             has_token: true,
@@ -2529,7 +2701,7 @@ mod tests {
             Intent::Run {
                 now,
                 op: Op::Rename {
-                    tag: p("dev"),
+                    tag: p("/dev"),
                     name: "code".into(),
                 },
             },
@@ -2568,7 +2740,7 @@ mod tests {
         for intent in intents {
             let mut h = Host::new(seeded());
             h.load();
-            let id = tagged(&h, "dev/rust")[0];
+            let id = tagged(&h, "/dev/rust")[0];
             h.srv.items.remove(&id);
             h.srv.tick(600);
             let (now, n) = (h.now(), h.srv.log.len());
@@ -2593,7 +2765,7 @@ mod tests {
     fn a_batch_skips_a_bookmark_deleted_for_good() {
         let mut h = Host::new(seeded());
         h.load();
-        let web = tagged(&h, "dev/web");
+        let web = tagged(&h, "/dev/web");
         h.srv.items.remove(&web[1]);
         h.run(Op::DeleteBookmarks {
             ids: web[..3].to_vec(),
@@ -2626,11 +2798,11 @@ mod tests {
     fn a_batch_with_a_skipped_bookmark_can_be_undone() {
         let mut h = Host::new(seeded());
         h.load();
-        let web = tagged(&h, "dev/web")[..4].to_vec();
+        let web = tagged(&h, "/dev/web")[..4].to_vec();
         // Different tags on each, so each is its own `Update`.
         for (i, id) in web.iter().enumerate() {
             h.srv
-                .edit(*id, |it| it.tags = vec!["dev/web".into(), format!("k{i}")]);
+                .edit(*id, |it| it.tags = vec!["/dev/web".into(), format!("k{i}")]);
         }
         let now = h.now();
         h.send(Intent::SyncNow { now });
@@ -2638,38 +2810,38 @@ mod tests {
         h.toasts.clear();
         let op = Op::MoveTag {
             ids: web.clone(),
-            from: Some(p("dev/web")),
-            to: p("dev/net"),
+            from: Some(p("/dev/web")),
+            to: p("/dev/net"),
         };
         let now = h.now();
         step(&mut h, Intent::Run { now, op });
         let skipped = "1 個書籤已在別處永久刪除，已略過。";
         assert_eq!(h.toasts[0], skipped, "{:?}", h.toasts);
         assert!(
-            h.toasts[1].starts_with("3 個書籤移到「dev/net」"),
+            h.toasts[1].starts_with("3 個書籤移到「/dev/net」"),
             "{:?}",
             h.toasts
         );
-        assert_eq!(tagged(&h, "dev/net"), [web[0], web[2], web[3]]);
+        assert_eq!(tagged(&h, "/dev/net"), [web[0], web[2], web[3]]);
         undo(&mut h);
-        assert!(tagged(&h, "dev/net").is_empty(), "{:?}", h.toasts);
+        assert!(tagged(&h, "/dev/net").is_empty(), "{:?}", h.toasts);
         redo(&mut h);
-        assert_eq!(tagged(&h, "dev/net").len(), 3);
+        assert_eq!(tagged(&h, "/dev/net").len(), 3);
 
         h.srv.items.remove(&web[2]);
         h.toasts.clear();
         undo(&mut h);
         assert_eq!(h.toasts[0], skipped, "{:?}", h.toasts);
-        assert!(tagged(&h, "dev/net").is_empty());
+        assert!(tagged(&h, "/dev/net").is_empty());
         redo(&mut h);
-        assert_eq!(tagged(&h, "dev/net"), [web[0], web[3]], "{:?}", h.toasts);
+        assert_eq!(tagged(&h, "/dev/net"), [web[0], web[3]], "{:?}", h.toasts);
     }
 
     #[test]
     fn undo_is_refused_when_changed_elsewhere_and_drops_the_record() {
         let mut h = Host::new(seeded());
         h.load();
-        let rust = tagged(&h, "dev/rust");
+        let rust = tagged(&h, "/dev/rust");
         let now = h.now();
         step(
             &mut h,
@@ -2677,7 +2849,7 @@ mod tests {
                 now,
                 op: Op::AddTag {
                     ids: vec![rust[0]],
-                    tag: p("new/x"),
+                    tag: p("/new/x"),
                 },
             },
         );
@@ -2688,7 +2860,7 @@ mod tests {
                 now,
                 op: Op::AddTag {
                     ids: vec![rust[1]],
-                    tag: p("new/y"),
+                    tag: p("/new/y"),
                 },
             },
         );
@@ -2703,7 +2875,7 @@ mod tests {
             &format!("無法復原：1 項之後在別處改過（{title}）。")
         );
         // Put back by hand: the undo is done at once, without a write, and offers redo.
-        h.srv.edit(rust[0], |it| it.tags.retain(|t| t != "new/x"));
+        h.srv.edit(rust[0], |it| it.tags.retain(|t| t != "/new/x"));
         let now = h.now();
         h.send(Intent::SyncNow { now });
         let n = h.srv.log.len();
@@ -2712,19 +2884,19 @@ mod tests {
         assert!(h.toasts.last().unwrap().starts_with("已復原："));
         assert_eq!(h.s.redos.len(), 1);
         redo(&mut h);
-        assert!(h.server_tags(rust[0]).contains(&"new/x".to_string()));
+        assert!(h.server_tags(rust[0]).contains(&"/new/x".to_string()));
         undo(&mut h);
         // The refused record is gone: the next undo reaches the first change.
         undo(&mut h);
-        assert_eq!(h.server_tags(rust[0]), ["dev/rust"]);
-        assert!(h.server_tags(rust[1]).contains(&"new/y".to_string()));
+        assert_eq!(h.server_tags(rust[0]), ["/dev/rust"]);
+        assert!(h.server_tags(rust[1]).contains(&"/new/y".to_string()));
     }
 
     #[test]
     fn undo_stack_rules() {
         let mut h = Host::new(seeded());
         h.load();
-        let rust = tagged(&h, "dev/rust");
+        let rust = tagged(&h, "/dev/rust");
         undo(&mut h);
         assert_eq!(h.toasts.last().unwrap(), "沒有可以復原的變更");
         let add = |tag: &str, id| Op::AddTag {
@@ -2800,13 +2972,13 @@ mod tests {
     fn a_finish_toast_carries_the_undo_button() {
         let mut h = Host::new(seeded());
         h.load();
-        let rust = tagged(&h, "dev/rust");
+        let rust = tagged(&h, "/dev/rust");
         let now = h.now();
         let snap = h.s.dispatch(Intent::Run {
             now,
             op: Op::AddTag {
                 ids: vec![rust[0]],
-                tag: p("x"),
+                tag: p("/x"),
             },
         });
         assert!(
@@ -2889,7 +3061,7 @@ mod tests {
         let note = &h.srv.items[&meta].note;
         assert!(note.contains(r#""settings":{"lang":"ja"}"#), "{note}");
         assert!(
-            note.contains(r#""later":true"#) && note.contains("life/travel"),
+            note.contains(r#""later":true"#) && note.contains("/life/travel"),
             "{note}"
         );
         assert_eq!(h.catalog.settings.lang, Some(Lang::Ja), "persisted");
@@ -2977,7 +3149,7 @@ mod tests {
         assert!(ids.windows(2).all(|w| w[0] < w[1]), "sorted by id");
         assert_eq!(j["collections"].as_array().unwrap().len(), 1);
         assert_eq!(j["catalog"]["version"], 1);
-        assert!(j["catalog"]["tags"].get("life/travel").is_some());
+        assert!(j["catalog"]["tags"].get("/life/travel").is_some());
     }
 
     #[test]
@@ -2989,7 +3161,7 @@ mod tests {
         h.run(Op::CreateBookmark {
             link: " https://example.org/new ".into(),
             title: String::new(),
-            tags: vec![p("dev/rust"), p("Dev/Rust"), p("read/later")],
+            tags: vec![p("/dev/rust"), p("/Dev/Rust"), p("/read/later")],
             collection: -1,
         });
         let posts: Vec<_> = h.srv.log[before..]
@@ -3001,7 +3173,7 @@ mod tests {
         assert_eq!(it.link, "https://example.org/new");
         assert_eq!(
             it.tags,
-            ["dev/rust", "read/later"],
+            ["/dev/rust", "/read/later"],
             "case-folded duplicates dropped"
         );
         assert_eq!(it.collection, -1);
@@ -3027,7 +3199,7 @@ mod tests {
         assert_eq!(h.toasts.last().unwrap(), "已新增「收件」，在收件匣");
         let n = h.srv.log.len();
         h.run(Op::CreateBookmark {
-            link: "ftp://x".into(),
+            link: "/ftp://x".into(),
             title: String::new(),
             tags: Vec::new(),
             collection: -1,
@@ -3118,7 +3290,7 @@ mod tests {
             "{snap:?}"
         );
         assert_eq!(
-            row(&snap, "life").unwrap().count,
+            row(&snap, "/life").unwrap().count,
             0,
             "empty tag from the catalog"
         );
@@ -3136,24 +3308,25 @@ mod tests {
         let snap = h
             .run(Op::AddTag {
                 ids: ids.clone(),
-                tag: p("read/later"),
+                tag: p("/read/later"),
             })
             .clone();
         assert_eq!(snap.inbox_count, 0);
         assert!(snap.list.is_empty());
-        assert!(ids.iter().all(|id| h.server_tags(*id) == ["read/later"]));
-        assert!(h.bookmarks[&ids[0]].tags == ["read/later"], "persisted");
+        assert!(ids.iter().all(|id| h.server_tags(*id) == ["/read/later"]));
+        assert!(h.bookmarks[&ids[0]].tags == ["/read/later"], "persisted");
 
         // Rename `read` to `reading`: one `/tags` call per string under it. The view shows
         // `read/later` and follows it.
         h.send(Intent::ShowTree {
-            tag: Some(p("read/later")),
+            tag: Some(p("/read/later")),
+            root: false,
         });
         h.srv.tick(10);
         let before = h.srv.log.len();
         let snap = h
             .run(Op::Rename {
-                tag: p("read"),
+                tag: p("/read"),
                 name: "reading".into(),
             })
             .clone();
@@ -3161,16 +3334,16 @@ mod tests {
             .iter()
             .filter(|r| r.path == "/tags/0")
             .count();
-        assert_eq!(renames, 2, "read and read/later");
-        assert!(row(&snap, "reading").is_some() && row(&snap, "read").is_none());
-        assert!(h.server_tags(ids[0]) == ["reading/later"]);
-        assert_eq!(snap.view.tag, Some(p("reading/later")));
-        assert!(snap.view.open.contains(&p("reading")));
+        assert_eq!(renames, 2, "read and /read/later");
+        assert!(row(&snap, "/reading").is_some() && row(&snap, "/read").is_none());
+        assert!(h.server_tags(ids[0]) == ["/reading/later"]);
+        assert_eq!(snap.view.tag, Some(p("/reading/later")));
+        assert!(snap.view.open.contains(&p("/reading")));
         assert_eq!(snap.list.len(), 10);
 
         // Delete tag `reading`: confirmed first, with counts and the Inbox landings.
         h.srv.tick(10);
-        let snap = h.run(Op::DeleteTag { tag: p("reading") }).clone();
+        let snap = h.run(Op::DeleteTag { tag: p("/reading") }).clone();
         assert!(snap.batch.is_none(), "nothing runs before the confirmation");
         let Some(Effect::Confirm {
             title,
@@ -3183,8 +3356,8 @@ mod tests {
         else {
             panic!("no dialog")
         };
-        assert_eq!(title, "刪除 tag reading？");
-        assert_eq!(tags, ["reading/later"]);
+        assert_eq!(title, "刪除 tag /reading？");
+        assert_eq!(tags, ["/reading/later"]);
         assert!(danger);
         assert_eq!(
             lines[1],
@@ -3197,7 +3370,7 @@ mod tests {
         );
         let snap = h.yes().clone();
         assert_eq!(snap.inbox_count, 10);
-        assert!(row(&snap, "reading").is_none());
+        assert!(row(&snap, "/reading").is_none());
         assert_eq!(
             snap.view.tag, None,
             "the shown tag was deleted: the view goes up"
@@ -3207,9 +3380,9 @@ mod tests {
         assert_eq!(
             h.toasts,
             [
-                "10 個書籤加上「read/later」，已離開收件匣",
-                "「read」已重新命名為「reading」",
-                "已刪除 tag「reading」，10 個回到收件匣",
+                "10 個書籤加上「/read/later」，已離開收件匣",
+                "「/read」已重新命名為「reading」",
+                "已刪除 tag「/reading」，10 個回到收件匣",
             ]
         );
 
@@ -3313,10 +3486,10 @@ mod tests {
         // A refusal is a toast; nothing is sent.
         let before = h.srv.log.len();
         h.run(Op::Rename {
-            tag: p("nope"),
+            tag: p("/nope"),
             name: "x".into(),
         });
-        assert_eq!(h.toasts.pop().as_deref(), Some("找不到 tag nope。"));
+        assert_eq!(h.toasts.pop().as_deref(), Some("找不到 tag /nope。"));
         assert_eq!(h.srv.log.len(), before);
 
         // A 429 waits for the reset; a Tick after it resumes.
@@ -3325,7 +3498,7 @@ mod tests {
         let snap = h
             .run(Op::AddTag {
                 ids: vec![1001],
-                tag: p("x"),
+                tag: p("/x"),
             })
             .clone();
         assert!(
@@ -3342,7 +3515,7 @@ mod tests {
         let now = h.now();
         let snap = h.send(Intent::Tick { now }).clone();
         assert!(snap.status.is_none() && snap.batch.is_none());
-        assert!(h.server_tags(1001).contains(&"x".to_string()));
+        assert!(h.server_tags(1001).contains(&"/x".to_string()));
 
         // A failure mid-batch: a dialog with what is done and what is left, then retry.
         let ids: Vec<BookmarkId> = (1001..=1004).collect();
@@ -3352,7 +3525,7 @@ mod tests {
             .run(Op::MoveTag {
                 ids: ids.clone(),
                 from: None,
-                to: p("q"),
+                to: p("/q"),
             })
             .clone();
         assert!(snap.batch.as_ref().unwrap().failed);
@@ -3366,13 +3539,13 @@ mod tests {
             panic!()
         };
         assert_eq!(title, "移動停在第 3 個");
-        assert_eq!(lines[1], "前 2 個已經加上 q，剩下 2 個沒動。");
+        assert_eq!(lines[1], "前 2 個已經加上 /q，剩下 2 個沒動。");
         assert_eq!(confirm, "重試剩下 2 個");
         let snap = h.yes().clone();
         assert!(snap.batch.is_none());
         assert!(
             ids.iter()
-                .all(|id| h.server_tags(*id).contains(&"q".to_string()))
+                .all(|id| h.server_tags(*id).contains(&"/q".to_string()))
         );
 
         // 稍後 on a stopped batch drops it and its red progress (D20).
@@ -3381,7 +3554,7 @@ mod tests {
         let snap = h
             .run(Op::AddTag {
                 ids: vec![1001, 1002],
-                tag: p("later"),
+                tag: p("/later"),
             })
             .clone();
         assert!(snap.batch.as_ref().unwrap().failed);
@@ -3391,17 +3564,17 @@ mod tests {
             panic!("no dialog")
         };
         assert_eq!(lines[0], "沒有寫入：Raindrop 回 500：injected");
-        assert_eq!(lines[1], "前 0 個已經加上 later，剩下 2 個沒動。");
+        assert_eq!(lines[1], "前 0 個已經加上 /later，剩下 2 個沒動。");
         let snap = h.send(Intent::Dismissed { id }).clone();
         assert!(snap.batch.is_none(), "{snap:?}");
-        assert!(!h.server_tags(1002).contains(&"later".to_string()));
+        assert!(!h.server_tags(1002).contains(&"/later".to_string()));
 
         // A bulk call over one bookmark names it (D24).
         let at = h.srv.log.len();
         h.srv.fail_at.insert(at + 2, 500);
         h.run(Op::AddTag {
             ids: vec![1002],
-            tag: p("later"),
+            tag: p("/later"),
         });
         let Some(Effect::Confirm { id, lines, .. }) = h.confirms.pop() else {
             panic!("no dialog")
@@ -3419,9 +3592,9 @@ mod tests {
         h.lose_at.insert(at + 2);
         h.run(Op::AddTag {
             ids: vec![1003],
-            tag: p("lost"),
+            tag: p("/lost"),
         });
-        assert!(h.server_tags(1003).contains(&"lost".to_string()));
+        assert!(h.server_tags(1003).contains(&"/lost".to_string()));
         let Some(Effect::Confirm { lines, .. }) = h.confirms.last().cloned() else {
             panic!("no dialog")
         };
@@ -3430,12 +3603,12 @@ mod tests {
             lines,
             [
                 format!("「{name}」不確定有沒有寫入：連不上 api.raindrop.io。"),
-                "前 0 個已經加上 lost，剩下 1 個還沒確認。".to_string(),
+                "前 0 個已經加上 /lost，剩下 1 個還沒確認。".to_string(),
             ]
         );
         let snap = h.yes().clone();
         assert!(snap.batch.is_none(), "{snap:?}");
-        assert!(h.server_tags(1003).contains(&"lost".to_string()));
+        assert!(h.server_tags(1003).contains(&"/lost".to_string()));
 
         // Offline: read-only.
         let now = h.now();
@@ -3444,7 +3617,7 @@ mod tests {
         assert_eq!(snap.status.unwrap().text, "離線 · 唯讀");
         h.run(Op::AddTag {
             ids: vec![1001],
-            tag: p("y"),
+            tag: p("/y"),
         });
         assert_eq!(h.toasts.pop().as_deref(), Some(s::read_only()));
 
@@ -3465,7 +3638,7 @@ mod tests {
     fn many(n: usize) -> Server {
         let mut srv = Server::new();
         for _ in 0..n {
-            srv.add(&["a"], -1);
+            srv.add(&["/a"], -1);
         }
         srv
     }
@@ -3480,7 +3653,7 @@ mod tests {
         assert_eq!(h.srv.log.len(), 4);
         assert!(!snap.can_edit && snap.banner.is_some());
         assert_eq!(snap.status.unwrap().tone, Tone::Danger);
-        h.run(Op::DeleteTag { tag: p("a") });
+        h.run(Op::DeleteTag { tag: p("/a") });
         assert_eq!(h.toasts.pop().as_deref(), Some(s::read_only()));
         assert_eq!(h.srv.log.len(), 4, "nothing sent");
 
@@ -3513,7 +3686,7 @@ mod tests {
         h.srv.tick(86_400);
         let ids: Vec<BookmarkId> = h.srv.items.keys().copied().collect();
         for id in &ids[..120] {
-            h.srv.edit(*id, |it| it.tags = vec!["b".into()]);
+            h.srv.edit(*id, |it| it.tags = vec!["/b".into()]);
         }
         let pages = |h: &Host, from: usize| -> Vec<String> {
             h.srv.log[from..]
@@ -3554,7 +3727,7 @@ mod tests {
             ]
         );
         assert!(snap.status.is_some());
-        assert_eq!(h.s.cache().pool.get(ids[0]).unwrap().tags, ["b"]);
+        assert_eq!(h.s.cache().pool.get(ids[0]).unwrap().tags, ["/b"]);
         // 完整比對 by hand goes on at once.
         let from = h.srv.log.len();
         let now = h.now();
@@ -3611,14 +3784,14 @@ mod tests {
         assert_eq!(ids.len(), 3);
         let now = h.now();
         h.send(Intent::Confirmed { now, id: ids[0] });
-        assert_eq!(h.server_tags(1001), ["a", "one"]);
-        assert_eq!(h.server_tags(1002), ["a"]);
+        assert_eq!(h.server_tags(1001), ["/a", "one"]);
+        assert_eq!(h.server_tags(1002), ["/a"]);
         let snap = h.send(Intent::Dismissed { id: ids[1] }).clone();
         assert!(snap.batch.unwrap().failed, "the third is still stopped");
         let snap = h.send(Intent::Confirmed { now, id: ids[2] }).clone();
         assert!(snap.batch.is_none());
-        assert_eq!(h.server_tags(1002), ["a"], "dropped");
-        assert_eq!(h.server_tags(1003), ["a", "three"]);
+        assert_eq!(h.server_tags(1002), ["/a"], "dropped");
+        assert_eq!(h.server_tags(1003), ["/a", "three"]);
     }
 
     /// D90: one lost-catalog dialog at a time, and one rebuild.
@@ -3666,7 +3839,7 @@ mod tests {
         let snap = h
             .run(Op::AddTag {
                 ids: all.clone(),
-                tag: p("big"),
+                tag: p("/big"),
             })
             .clone();
         assert!(
@@ -3675,12 +3848,12 @@ mod tests {
         );
         assert!(
             all.iter()
-                .all(|id| h.server_tags(*id).contains(&"big".to_string()))
+                .all(|id| h.server_tags(*id).contains(&"/big".to_string()))
         );
         // Per-bookmark removal from 29 of 30: over 20 requests, shown first.
         h.run(Op::RemoveTag {
             ids: all[1..].to_vec(),
-            tag: p("big"),
+            tag: p("/big"),
         });
         let Some(Effect::Confirm {
             title,
@@ -3695,7 +3868,7 @@ mod tests {
         assert_eq!(note.as_deref(), Some("Raindrop 呼叫 58 次，約 30 秒"));
         assert_eq!(confirm, "開始");
         h.yes();
-        assert!(!h.server_tags(all[1]).contains(&"big".to_string()));
+        assert!(!h.server_tags(all[1]).contains(&"/big".to_string()));
 
         // The catalog trashed elsewhere: one dialog per sync; rebuilt on confirmation.
         let meta = h.catalog.meta.unwrap();
@@ -3712,7 +3885,7 @@ mod tests {
         );
         let snap = h.yes().clone();
         assert_eq!(snap.warning, None);
-        assert!(row(&snap, "life/travel").is_none() && row(&snap, "life").is_some());
+        assert!(row(&snap, "/life/travel").is_none() && row(&snap, "/life").is_some());
         assert_ne!(h.catalog.meta, Some(meta));
     }
 
@@ -3722,10 +3895,10 @@ mod tests {
     fn keywords_and_subtree_mode() {
         use crate::query::Mark;
         let mut srv = Server::new();
-        let direct = srv.add(&["dev/rust"], -1);
-        let two = srv.add(&["dev/rust/async", "dev/rust/wasm", "read/later"], -1);
-        let one = srv.add(&["dev/rust/async"], -1);
-        srv.add(&["dev/web"], -1);
+        let direct = srv.add(&["/dev/rust"], -1);
+        let two = srv.add(&["/dev/rust/async", "/dev/rust/wasm", "/read/later"], -1);
+        let one = srv.add(&["/dev/rust/async"], -1);
+        srv.add(&["/dev/web"], -1);
         let mut h = Host::new(srv);
         h.load();
 
@@ -3762,7 +3935,8 @@ mod tests {
         // Default: direct members only; subtree mode: the subtree once, with relative paths.
         let snap = h
             .send(Intent::ShowTree {
-                tag: Some(p("dev/rust")),
+                tag: Some(p("/dev/rust")),
+                root: false,
             })
             .clone();
         assert_eq!(snap.list.iter().map(|b| b.id).collect::<Vec<_>>(), [direct]);
@@ -3776,8 +3950,8 @@ mod tests {
         assert_eq!(
             folders(&snap),
             [
-                ("dev/rust/async".to_string(), 2),
-                ("dev/rust/wasm".to_string(), 1)
+                ("/dev/rust/async".to_string(), 2),
+                ("/dev/rust/wasm".to_string(), 1)
             ],
             "只列這層 lists the child tags first (D42)"
         );
@@ -3801,8 +3975,8 @@ mod tests {
         // Two tags inside the subtree: the move asks first, names both, keeps the rest.
         h.run(Op::MoveWithin {
             ids: vec![two],
-            root: p("dev/rust"),
-            to: p("read/book"),
+            root: p("/dev/rust"),
+            to: p("/read/book"),
         });
         let Some(Effect::Confirm {
             title,
@@ -3816,25 +3990,25 @@ mod tests {
             panic!("no dialog")
         };
         assert_eq!(title, "移動這個書籤的 2 個 tag？");
-        assert_eq!(tags, ["dev/rust/async", "dev/rust/wasm"]);
-        assert_eq!(lines, ["都換成 read/book；其他 tag 保留。"]);
+        assert_eq!(tags, ["/dev/rust/async", "/dev/rust/wasm"]);
+        assert_eq!(lines, ["都換成 /read/book；其他 tag 保留。"]);
         assert_eq!((confirm.as_str(), danger), ("移動", false));
         h.yes();
-        assert_eq!(h.server_tags(two), ["read/book", "read/later"]);
+        assert_eq!(h.server_tags(two), ["/read/book", "/read/later"]);
 
         // One tag each: no dialog; the remove runs and the emptied bookmark goes to the Inbox.
         let before = h.confirms.len();
         let snap = h
             .run(Op::RemoveWithin {
                 ids: vec![one, direct],
-                root: p("dev/rust"),
+                root: p("/dev/rust"),
             })
             .clone();
         assert_eq!(h.confirms.len(), before);
         assert!(h.server_tags(one).is_empty() && h.server_tags(direct).is_empty());
         assert_eq!(snap.inbox_count, 2);
         assert!(
-            h.s.cache().pool.find(&p("dev/rust/wasm")).is_some(),
+            h.s.cache().pool.find(&p("/dev/rust/wasm")).is_some(),
             "emptied tags stay"
         );
     }
@@ -3848,13 +4022,17 @@ mod tests {
                 query: "rust".into(),
             })
             .clone();
-        assert_eq!((snap.list.len(), snap.matches), (0, 10));
+        assert_eq!(
+            (snap.list.len(), snap.matches),
+            (10, 10),
+            "no place lists all"
+        );
         assert_eq!(
             snap.tree
                 .iter()
                 .map(|r| r.path.as_str())
                 .collect::<Vec<_>>(),
-            ["dev"]
+            ["/dev"]
         );
         let snap = h
             .send(Intent::SetQuery {
@@ -3867,12 +4045,18 @@ mod tests {
         });
         let snap = h
             .send(Intent::ShowTree {
-                tag: Some(p("dev/rust")),
+                tag: Some(p("/dev/rust")),
+                root: false,
             })
             .clone();
         assert_eq!(snap.list.len(), 10);
-        assert!(row(&snap, "dev/rust").is_some(), "ancestors open");
-        let snap = h.send(Intent::ShowTree { tag: None }).clone();
+        assert!(row(&snap, "/dev/rust").is_some(), "ancestors open");
+        let snap = h
+            .send(Intent::ShowTree {
+                tag: None,
+                root: true,
+            })
+            .clone();
         assert_eq!(snap.keywords[0].count, 20);
         let snap = h.send(Intent::ShowHealth).clone();
         let hv = snap.health.unwrap();
@@ -3891,7 +4075,7 @@ mod tests {
         assert_eq!(snap.collections[0].count, 30);
         let snap = h
             .send(Intent::SetQuery {
-                query: "dev/rust".into(),
+                query: "/dev/rust".into(),
             })
             .clone();
         assert_eq!(snap.collections[0].count, 10);
@@ -3904,37 +4088,44 @@ mod tests {
     #[test]
     fn open_all_opens_and_folds_every_branch() {
         let mut srv = Server::new();
-        srv.add(&["dev/rust/wasm"], -1);
-        srv.add(&["life/food"], -1);
-        srv.add(&["read"], -1);
+        srv.add(&["/dev/rust/wasm"], -1);
+        srv.add(&["/life/food"], -1);
+        srv.add(&["/read"], -1);
         let mut h = Host::new(srv);
         h.load();
         let paths = |s: &Snapshot| s.tree.iter().map(|r| r.path.clone()).collect::<Vec<_>>();
         let all = [
-            "dev",
-            "dev/rust",
-            "dev/rust/wasm",
-            "life",
-            "life/food",
-            "read",
+            "/dev",
+            "/dev/rust",
+            "/dev/rust/wasm",
+            "/life",
+            "/life/food",
+            "/read",
         ];
-        h.send(Intent::ShowTree { tag: None });
+        h.send(Intent::ShowTree {
+            tag: None,
+            root: true,
+        });
         h.send(Intent::SetQuery {
             query: "food".into(),
         });
         let snap = h.send(Intent::OpenAll { on: true }).clone();
-        assert_eq!(paths(&snap), ["life", "life/food"]);
+        assert_eq!(paths(&snap), ["/life", "/life/food"]);
         let snap = h.send(Intent::ClearFilters).clone();
         assert_eq!(paths(&snap), all);
-        assert_eq!(snap.view.open, [p("dev"), p("dev/rust"), p("life")].into());
+        assert_eq!(
+            snap.view.open,
+            [p("/dev"), p("/dev/rust"), p("/life")].into()
+        );
         // Folding leaves nothing open further down, and the shown place stays.
         h.send(Intent::ShowTree {
-            tag: Some(p("dev/rust/wasm")),
+            tag: Some(p("/dev/rust/wasm")),
+            root: false,
         });
         let snap = h.send(Intent::OpenAll { on: false }).clone();
-        assert_eq!(paths(&snap), ["dev", "life", "read"]);
+        assert_eq!(paths(&snap), ["/dev", "/life", "/read"]);
         assert!(snap.view.open.is_empty());
-        assert_eq!(snap.view.tag, Some(p("dev/rust/wasm")));
+        assert_eq!(snap.view.tag, Some(p("/dev/rust/wasm")));
     }
 
     /// The one view (D134): place, keywords, text and collection stack on one list, and each count
@@ -3944,11 +4135,11 @@ mod tests {
         use crate::query::Mark;
         let mut srv = Server::new();
         let work = srv.add_collection("Work");
-        let a = srv.add(&["dev/rust"], -1);
-        let b = srv.add(&["dev/rust/wasm", "read"], -1);
-        let c = srv.add(&["dev/web"], work);
+        let a = srv.add(&["/dev/rust"], -1);
+        let b = srv.add(&["/dev/rust/wasm", "/read"], -1);
+        let c = srv.add(&["/dev/web"], work);
         let d = srv.add(&[], -1);
-        let e = srv.add(&["life"], work);
+        let e = srv.add(&["/life"], work);
         for (id, title) in [
             (a, "Rust 設計"),
             (b, "設計 wasm"),
@@ -3978,9 +4169,14 @@ mod tests {
         h.load();
 
         // Root: 只列這層 lists the top-level tags and no bookmark, 含子 tag every bookmark.
-        let snap = h.send(Intent::ShowTree { tag: None }).clone();
+        let snap = h
+            .send(Intent::ShowTree {
+                tag: None,
+                root: true,
+            })
+            .clone();
         assert!(snap.list.is_empty());
-        assert_eq!(folders(&snap), ["dev 3", "life 1", "read 1"]);
+        assert_eq!(folders(&snap), ["/dev 3", "/life 1", "/read 1"]);
         assert_eq!((snap.root_count, snap.matches), (5, 5));
         assert_eq!(keyword(&snap, "wasm"), 1);
         let snap = h.send(Intent::SetSubtree { on: true }).clone();
@@ -3996,18 +4192,19 @@ mod tests {
             })
             .clone();
         assert!(snap.list.is_empty() && !snap.view.subtree);
-        assert_eq!(folders(&snap), ["dev 2", "read 1"]);
+        assert_eq!(folders(&snap), ["/dev 2", "/read 1"]);
         assert_eq!((snap.root_count, snap.matches), (3, 3));
 
         // A place on top: its keywords count within it, the tree does not.
         let snap = h
             .send(Intent::ShowTree {
-                tag: Some(p("dev/rust")),
+                tag: Some(p("/dev/rust")),
+                root: false,
             })
             .clone();
         assert_eq!(ids(&snap), [a].into());
         assert_eq!((snap.root_count, snap.matches), (3, 2));
-        assert_eq!(tree(&snap), ["dev 2", "dev/rust 2", "read 1"]);
+        assert_eq!(tree(&snap), ["/dev 2", "/dev/rust 2", "/read 1"]);
         assert_eq!((keyword(&snap, "wasm"), keyword(&snap, "web")), (1, 0));
 
         // A keyword on top.
@@ -4018,9 +4215,9 @@ mod tests {
             })
             .clone();
         assert_eq!(snap.view.query, "wasm|");
-        assert_eq!(snap.view.tag, Some(p("dev/rust")), "the place stays");
+        assert_eq!(snap.view.tag, Some(p("/dev/rust")), "the place stays");
         assert!(snap.list.is_empty());
-        assert_eq!(folders(&snap), ["dev/rust/wasm 1"]);
+        assert_eq!(folders(&snap), ["/dev/rust/wasm 1"]);
         assert_eq!((snap.root_count, snap.matches), (1, 1));
         assert_eq!(
             snap.chips
@@ -4039,13 +4236,13 @@ mod tests {
         );
         assert_eq!(
             snap.view.tag,
-            Some(p("dev/rust")),
+            Some(p("/dev/rust")),
             "clearing keeps the place"
         );
         assert_eq!((collection(&snap, work), collection(&snap, -1)), (0, 2));
         assert_eq!(
             tree(&snap),
-            ["dev 1", "dev/rust 0", "dev/web 1", "life 1"],
+            ["/dev 1", "/dev/rust 0", "/dev/web 1", "/life 1"],
             "the place stays with 0"
         );
         assert_eq!((snap.root_count, snap.matches), (2, 0));
@@ -4078,14 +4275,14 @@ mod tests {
 
         // An older term leaves by its own text.
         h.send(Intent::SetQuery {
-            query: "dev/rust */rust/wasm rust".into(),
+            query: "/dev/rust */rust/wasm rust".into(),
         });
         let snap = h
             .send(Intent::DropTerm {
                 term: "*/rust/wasm".into(),
             })
             .clone();
-        assert_eq!(snap.view.query, "dev/rust rust");
+        assert_eq!(snap.view.query, "/dev/rust rust");
 
         // Pivot: keywords count within the shown row.
         h.send(Intent::ClearFilters);
@@ -4118,9 +4315,9 @@ mod tests {
         h.load();
         h.run(Op::AddTag {
             ids: vec![1001],
-            tag: p("x"),
+            tag: p("/x"),
         });
-        h.run(Op::DeleteTag { tag: p("dev") });
+        h.run(Op::DeleteTag { tag: p("/dev") });
         h.yes();
         let mut k = BTreeSet::new();
         for v in &h.wire {
@@ -4143,15 +4340,15 @@ mod tests {
     #[test]
     fn serde_round_trips() {
         let op = Op::Merge {
-            from: p("a"),
-            into: p("b/c"),
+            from: p("/a"),
+            into: p("/b/c"),
         };
         let intents = vec![
             Intent::Load {
                 now: 1,
                 has_token: true,
                 online: true,
-                bookmarks: vec![crate::pool::tests::bm(1, &["a/b"])],
+                bookmarks: vec![crate::pool::tests::bm(1, &["/a/b"])],
                 collections: vec![Collection {
                     id: 5,
                     title: "C".into(),
@@ -4159,7 +4356,7 @@ mod tests {
                 }],
                 catalog: CatalogStore {
                     meta: Some(9),
-                    entries: BTreeMap::from([(p("e"), TagEntry::default())]),
+                    entries: BTreeMap::from([(p("/e"), TagEntry::default())]),
                     settings: Default::default(),
                     queries: Default::default(),
                     filters: Default::default(),
@@ -4181,7 +4378,7 @@ mod tests {
                 now: 1,
                 id: 2,
                 status: 200,
-                headers: BTreeMap::from([("a".into(), "b".into())]),
+                headers: BTreeMap::from([("/a".into(), "/b".into())]),
                 body: "{}".into(),
             },
             Intent::NetworkError { now: 1, id: 2 },
@@ -4198,11 +4395,12 @@ mod tests {
             Intent::SyncNow { now: 1 },
             Intent::ReconcileNow { now: 1 },
             Intent::ShowTree {
-                tag: Some(p("a/I\\/O")),
+                tag: Some(p("/a/I\\/O")),
+                root: false,
             },
             Intent::ShowInbox,
             Intent::ShowHealth,
-            Intent::ToggleOpen { tag: p("a") },
+            Intent::ToggleOpen { tag: p("/a") },
             Intent::OpenAll { on: true },
             Intent::SetQuery {
                 query: "a -b".into(),
@@ -4211,7 +4409,9 @@ mod tests {
                 text: "設計 -x".into(),
                 exact: true,
             },
-            Intent::DropTerm { term: "a/b".into() },
+            Intent::DropTerm {
+                term: "/a/b".into(),
+            },
             Intent::ClearFilters,
             Intent::SetCollection { id: Some(-1) },
             Intent::Select { ids: vec![1, 2] },
@@ -4227,8 +4427,8 @@ mod tests {
                 base_url: "u".into(),
                 method: Method::Put,
                 path: "/tags/0".into(),
-                query: vec![("a".into(), "b".into())],
-                body: Some(serde_json::json!({ "tags": ["x"] })),
+                query: vec![("/a".into(), "/b".into())],
+                body: Some(serde_json::json!({ "tags": ["/x"] })),
             },
             Effect::Persist {
                 id: 2,
@@ -4247,7 +4447,7 @@ mod tests {
             Effect::Confirm {
                 id: 4,
                 title: "t".into(),
-                tags: vec!["a".into()],
+                tags: vec!["/a".into()],
                 lines: vec!["l".into()],
                 note: None,
                 confirm: "c".into(),

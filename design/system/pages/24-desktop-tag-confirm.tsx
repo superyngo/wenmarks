@@ -8,7 +8,7 @@ import { BookmarkRow } from "../components/bookmark.tsx";
 import { Button } from "../components/button.tsx";
 import { CallNote, Dialog } from "../components/dialog.tsx";
 import { TagChip } from "../components/tag.tsx";
-import { BOOKMARKS } from "../sample.ts";
+import { BOOKMARKS, segments } from "../sample.ts";
 
 /// The tree view with `tag` selected in the sidebar (row `row`) and its bookmarks listed.
 function TreeView(props: { layer: Child; tag: string; row: number }): Markup {
@@ -20,7 +20,7 @@ function TreeView(props: { layer: Child; tag: string; row: number }): Markup {
       hints={[["Tab", "切換按鈕"], ["Enter", "執行焦點按鈕"], ["Esc", "取消"]]}
       layer={props.layer}
     >
-      <ListHeader path={["root", ...props.tag.split("/")]} count={listed.length} trailing={<ViewTools />} />
+      <ListHeader path={["root", ...segments(props.tag)]} count={listed.length} trailing={<ViewTools />} />
       {listed.map((bookmark) => <BookmarkRow bookmark={bookmark} />)}
     </DesktopShell>
   );
@@ -35,15 +35,15 @@ export default function DesktopTagConfirm(): Markup {
       <Section title="刪除 tag" description="op.delete-tag：連子 tag 一起；書籤本身不刪，只移除 tag。">
         <Row columns={1}>
           <Figure
-            title="刪除 開發/rust"
+            title="刪除 /開發/rust"
             caption="落入收件匣的數量單獨寫出，因為那些書籤會失去唯一的分類。預設焦點在「取消」。"
           >
             <TreeView
-              tag="開發/rust"
+              tag="/開發/rust"
               row={1}
               layer={
                 <Dialog
-                  title="刪除 tag 開發/rust？"
+                  title="刪除 tag /開發/rust？"
                   actions={
                     <>
                       <Button label="取消" tone="secondary" state="focus" />
@@ -53,8 +53,8 @@ export default function DesktopTagConfirm(): Markup {
                 >
                   <div class="flex flex-wrap items-center gap-1">
                     <span class="text-muted">連同子 tag</span>
-                    <TagChip path="開發/rust/wasm" />
-                    <TagChip path="開發/rust/async" />
+                    <TagChip path="/開發/rust/wasm" />
+                    <TagChip path="/開發/rust/async" />
                   </div>
                   <span>128 個書籤會移除這些 tag；其中 9 個沒有其他 tag，會回到收件匣。</span>
                   <span class="text-muted">書籤本身不會被刪除。</span>
@@ -73,7 +73,7 @@ export default function DesktopTagConfirm(): Markup {
             caption="移動要逐筆寫入完整的 tag，所以 34 個書籤就是 34 次呼叫；開始後進度顯示在頂列的同步狀態。"
           >
             <TreeView
-              tag="開發/rust/wasm"
+              tag="/開發/rust/wasm"
               row={2}
               layer={
                 <Dialog
@@ -86,9 +86,9 @@ export default function DesktopTagConfirm(): Markup {
                   }
                 >
                   <div class="flex items-center gap-2">
-                    <TagChip path="開發/rust/wasm" />
+                    <TagChip path="/開發/rust/wasm" />
                     <span class="text-muted">→</span>
-                    <TagChip path="開發/web/wasm" />
+                    <TagChip path="/開發/web/wasm" />
                   </div>
                   <CallNote>Raindrop 呼叫 36 次（書籤 34＋tag 目錄 2），約 20 秒</CallNote>
                 </Dialog>

@@ -39,8 +39,8 @@ impl Session {
     }
 
     /// Tag-picker completions: `[{ path, count }]`.
-    pub fn complete(&self, text: &str, limit: usize) -> Result<JsValue, JsError> {
-        to_js(&self.0.complete(text, limit))
+    pub fn complete(&self, text: &str, places: bool, limit: usize) -> Result<JsValue, JsError> {
+        to_js(&self.0.complete(text, places, limit))
     }
 
     /// Keywords offered in the search box (D134): `[{ path, count }]`.

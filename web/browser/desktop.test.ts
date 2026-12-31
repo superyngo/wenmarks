@@ -51,7 +51,7 @@ browserTest("an edit is saved by Enter, undone by its toast and redone by the ke
 
 browserTest("a saved query names the tag a rename took away, until undo (D115)", { engines: ["chrome", "webkit"] }, async (p) => {
   const saved = '#saved [data-act=saved][data-arg="mine"]';
-  const old = '#side [data-act=tag][data-arg="工作"]';
+  const old = '#side [data-act=tag][data-arg="/工作"]';
   await p.ready();
   await p.click(keyword("rust"));
   await p.click(keyword("工作"));
@@ -120,22 +120,22 @@ browserTest("the add form keeps a refused link, then adds the bookmark", { engin
 
 browserTest("a tag dragged onto another moves under it", {}, async (p) => {
   await p.ready();
-  await p.drag(tag("工作"), tag("開發"));
-  await p.gone(tag("工作"));
-  await p.until(() => window.fakeRaindrop.items().filter((i) => i.tags.includes("開發/工作/會議")).length === 4);
+  await p.drag(tag("/工作"), tag("/開發"));
+  await p.gone(tag("/工作"));
+  await p.until(() => window.fakeRaindrop.items().filter((i) => i.tags.includes("/開發/工作/會議")).length === 4);
 });
 
 browserTest("a bookmark dragged onto a tag gets it", {}, async (p) => {
   await p.ready();
   await p.click(nav("inbox"));
-  await p.drag(row(A), tag("閱讀"));
-  await p.until((id) => window.fakeRaindrop.items().find((i) => i._id === id).tags.includes("閱讀"), A);
+  await p.drag(row(A), tag("/閱讀"));
+  await p.until((id) => window.fakeRaindrop.items().find((i) => i._id === id).tags.includes("/閱讀"), A);
   await p.gone(row(A));
 });
 
 browserTest("the keyboard walks the tree and the list, tags a bookmark and reaches the search", {}, async (p) => {
   await p.ready();
-  await p.click(tag("工作"));
+  await p.click(tag("/工作"));
   await p.press("ArrowDown");
   await p.press("ArrowDown");
   await p.until(() => document.querySelector<HTMLElement>("#head")?.innerText.includes("生活"));
@@ -156,7 +156,7 @@ browserTest("offline shows the cache read-only, and online edits again", {}, asy
   await p.ready();
   await p.offline(true);
   await p.gone("[draggable=true]");
-  await p.see(tag("閱讀"));
+  await p.see(tag("/閱讀"));
   await p.offline(false);
   await p.see("[draggable=true]");
 });
@@ -256,7 +256,7 @@ browserTest("the side panel's sections fold, fill the panel and come back as the
   // A folded tree takes no keys.
   await p.click(head("tags"));
   await folded(true, false, true, false);
-  await p.click(tag("工作"));
+  await p.click(tag("/工作"));
   await p.click(head("tags"));
   await folded(false, false, true, false);
   await p.press("ArrowDown");
@@ -368,7 +368,7 @@ browserTest("the shown destination stays in sight in a small block (D132)", { en
   await p.settle();
   expect(await p.eval(() => document.getElementById("nav")?.scrollTop)).toBe(22);
   // With a tag shown there is none.
-  await p.click(tag("工作"));
+  await p.click(tag("/工作"));
   await p.until(() => document.querySelector("#nav .bg-selected") === null);
 });
 
@@ -404,6 +404,10 @@ browserTest("the divider under the destinations goes with folded tags, and works
   expect(await p.eval(() => ["nav", "sidebar"].map((id) => document.getElementById(id)?.scrollTop))).toEqual([0, down]);
 });
 
+/// A click of its own: two `p.click`s in a row are a double-click in WebKit.
+const tap = (p: Page, s: string) =>
+  p.eval((s) => void document.querySelector(s)?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })), s);
+
 /// A key without a focused element: WebKit's `press` sends none then, and Chrome's has no F10.
 const key = (p: Page, k: string, shift?: "Shift") =>
   p.eval((k, s) => void (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { key: k, shiftKey: s, bubbles: true, cancelable: true })), k, shift !== undefined);
@@ -425,11 +429,11 @@ browserTest("the side cursor runs through the open sections and passes over the 
   await p.click(ROOT);
   expect(await cursor(p)).toBe("root");
   expect(await walk("ArrowUp")).toBe("root");
-  expect(await walk("ArrowDown")).toBe("tag 工作");
-  await p.click(tag("閱讀"));
+  expect(await walk("ArrowDown")).toBe("tag /工作");
+  await p.click(tag("/閱讀"));
   expect(await walk("ArrowDown")).toBe("toggle_level 1");
   expect(await p.text("#head")).toContain("閱讀");
-  expect(await walk("ArrowUp")).toBe("tag 閱讀");
+  expect(await walk("ArrowUp")).toBe("tag /閱讀");
   await key(p, "ArrowDown");
   const rows = await p.eval(() => document.querySelectorAll("#keywords > *").length);
   for (let i = 1; i < rows; i++) await key(p, "ArrowDown");
@@ -443,9 +447,11 @@ browserTest("the side cursor runs through the open sections and passes over the 
   await key(p, "ArrowDown");
   // Past the folded keywords, both ways.
   await p.click(head("keywords"));
-  await p.click(tag("閱讀"));
+  // The first click clears the place, the second selects it again.
+  await tap(p, tag("/閱讀"));
+  await tap(p, tag("/閱讀"));
   expect(await walk("ArrowDown")).toBe("saved mine");
-  expect(await walk("ArrowUp")).toBe("tag 閱讀");
+  expect(await walk("ArrowUp")).toBe("tag /閱讀");
   // With the tree folded, ↑ stops at the first keyword.
   await p.click(head("keywords"));
   await p.click(head("tags"));
@@ -486,7 +492,7 @@ const tagRows = (p: Page) => p.eval(() => document.querySelectorAll("#side [data
 
 browserTest("one button folds the Tag tree to its root or opens every branch (D144)", { engines: ["chrome", "webkit"] }, async (p) => {
   await p.ready();
-  await p.see(tag("開發"));
+  await p.see(tag("/開發"));
   const icon = () => p.eval((s) => document.querySelector(s)?.innerHTML, foldAll("tags"));
   // The tree starts with only the root open: that is a branch too.
   await says(p, "tags", "全部收合");
@@ -498,10 +504,10 @@ browserTest("one button folds the Tag tree to its root or opens every branch (D1
   expect(await icon()).not.toBe(foldIcon);
   await p.click(foldAll("tags"));
   await says(p, "tags", "全部收合");
-  await p.see(tag("閱讀/待讀/論文"));
+  await p.see(tag("/閱讀/待讀/論文"));
   expect(await tagRows(p)).toBe(16);
   // The shown tag folds away: the place and the list stay.
-  await p.click(tag("開發/rust"));
+  await p.click(tag("/開發/rust"));
   await p.see("#list [data-act=row]");
   const list = await p.text("#list");
   const head = await p.text("#head");
@@ -511,14 +517,14 @@ browserTest("one button folds the Tag tree to its root or opens every branch (D1
   expect([await p.text("#list"), await p.text("#head")]).toEqual([list, head]);
   // The root opened by hand shows its tags folded; from this mixed state one click folds all.
   await p.click(`${ROOT} [data-act=toggle]`);
-  await p.see(tag("開發"));
+  await p.see(tag("/開發"));
   expect(await tagRows(p)).toBe(5);
-  await p.click(`${tag("開發")} [data-act=toggle]`);
-  await p.see(tag("開發/rust"));
-  expect(await p.has(tag("開發/rust/wasm"))).toBe(false);
+  await p.click(`${tag("/開發")} [data-act=toggle]`);
+  await p.see(tag("/開發/rust"));
+  expect(await p.has(tag("/開發/rust/wasm"))).toBe(false);
   await says(p, "tags", "全部收合");
   await p.click(foldAll("tags"));
-  await p.gone(tag("開發"));
+  await p.gone(tag("/開發"));
   // No button while the section is folded; after a reload the tree starts at its first level.
   await p.click("#sidebar [data-act=toggle_section][data-arg=tags]");
   await p.gone(foldAll("tags"));
@@ -535,13 +541,13 @@ browserTest("with a filter on, the button acts on the whole Tag tree (D144)", { 
   await p.click(keyword("食譜"));
   await p.see(chip("食譜"));
   await p.click(foldAll("tags"));
-  await p.gone(tag("生活"));
+  await p.gone(tag("/生活"));
   await p.click(foldAll("tags"));
-  await p.see(tag("生活/食譜"));
-  expect(await p.has(tag("開發"))).toBe(false);
+  await p.see(tag("/生活/食譜"));
+  expect(await p.has(tag("/開發"))).toBe(false);
   expect(await p.filters()).toBe('食譜 ""');
   await p.click(CLEAR);
-  await p.see(tag("閱讀/待讀/論文"));
+  await p.see(tag("/閱讀/待讀/論文"));
   expect(await tagRows(p)).toBe(16);
 });
 
@@ -692,6 +698,8 @@ browserTest("a keyword picked in the phone layout gives its heading the cursor w
   await p.see(`#chips [data-chip="${name}"]`);
   await p.resize(1440, 900);
   await p.see(level(1));
+  // The phone had selected root; the first click clears it.
+  await p.click(ROOT);
   await p.click(ROOT);
   await p.press("ArrowLeft");
   await p.press("ArrowDown");
@@ -801,6 +809,7 @@ const path = (p: Page) => p.eval(() => [...document.querySelectorAll<HTMLElement
 browserTest("root shows the top level, then everything; a place has breadcrumbs that lead back (D134)", { engines: ["chrome", "webkit"] }, async (p) => {
   await p.ready();
   expect(await p.eval(() => [...document.querySelectorAll<HTMLElement>("[data-act=nav]")].map((e) => e.dataset.arg))).toEqual(["inbox", "health", "settings"]);
+  await p.click(ROOT);
   expect(await listed(p)).toBe("工作 4, 工具 4, 生活 4, 開發 24, 閱讀 12, 0");
   expect(await path(p)).toBe("");
   expect(await p.text("#head")).not.toContain("個書籤");
@@ -810,12 +819,15 @@ browserTest("root shows the top level, then everything; a place has breadcrumbs 
   // Untagged ones too, and tags in full.
   await p.see(row(A));
   // The switch is kept on this device; the place is not.
-  await p.click(tag("開發"));
+  await p.click(tag("/開發"));
   await p.load();
   await p.ready();
   await p.shows("#head", "46 個書籤");
+  expect(await p.has(list(true))).toBe(false);
+  await p.click(ROOT);
+  await p.shows("#head", "46 個書籤");
   await p.click(list(false));
-  await p.eval((s) => document.querySelector(s)?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })), '#list [data-act=folder][data-arg="開發"]');
+  await p.eval((s) => document.querySelector(s)?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })), '#list [data-act=folder][data-arg="/開發"]');
   await p.shows("#head", "開發");
   expect(await path(p)).toBe("root/開發");
   await p.click("#head [data-act=crumb]");
@@ -823,11 +835,11 @@ browserTest("root shows the top level, then everything; a place has breadcrumbs 
   expect(await listed(p)).toBe("工作 4, 工具 4, 生活 4, 開發 24, 閱讀 12, 0");
   // The root folds like a tag, and opens for a place picked elsewhere.
   await p.click(`${ROOT} [data-act=toggle]`);
-  await p.gone(tag("開發"));
+  await p.gone(tag("/開發"));
   expect(await path(p)).toBe("");
   await p.click(list(true));
   await p.click(`${row(1040)} [data-act=chip]`);
-  await p.see(tag("開發/rust"));
+  await p.see(tag("/開發/rust"));
   expect(await path(p)).toBe("root/開發/rust");
   await p.click(ROOT);
   await p.until(() => document.querySelector("#head [data-act=crumb]") === null);
@@ -835,29 +847,30 @@ browserTest("root shows the top level, then everything; a place has breadcrumbs 
 
 browserTest("place, keywords and text stack, each clears alone, and the switch does not move by itself (D134)", { engines: ["chrome", "webkit"] }, async (p) => {
   await p.ready();
+  await p.click(ROOT);
   await p.click(keyword("rust"));
   await p.see(chip("rust"));
   expect(await p.filters()).toBe('rust ""');
   expect(await listed(p)).toBe("開發 16, 閱讀 4, 0");
-  expect(await counts(p, ROOT, tag("開發"), tag("工作"))).toEqual(["16", "16", "gone"]);
+  expect(await counts(p, ROOT, tag("/開發"), tag("/工作"))).toEqual(["16", "16", "gone"]);
   await p.shows("#context", "含子 tag 共 16 個書籤");
   // The place stacks on it; its keyword counts are within it, the tree's are not.
-  await p.click(tag("閱讀"));
+  await p.click(tag("/閱讀"));
   await p.shows("#context", "含子 tag 共 4 個書籤");
   expect(await listed(p)).toBe("書 4, 0");
-  expect(await counts(p, ROOT, tag("開發"), keyword("rust"), keyword("wasm"))).toEqual(["16", "16", "4", "0"]);
+  expect(await counts(p, ROOT, tag("/開發"), keyword("rust"), keyword("wasm"))).toEqual(["16", "16", "4", "0"]);
   // A place the filters leave nothing stays with 0.
   await p.click(ROOT);
   await p.click(keyword("rust"));
-  await p.click(tag("工作"));
+  await p.click(tag("/工作"));
   await p.click(keyword("rust"));
   await p.shows("#list", "工作 裡沒有書籤符合");
-  expect(await counts(p, tag("工作"))).toEqual(["0"]);
+  expect(await counts(p, tag("/工作"))).toEqual(["0"]);
   await p.click("#list [data-act=clear_filters]");
   expect(await path(p)).toBe("root/工作");
   expect(await p.filters()).toBe('""');
   // Text, on the title here.
-  await p.click(tag("開發"));
+  await p.click(tag("/開發"));
   await p.fill("#query", "範例書籤 1");
   await p.shows("#context", "個書籤");
   await p.click("[data-act=exact][data-arg=on]");
@@ -873,12 +886,15 @@ browserTest("place, keywords and text stack, each clears alone, and the switch d
   // Both switches are kept.
   await p.load();
   await p.ready();
-  expect(await p.eval(() => [...document.querySelectorAll<HTMLElement>("[aria-pressed=true]")].map((e) => e.innerText))).toEqual(["精確", "含子 tag"]);
+  expect(await p.eval(() => [...document.querySelectorAll<HTMLElement>("[aria-pressed=true]")].map((e) => e.innerText))).toEqual(["精確"]);
+  await p.click(ROOT);
+  expect(await p.eval((s) => document.querySelector(s)?.getAttribute("aria-pressed"), list(true))).toBe("true");
   expect(await p.filters()).toBe('""');
 });
 
 browserTest("a keyword is in one of three groups, picked in the list and changed on its chip (D134)", { engines: ["chrome", "webkit"] }, async (p) => {
   await p.ready();
+  await p.click(ROOT);
   await p.click(list(true));
   const total = async (n: number) => {
     await p.shows("#head", `${n} 個書籤`);
@@ -1061,14 +1077,14 @@ browserTest("a keyword picked in the Inbox, health or settings opens the one vie
 
 browserTest("a tag dropped on root goes to the top level (D48, D134)", {}, async (p) => {
   await p.ready();
-  await p.click(`${tag("開發")} [data-act=toggle]`);
-  await p.drag(tag("開發/web"), ROOT);
-  await p.see(tag("web"));
-  await p.until(() => window.fakeRaindrop.items().some((i) => i.tags.includes("web/css")));
-  await p.click(tag("開發"));
-  await p.see(tag("開發/rust"));
-  await p.drag(tag("開發/rust"), "#head [data-drop=root]");
-  await p.see(tag("rust"));
+  await p.click(`${tag("/開發")} [data-act=toggle]`);
+  await p.drag(tag("/開發/web"), ROOT);
+  await p.see(tag("/web"));
+  await p.until(() => window.fakeRaindrop.items().some((i) => i.tags.includes("/web/css")));
+  await p.click(tag("/開發"));
+  await p.see(tag("/開發/rust"));
+  await p.drag(tag("/開發/rust"), "#head [data-drop=root]");
+  await p.see(tag("/rust"));
 });
 
 browserTest("the pivot takes the tree's place, and Esc leaves it for root (D134)", { engines: ["chrome", "webkit"] }, async (p) => {
@@ -1133,10 +1149,10 @@ for (const phone of [false, true]) {
   browserTest("every half of a switch is one line, in every language", { engines: ["chrome", "webkit"], phone }, async (p) => {
     await p.ready();
     if (phone) {
-      await p.click('[data-act=drill][data-arg="開發"]');
+      await p.click('[data-act=drill][data-arg="/開發"]');
       await p.fill("#query", "範例");
       await p.idle();
-    }
+    } else await p.click(ROOT);
     for (const lang of ["zh-TW", "zh-CN", "en", "ja"]) {
       await p.eval((l) => {
         Object.defineProperty(navigator, "languages", { value: [l], configurable: true });
@@ -1168,19 +1184,19 @@ const stored = (p: Page) =>
 
 browserTest("a saved query keeps the place, the keywords, the text and 精確 (D134)", { engines: ["chrome", "webkit"] }, async (p) => {
   await p.ready();
-  await p.click('#side [data-act=tag][data-arg="開發"]');
+  await p.click('#side [data-act=tag][data-arg="/開發"]');
   await p.click('[data-act=subtree][data-arg=on]');
   await p.click(keyword("rust"));
   await p.click("[data-act=exact][data-arg=on]");
   await p.fill("#query", "範例");
   await p.click("[data-act=save_query]");
   await p.see("#dialog-input");
-  expect(await p.text("[role=dialog]")).toContain("查詢：開發 · rust · 文字：「範例」 · 精確");
+  expect(await p.text("[role=dialog]")).toContain("查詢：/開發 · rust · 文字：「範例」 · 精確");
   await p.fill("#dialog-input", "mine");
   await p.click(CONFIRM);
   await p.gone("[role=dialog]");
   await p.see(MINE);
-  expect(await stored(p)).toEqual({ mine: { q: "rust", in: "開發", text: "範例", exact: true } });
+  expect(await stored(p)).toEqual({ mine: { q: "rust", in: "/開發", text: "範例", exact: true } });
   const listed = await p.text("#head");
   const count = await p.text(`${MINE} .tabular-nums`);
   expect(Number(count)).toBeGreaterThan(0);
@@ -1189,7 +1205,7 @@ browserTest("a saved query keeps the place, the keywords, the text and 精確 (D
   // Elsewhere, with other filters: opening it replaces them all, and leaves the switch alone.
   await p.click(CLEAR);
   await p.click("[data-act=exact][data-arg=off]");
-  await p.click('#side [data-act=tag][data-arg="工作"]');
+  await p.click('#side [data-act=tag][data-arg="/工作"]');
   await p.click('[data-act=subtree][data-arg=off]');
   await p.click(keyword("web"));
   await p.click(head("saved"));
@@ -1204,7 +1220,7 @@ browserTest("a saved query keeps the place, the keywords, the text and 精確 (D
   const now = async (want: unknown) => {
     await p.until((w) => JSON.stringify(JSON.parse(window.fakeRaindrop.items().find((i) => i.link.endsWith("/tag-catalog")).note).queries.mine) === w, JSON.stringify(want));
   };
-  const kept = { exact: true, in: "開發", q: "rust", text: "範例" };
+  const kept = { exact: true, in: "/開發", q: "rust", text: "範例" };
   await now(kept);
   await p.click(CLEAR);
   await p.click(ROOT);
@@ -1225,12 +1241,12 @@ browserTest("a saved query keeps the place, the keywords, the text and 精確 (D
   // It is still there from this device's own store.
   await p.load();
   await p.see(MINE);
-  expect(await p.eval((s) => (document.querySelector(s) as HTMLElement).title, MINE)).toBe("開發 · rust · 文字：「範例」 · 精確");
+  expect(await p.eval((s) => (document.querySelector(s) as HTMLElement).title, MINE)).toBe("/開發 · rust · 文字：「範例」 · 精確");
 });
 
 browserTest("a saved query whose place is gone names it and shows no bookmark (D134)", { engines: ["chrome", "webkit"] }, async (p) => {
   await p.ready();
-  await p.click('#side [data-act=tag][data-arg="工作"]');
+  await p.click('#side [data-act=tag][data-arg="/工作"]');
   await p.fill("#query", "範例");
   await p.click("[data-act=save_query]");
   await p.fill("#dialog-input", "mine");
@@ -1238,14 +1254,13 @@ browserTest("a saved query whose place is gone names it and shows no bookmark (D
   await p.gone("[role=dialog]");
   await p.see(MINE);
   await p.click(CLEAR);
-  await p.click('#side [data-act=tag][data-arg="工作"]');
-  await menuOf(p, '#side [data-act=tag][data-arg="工作"]');
+  await menuOf(p, '#side [data-act=tag][data-arg="/工作"]');
   await p.click("[data-act=menu][data-arg=rename]");
   await p.fill("#dialog-input", "上班");
   await p.click(CONFIRM);
   await p.gone("#dialog-input");
   await p.click(head("saved"));
-  await p.until((s) => document.querySelector<HTMLElement>(s)?.innerText.includes("找不到：工作"), MINE);
+  await p.until((s) => document.querySelector<HTMLElement>(s)?.innerText.includes("找不到：/工作"), MINE);
   await p.click(MINE);
   await p.idle();
   for (const on of ["on", "off"]) {
@@ -1253,4 +1268,130 @@ browserTest("a saved query whose place is gone names it and shows no bookmark (D
     expect(await p.eval(() => document.querySelectorAll("#list [data-act=row], #list [data-act=folder]").length)).toBe(0);
     expect(await p.text("#body")).toContain("清除篩選");
   }
+});
+
+// ---- Plain tags and path tags (D146) ------------------------------------------------------------
+
+/// Bookmark A with the plain tag 待讀, whose name is in the tree too, and a new plain tag `repo`.
+async function plainTags(p: Page): Promise<void> {
+  await p.ready();
+  await p.elsewhere(A, { tags: ["待讀", "repo"], lastUpdate: new Date(Date.now() + 60_000).toISOString() });
+  await p.click("[data-act=nav][data-arg=settings]");
+  await p.click("[data-act=sync_now]");
+  await p.idle();
+}
+const DOUBLE = (p: Page, s: string) =>
+  p.eval((s) => {
+    for (const detail of [1, 2]) document.querySelector(s)?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail }));
+    document.querySelector(s)?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, detail: 2 }));
+  }, s);
+
+browserTest("with no place selected every bookmark is listed; a second click on a place clears it (D146)", { engines: ["chrome", "webkit"] }, async (p) => {
+  await p.ready();
+  await p.shows("#head", "46 個書籤");
+  expect(await path(p)).toBe("");
+  expect(await p.has(list(true))).toBe(false);
+  // A leaf, a tag with child tags and root.
+  for (const [row, shown] of [[tag("/工作"), "root/工作"], [tag("/開發"), "root/開發"]] as const) {
+    await p.click(row);
+    await p.until((n) => document.querySelectorAll("#head .text-title").length === n, 2);
+    expect(await path(p)).toBe(shown);
+    await tap(p, row);
+    await p.shows("#head", "46 個書籤");
+    expect(await path(p)).toBe("");
+  }
+  await p.click(ROOT);
+  expect(await listed(p)).toBe("工作 4, 工具 4, 生活 4, 開發 24, 閱讀 12, 0");
+  await p.click(ROOT);
+  await p.shows("#head", "46 個書籤");
+  // A double-click folds or opens and ends selected, whatever was selected before.
+  await DOUBLE(p, tag("/開發"));
+  await p.see(tag("/開發/rust"));
+  expect(await path(p)).toBe("root/開發");
+  await DOUBLE(p, tag("/開發"));
+  await p.gone(tag("/開發/rust"));
+  expect(await path(p)).toBe("root/開發");
+  // Enter does what a click does.
+  await key(p, "Enter");
+  await p.shows("#head", "46 個書籤");
+  expect(await path(p)).toBe("");
+});
+
+browserTest("a plain tag has its own section, is no place, and its chip filters (D146)", { engines: ["chrome", "webkit"] }, async (p) => {
+  await plainTags(p);
+  await p.see(level(0));
+  expect(await p.text(level(0))).toContain("tag");
+  expect((await under(p, 0)).sort()).toEqual(["repo", "待讀"].sort());
+  // 待讀 is in the tree too, and says so; repo is not.
+  expect(await p.eval((s) => document.querySelector(s)?.querySelectorAll("svg").length, keyword("待讀"))).toBe(1);
+  expect(await p.eval((s) => document.querySelector(s)?.querySelectorAll("svg").length, keyword("repo"))).toBe(0);
+  expect(await p.has(tag("repo"))).toBe(false);
+  await p.click(ROOT);
+  await p.click(list(true));
+  await p.click(keyword("待讀"));
+  await p.shows("#head", "9 個書籤");
+  await p.click(keyword("待讀"));
+  await p.click(`${row(A)} [data-act=chip][data-arg="repo"]`);
+  await p.see(chip("repo"));
+  expect(await p.filters()).toBe('repo ""');
+  await p.shows("#head", "1 個書籤");
+  // The place stays: root.
+  expect(await p.has(list(true))).toBe(true);
+});
+
+browserTest("the picker makes a plain or a path tag, and offers no plain tag as a place (D146)", { engines: ["chrome", "webkit"] }, async (p) => {
+  await plainTags(p);
+  await p.click("[data-act=nav][data-arg=inbox]");
+  const B = 1045;
+  const open = async (typed: string) => {
+    await p.click(row(B));
+    await p.eval(() => (document.activeElement as HTMLElement | null)?.blur());
+    await p.press("t");
+    await p.see("#picker-input");
+    await p.type(typed);
+    await p.settle();
+  };
+  await open("全新");
+  const text = await p.text("#picker");
+  expect(text).toContain("全新");
+  expect(text).toContain("/全新");
+  // The plain one first.
+  await p.click("#picker-options [data-act=pick]");
+  await p.gone("#picker-input");
+  await p.until((id) => window.fakeRaindrop.items().find((i) => i._id === id).tags.includes("全新"), B);
+  // A tag moves under a place: the plain 待讀 is not offered, the path tag is.
+  await menuOf(p, tag("/工作"));
+  await p.click("[data-act=menu][data-arg=move]");
+  await p.see("#picker-input");
+  await p.type("待讀");
+  await p.settle();
+  const moves = await p.text("#picker-options");
+  expect(moves).toContain("待讀");
+  expect(await p.eval(() => [...document.querySelectorAll<HTMLElement>("#picker-options [data-act=pick]")].every((e) => e.innerText.trim().replace(/^建立/, "").replace(/\s/g, "").match(/^[「+]?\//) !== null))).toBe(true);
+});
+
+browserTest("a keyword renamed everywhere changes the plain tag and the path tags after a list of them (D146)", { engines: ["chrome", "webkit"] }, async (p) => {
+  await plainTags(p);
+  await menuOf(p, keyword("待讀"));
+  await p.see("#menu [data-arg=rename_all]");
+  expect(await p.eval(() => [...document.querySelectorAll<HTMLElement>("#menu [data-arg]")].map((e) => e.dataset.arg).slice(-3))).toEqual(["rename_all", "describe", "delete"]);
+  await p.click("#menu [data-arg=rename_all]");
+  await p.fill("#dialog-input", "想讀");
+  await p.click(CONFIRM);
+  await p.gone("#dialog-input");
+  const asked = await p.text("[role=dialog]");
+  expect(asked).toContain("/閱讀/待讀");
+  await p.click(CONFIRM);
+  await p.gone("[role=dialog]");
+  await p.until(() => {
+    const tags = window.fakeRaindrop.items().flatMap((i) => i.tags);
+    return ["想讀", "/閱讀/想讀", "/閱讀/想讀/論文"].every((t) => tags.includes(t)) && !tags.some((t: string) => t.includes("待讀"));
+  });
+  // One step back.
+  await p.idle();
+  await p.press("z", "Meta");
+  await p.until(() => {
+    const tags = window.fakeRaindrop.items().flatMap((i) => i.tags);
+    return ["待讀", "/閱讀/待讀", "/閱讀/待讀/論文"].every((t) => tags.includes(t)) && !tags.some((t: string) => t.includes("想讀"));
+  });
 });

@@ -1,7 +1,6 @@
 # Plain tags and path tags (D146)
 
-Status: Approved 2026-12-31. The probe has run and the script is written; the account is not changed. Step 2 waits for
-the owner's word on the one-word tags and the run.
+Status: Done 2026-12-31, released as 0.4.0. The account was converted and read again: every bookmark had the tags expected.
 From: BACKLOG D146; `taganize-design` 4.0.0, `references/migrations/v3-to-v4.md`.
 
 After this, a **path tag** starts with `/` (`/dev/rust`) and has a place in the tree; a **plain tag**
@@ -40,13 +39,13 @@ After this, a **path tag** starts with `/` (`/dev/rust`) and has a place in the 
 | Where | What happens |
 |---|---|
 | Tag tree | Path tags only. Move, link and merge stay inside it |
-| No place selected | New state, and the one the app starts in: no row of the tree is marked, no breadcrumbs, every bookmark the filters match is listed. The switch 只列這層 / 含子 tag has no effect there, so it is hidden |
+| No place selected | New state, and the one the desktop starts in (the phone's first page stays `root`, whose folder rows are its way down): no row of the tree is marked, no breadcrumbs, every bookmark the filters match is listed. The switch 只列這層 / 含子 tag has no effect there, so it is hidden |
 | `root` selected | As now: 只列這層 lists the first level's folder rows, 含子 tag every bookmark |
 | Click on the selected row, `root` too | Clears the place; keywords, text and collection stay. Breadcrumbs, folder rows and chips only select |
 | Double-click on a row with child tags | Folds or unfolds, and the row ends selected, as now: the second click of a double-click never clears |
-| 關鍵字 | Every name, from both kinds. Plain tags come first, in their own section; one that is also in the tree carries a small folder icon |
+| 關鍵字 | Every name, from both kinds. Plain tags come first, in their own section; one that is also in the tree carries a small tree icon |
 | Chips on bookmarks | A path chip shows its leading `/` and opens its place. A plain chip has no place, so a click filters by that keyword |
-| 加 tag…, the add form | `repo` gives a plain tag, `/dev/rust` a path tag. `a/b` is refused with two buttons, `/a/b` and `a\/b`. The list offers both kinds, and typing without `/` still finds path tags |
+| 加 tag…, the add form | `repo` gives a plain tag, `/dev/rust` a path tag. For `a/b` the list offers to create `/a/b` or `a\/b`. The list offers both kinds, and typing without `/` still finds path tags |
 | 移動到…, 連結到… | Places only. The + of the tree and 新增子 tag make path tags; the name typed there needs no `/` |
 | Move | Replaces the place, keeps plain tags. A bookmark with no place gains the tag |
 | Keyword menu | 全部重新命名（N 個 tag）… renames the name everywhere, plain and in paths, after a dialog that lists the tags; one undo step. Where the plain tag exists: 移除 tag…, 描述 tag…, for the plain tag alone |
@@ -93,7 +92,7 @@ where the app differs from the skill: `root` can be selected apart from "no plac
 | The conversion changes most tagged bookmarks in the real account | Dry run, copy and the owner's word first; the script can put the tags back from the copy, tested on the fake account |
 | An old tab edits after the release and writes `a/b` | It harms only the tags it touches; the health check lists them, the script puts them right |
 | Another tool that writes `a/b` | The same. Such tools change in their own repos |
-| The start lists every bookmark | Measured in step 5. If it is slower than 含子 tag at root is today, stop and ask |
+| The start lists every bookmark | Measured in step 5: 28 to 30 ms in Chrome with 12,500 bookmarks, the same as 含子 tag at root. If it is slower than 含子 tag at root is today, stop and ask |
 
 ## Not in this plan
 

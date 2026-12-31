@@ -6,7 +6,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 
 use crate::ops::PathErrorKind;
-use crate::path::{PathError, TagPath, fold, normalize_segment, segment_problem};
+use crate::path::{
+    PathError, SEP, TagPath, UNPLACED, UNTAGGED, fold, normalize_segment, segment_problem,
+    split_esc,
+};
 use crate::pool::{NodeId, Pool, ROOT};
 use crate::record::BookmarkId;
 
@@ -41,6 +44,12 @@ pub enum Check {
     CaseVariant,
     /// `path.valid`: a tag whose own segment breaks a name check or is not normalized (spec §8.6).
     BadName,
+    /// `pool.unplaced`: bookmarks with plain tags only, which the tree never shows.
+    PlainOnly,
+    /// `view.health/both-kinds`: a name that is a plain tag and also in the tree.
+    BothKinds,
+    /// Tags stored as `a/b` without the leading `/`, read as one plain name.
+    Unrooted,
 }
 
 /// The single operation a finding offers. Variants ending in a dialog let the owner pick the
@@ -175,17 +184,18 @@ pub fn health(pool: &Pool, max_depth: usize) -> Health {
     }
 
     // Near-duplicate segments.
-    let mut groups: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    // Plain and path tags apart here and below: the two kinds do not merge.
+    let mut groups: BTreeMap<(bool, String), BTreeSet<String>> = BTreeMap::new();
     for &n in &nodes {
         groups
-            .entry(near_key(pool.segment(n)))
+            .entry((pool.is_plain(n), near_key(pool.segment(n))))
             .or_default()
             .insert(pool.segment(n).to_string());
     }
-    for segs in groups.values().filter(|g| g.len() > 1) {
+    for ((plain, _), segs) in groups.iter().filter(|(_, g)| g.len() > 1) {
         let tags: Vec<TagPath> = nodes
             .iter()
-            .filter(|&&n| segs.contains(pool.segment(n)))
+            .filter(|&&n| pool.is_plain(n) == *plain && segs.contains(pool.segment(n)))
             .map(|&n| pool.path(n))
             .collect::<BTreeSet<_>>()
             .into_iter()
@@ -200,10 +210,10 @@ pub fn health(pool: &Pool, max_depth: usize) -> Health {
     }
 
     // Identical member sets, one node per ancestor chain.
-    let mut same: BTreeMap<Vec<u32>, Vec<NodeId>> = BTreeMap::new();
+    let mut same: BTreeMap<(bool, Vec<u32>), Vec<NodeId>> = BTreeMap::new();
     for &n in &nodes {
         if pool.sub(n).len() >= MIN_MEMBERS {
-            same.entry(pool.sub(n).iter().collect())
+            same.entry((pool.is_plain(n), pool.sub(n).iter().collect()))
                 .or_default()
                 .push(n);
         }
@@ -244,7 +254,7 @@ pub fn health(pool: &Pool, max_depth: usize) -> Health {
 
     // Keyword reuse: places are parents compared case-folded, so case variants are one place.
     let mut places: BTreeMap<String, (BTreeSet<String>, Vec<NodeId>)> = BTreeMap::new();
-    for &n in &nodes {
+    for &n in nodes.iter().filter(|&&n| !pool.is_plain(n)) {
         let parent = match pool.parent(n) {
             Some(p) if p != ROOT => fold(&path_str(pool, p)),
             _ => String::new(),
@@ -269,6 +279,73 @@ pub fn health(pool: &Pool, max_depth: usize) -> Health {
                 },
             });
         }
+    }
+
+    // Names that are a plain tag and in the tree too.
+    for &n in nodes.iter().filter(|&&n| pool.is_plain(n)) {
+        let k = pool.key_of_node(n);
+        let placed = pool.key_nodes(k).filter(|&m| !pool.is_plain(m));
+        let mut tags: Vec<String> = placed.map(|m| path_str(pool, m)).collect();
+        if tags.is_empty() {
+            continue;
+        }
+        tags.sort();
+        tags.insert(0, path_str(pool, n));
+        let word = pool.segment(n);
+        f.push(Finding {
+            check: Check::BothKinds,
+            label: word.to_string(),
+            tags,
+            bookmarks: Vec::new(),
+            offer: Offer::View {
+                ids: Vec::new(),
+                query: Some(crate::query::format_term(&[word])),
+            },
+        });
+    }
+
+    // Bookmarks at no place, though tagged.
+    let mut ids: Vec<BookmarkId> = (pool.unplaced() - pool.untagged())
+        .iter()
+        .filter_map(|ix| pool.record(ix))
+        .map(|r| r.id)
+        .collect();
+    if !ids.is_empty() {
+        ids.sort();
+        let query = format!("{UNPLACED} -{UNTAGGED}");
+        f.push(Finding {
+            check: Check::PlainOnly,
+            label: query.clone(),
+            tags: Vec::new(),
+            bookmarks: ids,
+            offer: Offer::View {
+                ids: Vec::new(),
+                query: Some(query),
+            },
+        });
+    }
+
+    // Stored `a/b`: from another tool, or restored from the trash.
+    let mut unrooted: BTreeMap<&str, Vec<BookmarkId>> = BTreeMap::new();
+    for (_, r) in pool.records() {
+        for t in &r.tags {
+            if !t.starts_with(SEP) && split_esc(t, SEP).len() > 1 {
+                unrooted.entry(t).or_default().push(r.id);
+            }
+        }
+    }
+    for (t, mut ids) in unrooted {
+        ids.sort();
+        f.push(Finding {
+            check: Check::Unrooted,
+            label: t.to_string(),
+            tags: TagPath::parse_stored(t)
+                .iter()
+                .map(TagPath::format)
+                .collect(),
+            bookmarks: ids.clone(),
+            offer: Offer::View { ids, query: None },
+        });
     }
 
     // Duplicate URLs.
@@ -331,11 +408,11 @@ pub fn health(pool: &Pool, max_depth: usize) -> Health {
     }
 
     // Case-only variants of a whole path.
-    let mut by_fold: BTreeMap<Vec<String>, Vec<TagPath>> = BTreeMap::new();
+    let mut by_fold: BTreeMap<(bool, Vec<String>), Vec<TagPath>> = BTreeMap::new();
     for &n in &nodes {
         let p = pool.path(n);
         by_fold
-            .entry(p.segments().iter().map(|s| fold(s)).collect())
+            .entry((p.placed(), p.segments().iter().map(|s| fold(s)).collect()))
             .or_default()
             .push(p);
     }
@@ -414,22 +491,48 @@ mod tests {
     fn keyword_reuse_counts_places_not_case() {
         let pool = Pool::load(
             vec![
-                bm(1, &["閱讀/待讀", "開發/Rust"]),
-                bm(2, &["開發/待讀", "開發/rust"]),
-                bm(3, &["dev/web", "design/web/css"]),
+                bm(1, &["/閱讀/待讀", "/開發/Rust"]),
+                bm(2, &["/開發/待讀", "/開發/rust"]),
+                bm(3, &["/dev/web", "/design/web/css"]),
             ],
             Vec::new(),
         );
         let h = health(&pool, DEFAULT_MAX_DEPTH);
         assert_eq!(of(&h, Check::KeywordReuse), set(&["web", "待讀"]));
         let f = h.findings.iter().find(|f| f.label == "待讀").unwrap();
-        assert_eq!(f.tags, vec!["開發/待讀", "閱讀/待讀"]);
+        assert_eq!(f.tags, vec!["/開發/待讀", "/閱讀/待讀"]);
         assert_eq!(
             f.offer,
             Offer::View {
                 ids: Vec::new(),
                 query: Some("待讀".into())
             }
+        );
+    }
+
+    /// The two kinds of tag (D146).
+    #[test]
+    fn plain_and_path_tags() {
+        let pool = Pool::load(
+            vec![
+                bm(1, &["rust", "/dev/rust"]),
+                bm(2, &["rust", "c/d"]),
+                bm(3, &[]),
+            ],
+            Vec::new(),
+        );
+        let h = health(&pool, DEFAULT_MAX_DEPTH);
+        let find = |c: Check| h.findings.iter().find(|f| f.check == c).unwrap();
+        assert_eq!(find(Check::PlainOnly).bookmarks, [2]);
+        assert_eq!(find(Check::BothKinds).tags, ["rust", "/dev/rust"]);
+        let odd = find(Check::Unrooted);
+        assert_eq!((odd.label.as_str(), &odd.bookmarks[..]), ("c/d", &[2][..]));
+        assert!(
+            !h.findings.iter().any(|f| matches!(
+                f.check,
+                Check::KeywordReuse | Check::NearDuplicate | Check::CaseVariant
+            )),
+            "one name in both kinds is not reuse"
         );
     }
 
@@ -442,8 +545,11 @@ mod tests {
     fn bad_names() {
         let pool = Pool::load(
             vec![
-                bm(1, &["工具/-舊/x", "生活/Cafe\u{301}", "e-commerce", "a/*"]),
-                bm(2, &["生活/Caf\u{e9}", " pad /x"]),
+                bm(
+                    1,
+                    &["/工具/-舊/x", "/生活/Cafe\u{301}", "/e-commerce", "/a/*"],
+                ),
+                bm(2, &["/生活/Caf\u{e9}", "/ pad /x"]),
             ],
             Vec::new(),
         );
@@ -458,30 +564,30 @@ mod tests {
             got,
             [
                 (
-                    " pad ".into(),
+                    "/ pad ".into(),
                     Offer::Normalize {
-                        tag: p(" pad "),
+                        tag: p("/ pad "),
                         name: "pad".into()
                     }
                 ),
                 (
-                    "a/*".into(),
+                    "/a/*".into(),
                     Offer::Rename {
-                        tag: p("a/*"),
+                        tag: p("/a/*"),
                         problem: PathErrorKind::Wildcard
                     }
                 ),
                 (
-                    "工具/-舊".into(),
+                    "/工具/-舊".into(),
                     Offer::Rename {
-                        tag: p("工具/-舊"),
+                        tag: p("/工具/-舊"),
                         problem: PathErrorKind::Sign
                     }
                 ),
                 (
-                    "生活/Cafe\u{301}".into(),
+                    "/生活/Cafe\u{301}".into(),
                     Offer::Normalize {
-                        tag: p("生活/Cafe\u{301}"),
+                        tag: p("/生活/Cafe\u{301}"),
                         name: "Caf\u{e9}".into()
                     }
                 ),
@@ -507,18 +613,18 @@ mod tests {
 
     #[test]
     fn prefix_case_duplicates_empty() {
-        let mut d1 = bm(3, &["x"]);
+        let mut d1 = bm(3, &["/x"]);
         d1.link = "http://Dup.example/p/".into();
-        let mut d2 = bm(4, &["y"]);
+        let mut d2 = bm(4, &["/y"]);
         d2.link = "https://dup.example/p".into();
         let pool = Pool::load(
             [
-                bm(1, &["dev/rust", "dev/rust/wasm"]),
-                bm(2, &["dev/Rust"]),
+                bm(1, &["/dev/rust", "/dev/rust/wasm"]),
+                bm(2, &["/dev/Rust"]),
                 d1,
                 d2,
             ],
-            [(p("life/travel"), Default::default())],
+            [(p("/life/travel"), Default::default())],
         );
         let h = health(&pool, DEFAULT_MAX_DEPTH);
         let prefix: Vec<_> = h
@@ -527,26 +633,26 @@ mod tests {
             .filter(|f| f.check == Check::PrefixTag)
             .collect();
         assert_eq!(prefix.len(), 1);
-        assert_eq!(prefix[0].tags, ["dev/rust", "dev/rust/wasm"]);
+        assert_eq!(prefix[0].tags, ["/dev/rust", "/dev/rust/wasm"]);
         assert_eq!(
             prefix[0].offer,
             Offer::RemoveTag {
                 ids: vec![1],
-                tag: p("dev/rust")
+                tag: p("/dev/rust")
             }
         );
-        assert_eq!(of(&h, Check::CaseVariant), set(&["dev/Rust ~ dev/rust"]));
+        assert_eq!(of(&h, Check::CaseVariant), set(&["/dev/Rust ~ /dev/rust"]));
         assert_eq!(of(&h, Check::DuplicateUrl), set(&["dup.example/p"]));
-        assert_eq!(of(&h, Check::EmptyTag), set(&["life", "life/travel"]));
+        assert_eq!(of(&h, Check::EmptyTag), set(&["/life", "/life/travel"]));
         let empty = h
             .findings
             .iter()
-            .find(|f| f.label == "life/travel")
+            .find(|f| f.label == "/life/travel")
             .unwrap();
         assert_eq!(
             empty.offer,
             Offer::DeleteTag {
-                tag: p("life/travel")
+                tag: p("/life/travel")
             }
         );
     }

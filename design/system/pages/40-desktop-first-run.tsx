@@ -61,7 +61,7 @@ export default function DesktopFirstRun(): Markup {
         <Row columns={1}>
           <Figure
             title="拉取中"
-            caption="書籤由新到舊到達，所以最近存的先出現。tag 目錄最後才到，空 tag（例如 生活/旅行）要等它到了才出現。拉取中可以編輯：寫入排在背景讀取之前。"
+            caption="書籤由新到舊到達，所以最近存的先出現。tag 目錄最後才到，空 tag（例如 /生活/旅行）要等它到了才出現。拉取中可以編輯：寫入排在背景讀取之前。"
           >
             <DesktopShell
               query={<SearchBar />}

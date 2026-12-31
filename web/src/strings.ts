@@ -48,7 +48,7 @@ const zhHant = {
     clearFilters: "清除篩選",
     textRow: (text: string) => `文字：「${text}」`,
     /// A keyword section (`view.keyword-tiers`, design shell.tsx `levelLabel`).
-    tier: (n: number) => `第 ${n} 層`,
+    tier: (n: number) => n === 0 ? "tag" : `第 ${n} 層`,
     /// The button beside Tag tree and the keywords (D144).
     foldAll: "全部收合",
     openAll: "全部展開",
@@ -135,6 +135,16 @@ const zhHant = {
     queryCalls: "Raindrop 呼叫 2 次：tag 目錄",
     menuOpen: "開啟",
     chipOpen: (path: string) => `前往 ${path}`,
+    // Both kinds of tags (D146).
+    plainTag: "tag",
+    alsoInTree: "也在 tag 樹裡",
+    chipFilter: (name: string) => `只看 ${name}`,
+    renameEverywhere: (n: number) => `全部重新命名（${n} 個 tag）…`,
+    renameEverywhereTitle: (name: string) => `在所有 tag 重新命名 ${name}`,
+    renameEverywhereNote: "每個 tag 裡的這個名稱都會改。下一步會列出要改的 tag。",
+    next: "下一步",
+    menuDescribePlain: "描述 tag…",
+    menuDeletePlain: "只刪除 tag（不含 path tag）…",
     renameTitle: (path: string) => `重新命名 ${path}`,
     renameLabel: "新名稱",
     renameNote: "子 tag 一起重新命名；同名的 tag 已經存在就合併。",
@@ -300,6 +310,12 @@ const zhHant = {
           return `${these}只差大小寫，可以合併成一個。`;
         case "bad_name":
           return "這個名稱有查詢會讀錯的寫法（以 - 或 + 開頭、單獨一個 *、控制字元），現在新增會被拒絕；可以重新命名。";
+        case "plain_only":
+          return "這些書籤只有 tag，沒有 path tag，所以不在 tag 樹裡；要的話可以加上一個 path tag。";
+        case "both_kinds":
+          return "同一個名稱既是 tag，也在 tag 樹裡；檢視之後再決定要不要整理。";
+        case "unrooted":
+          return "這個 tag 裡有 /，但開頭沒有 /，所以不是 path tag；可以重新命名，或改加一個開頭有 / 的 tag。";
       }
     },
     whyNormalize: "名稱看起來一樣，但用了另一種字元寫法（不是 NFC）或前後有空白，會和同名的 tag 分成兩個。先確認新名稱；同名的 tag 已經存在就合併過去。",
@@ -362,7 +378,7 @@ const zhHans: Strings = {
     listAll: "全部列出",
     clearFilters: "清除筛选",
     textRow: (text: string) => `文字：“${text}”`,
-    tier: (n: number) => `第 ${n} 层`,
+    tier: (n: number) => n === 0 ? "tag" : `第 ${n} 层`,
     /// The button beside Tag tree and the keywords (D144).
     foldAll: "全部收起",
     openAll: "全部展开",
@@ -445,6 +461,16 @@ const zhHans: Strings = {
     queryCalls: "Raindrop 调用 2 次：tag 目录",
     menuOpen: "打开",
     chipOpen: (path: string) => `前往 ${path}`,
+    // Both kinds of tags (D146).
+    plainTag: "tag",
+    alsoInTree: "也在 tag 树里",
+    chipFilter: (name: string) => `只看 ${name}`,
+    renameEverywhere: (n: number) => `全部重命名（${n} 个 tag）…`,
+    renameEverywhereTitle: (name: string) => `在所有 tag 重命名 ${name}`,
+    renameEverywhereNote: "每个 tag 里的这个名称都会改。下一步会列出要改的 tag。",
+    next: "下一步",
+    menuDescribePlain: "描述 tag…",
+    menuDeletePlain: "只删除 tag（不含 path tag）…",
     renameTitle: (path: string) => `重命名 ${path}`,
     renameLabel: "新名称",
     renameNote: "子 tag 一起重命名；同名的 tag 已经存在就合并。",
@@ -599,6 +625,12 @@ const zhHans: Strings = {
           return `${these}只差大小写，可以合并成一个。`;
         case "bad_name":
           return "这个名称有查询会读错的写法（以 - 或 + 开头、单独一个 *、控制字符），现在新建会被拒绝；可以重命名。";
+        case "plain_only":
+          return "这些书签只有 tag，没有 path tag，所以不在 tag 树里；要的话可以加上一个 path tag。";
+        case "both_kinds":
+          return "同一个名称既是 tag，也在 tag 树里；查看之后再决定要不要整理。";
+        case "unrooted":
+          return "这个 tag 里有 /，但开头没有 /，所以不是 path tag；可以重命名，或改加一个开头有 / 的 tag。";
       }
     },
     whyNormalize: "名称看起来一样，但用了另一种字符写法（不是 NFC）或前后有空格，会和同名的 tag 分成两个。先确认新名称；同名的 tag 已经存在就合并过去。",
@@ -659,7 +691,7 @@ const en: Strings = {
     listAll: "List them all",
     clearFilters: "Clear filters",
     textRow: (text: string) => `Text: “${text}”`,
-    tier: (n: number) => `Level ${n}`,
+    tier: (n: number) => n === 0 ? "Tags" : `Level ${n}`,
     /// The button beside Tag tree and the keywords (D144).
     foldAll: "Fold all",
     openAll: "Open all",
@@ -742,6 +774,16 @@ const en: Strings = {
     queryCalls: "2 Raindrop requests: tag catalog",
     menuOpen: "Open",
     chipOpen: (path: string) => `Go to ${path}`,
+    // Both kinds of tags (D146).
+    plainTag: "tag",
+    alsoInTree: "Also in the tag tree",
+    chipFilter: (name: string) => `Show only ${name}`,
+    renameEverywhere: (n: number) => `Rename everywhere (${n} ${n === 1 ? "tag" : "tags"})…`,
+    renameEverywhereTitle: (name: string) => `Rename ${name} everywhere`,
+    renameEverywhereNote: "The name changes in every tag that has it. The next step lists those tags.",
+    next: "Next",
+    menuDescribePlain: "Describe the tag…",
+    menuDeletePlain: "Delete only the tag (not path tags)…",
     renameTitle: (path: string) => `Rename ${path}`,
     renameLabel: "New name",
     renameNote: "Child tags are renamed with it; if the name already exists, the tags merge.",
@@ -898,6 +940,12 @@ const en: Strings = {
           return `${these} differ only in case; they can merge into one.`;
         case "bad_name":
           return "This name has a form a query would misread (a leading - or +, a lone *, control characters), so creating it now is refused; it can be renamed.";
+        case "plain_only":
+          return "These bookmarks have tags but no path tag, so the tag tree does not show them; add a path tag if you want them there.";
+        case "both_kinds":
+          return "The same name is a tag and is also in the tag tree; look before deciding whether to tidy up.";
+        case "unrooted":
+          return "This tag has a / but does not start with one, so it is not a path tag; rename it, or add a tag that starts with / instead.";
       }
     },
     whyNormalize: "The names look alike but use another character form (not NFC) or have leading or trailing spaces, so they split from the same-named tag. Confirm the new name first; if that tag already exists, they merge.",
@@ -958,7 +1006,7 @@ const ja: Strings = {
     listAll: "すべて表示",
     clearFilters: "絞り込みを解除",
     textRow: (text: string) => `テキスト：「${text}」`,
-    tier: (n: number) => `第 ${n} 階層`,
+    tier: (n: number) => n === 0 ? "タグ" : `第 ${n} 階層`,
     /// The button beside Tag tree and the keywords (D144).
     foldAll: "すべて折りたたむ",
     openAll: "すべて展開",
@@ -1041,6 +1089,16 @@ const ja: Strings = {
     queryCalls: "Raindrop へのリクエスト 2 回：タグ目録",
     menuOpen: "開く",
     chipOpen: (path: string) => `${path} へ移動`,
+    // Both kinds of tags (D146).
+    plainTag: "タグ",
+    alsoInTree: "タグツリーにもあります",
+    chipFilter: (name: string) => `${name} だけを表示`,
+    renameEverywhere: (n: number) => `すべて名前を変更（${n} 個のタグ）…`,
+    renameEverywhereTitle: (name: string) => `すべてのタグで ${name} の名前を変更`,
+    renameEverywhereNote: "この名前を含むすべてのタグが変わります。次の画面で対象のタグを表示します。",
+    next: "次へ",
+    menuDescribePlain: "タグの説明…",
+    menuDeletePlain: "タグだけを削除（パスタグは残す）…",
     renameTitle: (path: string) => `${path} の名前を変更`,
     renameLabel: "新しい名前",
     renameNote: "子タグも一緒に名前が変わります。同じ名前のタグがあれば統合されます。",
@@ -1195,6 +1253,12 @@ const ja: Strings = {
           return `${these}は大文字と小文字だけが違います。1 つに統合できます。`;
         case "bad_name":
           return "この名前には検索が誤読する書き方（先頭の - や +、単独の *、制御文字）があり、今は作成が拒否されます。名前を変更できます。";
+        case "plain_only":
+          return "これらのブックマークにはパスタグがなく、タグツリーに表示されません。必要ならパスタグを追加してください。";
+        case "both_kinds":
+          return "同じ名前がタグでもあり、タグツリーにもあります。確認してから整理するか決めてください。";
+        case "unrooted":
+          return "このタグは / を含みますが、先頭が / ではないため、パスタグではありません。名前を変更するか、/ で始まるタグを付け直してください。";
       }
     },
     whyNormalize: "名前は同じに見えますが、別の文字表現（NFC ではない）か前後の空白があり、同名のタグと別物になっています。先に新しい名前を確認してください。同名のタグがあれば統合されます。",

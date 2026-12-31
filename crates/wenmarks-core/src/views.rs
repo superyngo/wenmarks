@@ -43,8 +43,17 @@ pub struct KeywordRow {
     pub term: String,
     /// How the query names it: included, excluded, or not at all.
     pub mark: crate::query::Mark,
-    /// Its section (`view.keyword-tiers`): the shallowest level it sits at, 1 for a first segment.
+    /// Its section (`view.keyword-tiers`): the shallowest level it sits at, 1 for a first segment, 0
+    /// for a plain tag.
     pub tier: usize,
+    /// The plain tag of this name, as its escaped form, when there is one.
+    pub plain: Option<String>,
+    /// The plain tag's description.
+    pub description: Option<String>,
+    /// Whether the name is in the tree too.
+    pub placed: bool,
+    /// How many tags carry the name, both kinds (`op.rename-keyword`).
+    pub tags: usize,
     /// How it shows against the query (`view.keyword-related`).
     pub level: KeywordLevel,
 }
@@ -107,7 +116,7 @@ fn row(
     TreeRow {
         path: pool.path(n).format(),
         name: pool.segment(n).to_string(),
-        depth: pool.depth(n) as u32 - 1,
+        depth: (pool.depth(n) as u32).saturating_sub(1),
         count: count(pool.sub(n), filter),
         direct: count(pool.direct(n), filter),
         has_children: !sorted_children(pool, n, filter, keep).is_empty(),
@@ -168,13 +177,13 @@ pub fn tree(
 /// The plain keywords a query includes and excludes, OR alternatives included (reference
 /// `keyword_levels`). An unparsable query names none.
 fn selected_keywords(query: &str) -> (BTreeSet<String>, BTreeSet<String>) {
-    use crate::path::{SEP, UNTAGGED, split_esc, unescape};
+    use crate::path::{SEP, is_reserved, split_esc, unescape};
     let (mut inc, mut exc) = (BTreeSet::new(), BTreeSet::new());
     for t in crate::query::tokens(query).unwrap_or_default() {
         let neg = t.starts_with('-');
         let body = t.strip_prefix(['-', '+']).unwrap_or(&t);
         for a in split_esc(body, '|') {
-            if !a.is_empty() && a != UNTAGGED && split_esc(&a, SEP).len() == 1 {
+            if !a.is_empty() && !is_reserved(&a) && split_esc(&a, SEP).len() == 1 {
                 let k = fold(&unescape(&a));
                 if neg {
                     exc.insert(k)
@@ -281,7 +290,13 @@ pub fn keywords(pool: &Pool, filter: Option<&RoaringBitmap>, query: &str) -> Vec
             } else {
                 KeywordLevel::Normal
             };
+            let plain = pool.key_nodes(k).filter(|&n| pool.is_plain(n));
+            let plain = plain.max_by_key(|&n| (pool.sub(n).len(), Reverse(pool.path(n))));
             let row = KeywordRow {
+                plain: plain.map(|n| pool.path(n).format()),
+                description: plain.and_then(|n| pool.entry(n)?.description.clone()),
+                placed: pool.key_nodes(k).any(|n| !pool.is_plain(n)),
+                tags: pool.key_nodes(k).count(),
                 mark: marks.get(&key).copied().unwrap_or_default(),
                 tier: pool.key_nodes(k).map(|n| pool.depth(n)).min().unwrap_or(1),
                 term: crate::query::format_term(&[&name]),
@@ -325,7 +340,7 @@ pub fn under(pool: &Pool, ix: Ix, root: &TagPath) -> Vec<String> {
         .iter()
         .filter(|p| p.starts_with(root))
         .filter_map(|p| TagPath::new(p.segments()[root.len()..].iter().cloned()).ok())
-        .map(|p| p.format())
+        .map(|p| p.format()[1..].to_string())
         .collect();
     out.sort();
     out
@@ -566,15 +581,18 @@ pub struct Completion {
 
 /// Tags whose escaped path contains `text`, case folded (`query.case-fold`): paths that start
 /// with it first, then a segment that starts with it, then anywhere; each group by count, then
-/// path. Empty text lists the largest tags.
-pub fn complete(pool: &Pool, text: &str, limit: usize) -> Vec<Completion> {
+/// path. Empty text lists the largest tags. A path that starts with the text but for its leading `/`
+/// counts as starting with it; `places` leaves the plain tags out.
+pub fn complete(pool: &Pool, text: &str, places: bool, limit: usize) -> Vec<Completion> {
     let want = fold(text.trim());
     let mut hits: Vec<(u8, Reverse<u64>, String)> = pool
         .live_nodes()
+        .filter(|&n| !(places && pool.is_plain(n)))
         .filter_map(|n| {
             let path = pool.path(n).format();
             let have = fold(&path);
-            let rank = if have.starts_with(&want) {
+            let rank = if have.trim_start_matches('/').starts_with(&want) || have.starts_with(&want)
+            {
                 0
             } else if have.contains(&format!("/{want}")) {
                 1
@@ -606,15 +624,15 @@ mod tests {
     fn subtree_listing() {
         let pool = Pool::load(
             [
-                bm(1, &["dev/rust"]),
-                bm(2, &["dev/rust/async", "dev/rust/wasm", "read"]),
-                bm(3, &["dev/rust", "dev/rust/async"]),
-                bm(4, &["dev/web"]),
-                bm(5, &["dev/rust/a\\/b"]),
+                bm(1, &["/dev/rust"]),
+                bm(2, &["/dev/rust/async", "/dev/rust/wasm", "/read"]),
+                bm(3, &["/dev/rust", "/dev/rust/async"]),
+                bm(4, &["/dev/web"]),
+                bm(5, &["/dev/rust/a\\/b"]),
             ],
             [],
         );
-        let root = p("dev/rust");
+        let root = p("/dev/rust");
         let ids = |v: Vec<Ix>| {
             let mut out: Vec<i64> = v.iter().map(|&ix| pool.record(ix).unwrap().id).collect();
             out.sort();
@@ -646,9 +664,9 @@ mod tests {
         use crate::query::Mark;
         let pool = Pool::load(
             [
-                bm(1, &["dev/rust"]),
-                bm(2, &["dev/rust/async"]),
-                bm(3, &["read/Rust"]),
+                bm(1, &["/dev/rust"]),
+                bm(2, &["/dev/rust/async"]),
+                bm(3, &["/read/Rust"]),
             ],
             [],
         );
@@ -688,9 +706,9 @@ mod tests {
         use KeywordLevel::*;
         let mut pool = Pool::load(
             [
-                bm(1, &["lang/python", "project/web"]),
-                bm(2, &["lang/rust", "a/b/python"]),
-                bm(3, &["status/draft"]),
+                bm(1, &["/lang/python", "/project/web"]),
+                bm(2, &["/lang/rust", "/a/b/python"]),
+                bm(3, &["/status/draft"]),
                 bm(4, &[]),
             ],
             [],
@@ -748,7 +766,7 @@ mod tests {
                 .all(|(_, v)| v.0 == Dim),
             "an empty result dims every other keyword"
         );
-        let lv = levels(&pool, "lang/python|status");
+        let lv = levels(&pool, "/lang/python|status");
         assert_eq!(
             l(&lv, "lang"),
             (Normal, 1),
@@ -770,7 +788,7 @@ mod tests {
         let edit = crate::ops::plan(
             &pool,
             &crate::ops::Op::CreateTag {
-                tag: TagPath::parse("misc").unwrap(),
+                tag: TagPath::parse("/misc").unwrap(),
                 description: None,
             },
         )
@@ -789,25 +807,28 @@ mod tests {
     fn complete_ranks_prefix_then_segment_then_anywhere() {
         let pool = Pool::load(
             [
-                bm(1, &["read/later", "Rust"]),
-                bm(2, &["read/later/papers", "dev/rust"]),
-                bm(3, &["dev/rust", "trust"]),
-                bm(4, &["I\\/O"]),
+                bm(1, &["/read/later", "/Rust"]),
+                bm(2, &["/read/later/papers", "/dev/rust"]),
+                bm(3, &["/dev/rust", "/trust"]),
+                bm(4, &["/I\\/O"]),
             ],
             [],
         );
         let got = |t: &str| -> Vec<String> {
-            complete(&pool, t, 10).into_iter().map(|c| c.path).collect()
+            complete(&pool, t, false, 10)
+                .into_iter()
+                .map(|c| c.path)
+                .collect()
         };
         // Prefix (`Rust`), then a segment start (`dev/rust`, by count), then anywhere (`trust`).
-        assert_eq!(got("rust"), ["Rust", "dev/rust", "trust"]);
-        assert_eq!(got("read/la"), ["read/later", "read/later/papers"]);
-        assert_eq!(got("i\\/o"), ["I\\/O"]);
-        assert_eq!(complete(&pool, "", 2).len(), 2);
+        assert_eq!(got("rust"), ["/Rust", "/dev/rust", "/trust"]);
+        assert_eq!(got("/read/la"), ["/read/later", "/read/later/papers"]);
+        assert_eq!(got("i\\/o"), ["/I\\/O"]);
+        assert_eq!(complete(&pool, "", false, 2).len(), 2);
         assert_eq!(
-            complete(&pool, "dev", 10)[0],
+            complete(&pool, "dev", false, 10)[0],
             Completion {
-                path: "dev".into(),
+                path: "/dev".into(),
                 count: 2
             }
         );
@@ -815,23 +836,23 @@ mod tests {
     }
 
     fn sample() -> Pool {
-        let mut b5 = bm(5, &["dev/rust"]);
+        let mut b5 = bm(5, &["/dev/rust"]);
         b5.collection = 7;
-        let mut meta = bm(99, &["dev/rust", "secret"]);
+        let mut meta = bm(99, &["/dev/rust", "/secret"]);
         meta.link = CATALOG_LINK.into();
         meta.collection = 8;
         Pool::load(
             [
-                bm(1, &["dev/rust/wasm"]),
-                bm(2, &["dev/rust/wasm", "dev/rust/async"]),
-                bm(3, &["read/Rust"]),
+                bm(1, &["/dev/rust/wasm"]),
+                bm(2, &["/dev/rust/wasm", "/dev/rust/async"]),
+                bm(3, &["/read/Rust"]),
                 bm(4, &[]),
                 b5,
-                bm(6, &["dev", "dev/web"]),
+                bm(6, &["/dev", "/dev/web"]),
                 meta,
             ],
             [(
-                p("life/travel"),
+                p("/life/travel"),
                 TagEntry {
                     description: Some("trips".into()),
                 },
@@ -877,16 +898,16 @@ mod tests {
             "a prefix tag kept as stored lists the bookmark at dev"
         );
         assert_eq!(
-            ids(&pool, &at_tag(&pool, &p("dev/rust"), None)),
+            ids(&pool, &at_tag(&pool, &p("/dev/rust"), None)),
             [5],
             "leaf placement"
         );
-        assert!(at_tag(&pool, &p("dev/rust/wasm"), None).len() == 2);
+        assert!(at_tag(&pool, &p("/dev/rust/wasm"), None).len() == 2);
         let closed = tree(&pool, None, None, |_| false);
         assert_eq!(names(&closed), ["dev 4", "life 0", "read 1"]);
         assert!(closed[0].has_children && !closed[0].expanded);
         assert_eq!(
-            names(&children(&pool, Some(&p("dev")), None)),
+            names(&children(&pool, Some(&p("/dev")), None)),
             ["  rust 3", "  web 1"]
         );
     }
@@ -902,7 +923,7 @@ mod tests {
             "pruned and recounted; empty tags hidden"
         );
         // The selected place stays with 0, and so do its ancestors (D134).
-        let rows = tree(&pool, Some(&s), Some(&p("life/travel")), |_| true);
+        let rows = tree(&pool, Some(&s), Some(&p("/life/travel")), |_| true);
         assert_eq!(
             names(&rows),
             [
@@ -916,7 +937,7 @@ mod tests {
             ]
         );
         assert!(rows.iter().any(|r| r.name == "life" && r.has_children));
-        let gone = tree(&pool, Some(&s), Some(&p("life/nowhere")), |_| true);
+        let gone = tree(&pool, Some(&s), Some(&p("/life/nowhere")), |_| true);
         assert_eq!(gone.len(), 5, "a place that is gone keeps nothing");
     }
 
@@ -947,6 +968,60 @@ mod tests {
         assert!(got("  ", "", "").is_empty() && got("zz", "", "").is_empty());
     }
 
+    /// Plain tags are keywords of level 0, first, and never in the tree or a relation.
+    #[test]
+    fn plain_tags_are_keywords() {
+        let pool = Pool::load(
+            [
+                bm(1, &["rust", "/dev/rust"]),
+                bm(2, &["repo", "/dev"]),
+                bm(3, &["repo"]),
+            ],
+            [(
+                p("repo"),
+                TagEntry {
+                    description: Some("code".into()),
+                },
+            )],
+        );
+        let rows = keywords(&pool, None, "repo");
+        let got: Vec<_> = rows
+            .iter()
+            .map(|r| (r.name.as_str(), r.tier, r.placed, r.tags))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                ("repo", 0, false, 1),
+                ("rust", 0, true, 2),
+                ("dev", 1, true, 1)
+            ]
+        );
+        assert_eq!(rows[0].plain.as_deref(), Some("repo"));
+        assert_eq!(rows[0].description.as_deref(), Some("code"));
+        assert_eq!(rows[2].plain, None);
+        assert_eq!(
+            rows[2].level,
+            KeywordLevel::Normal,
+            "a plain tag relates nothing"
+        );
+        let paths: Vec<String> = tree(&pool, None, None, |_| true)
+            .into_iter()
+            .map(|r| r.path)
+            .collect();
+        assert_eq!(paths, ["/dev", "/dev/rust"]);
+        let got = |places| -> Vec<String> {
+            complete(&pool, "ru", places, 9)
+                .into_iter()
+                .map(|c| c.path)
+                .collect()
+        };
+        assert_eq!(got(false), ["rust", "/dev/rust"]);
+        assert_eq!(got(true), ["/dev/rust"]);
+        let (piv, _) = pivot(&pool, "rust", &[], &Default::default(), None);
+        assert_eq!(piv.contexts.len(), 2, "the plain tag is a context");
+    }
+
     #[test]
     fn keywords_view() {
         let pool = sample();
@@ -966,7 +1041,7 @@ mod tests {
         assert_eq!(tiers, [1, 1, 1, 2, 2, 2, 3, 3]);
         assert_eq!(rows[3].key, "rust");
         assert_eq!(rows[3].term, "rust");
-        let spaced = Pool::load(vec![bm(1, &["a b/c"])], Vec::new());
+        let spaced = Pool::load(vec![bm(1, &["/a b/c"])], Vec::new());
         assert_eq!(
             keywords(&spaced, None, "")[0].term,
             "\"a b\"",

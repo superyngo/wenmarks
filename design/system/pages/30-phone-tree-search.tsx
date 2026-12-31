@@ -5,10 +5,10 @@ import { PhoneNavBar, PhoneScreen } from "../components/shell.tsx";
 import { PhoneFilterHead, PhoneLevel, PhoneListLine, PhoneRoot } from "../components/phone-filter.tsx";
 import { PhonePlainRow, PhoneTagRow } from "../components/tree.tsx";
 import { Icon } from "../components/icon.tsx";
-import { BOOKMARKS, COLLECTIONS, type FilterChip, FILTERED_TREE, TREE } from "../sample.ts";
+import { BOOKMARKS, COLLECTIONS, type FilterChip, FILTERED_TREE, segments, TREE } from "../sample.ts";
 
-const HAS_RUST = BOOKMARKS.filter((bookmark) => bookmark.tags.some((tag) => tag.split("/").includes("rust")));
-const RUST_NOT_ASYNC = HAS_RUST.filter((bookmark) => !bookmark.tags.some((tag) => tag.split("/").includes("async")));
+const HAS_RUST = BOOKMARKS.filter((bookmark) => bookmark.tags.some((tag) => segments(tag).includes("rust")));
+const RUST_NOT_ASYNC = HAS_RUST.filter((bookmark) => !bookmark.tags.some((tag) => segments(tag).includes("async")));
 const CHIPS: FilterChip[] = [{ mode: "must", name: "rust" }, { mode: "not", name: "async" }];
 
 export default function PhoneTreeSearch(): Markup {

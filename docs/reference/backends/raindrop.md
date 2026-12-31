@@ -23,7 +23,7 @@ on it and behaves otherwise. Rows marked "probe" were measured on the live API.
 |---|---|
 | Raindrop | One bookmark; belongs to exactly one collection |
 | Collection | Nested through `parent.$id`; system ids `0` all, `-1` unsorted, `-99` trash |
-| Tag | Free-form string, any characters including spaces and `/`; flat (no hierarchy). Path tags such as `dev/web` are stored as is and the client builds the tree |
+| Tag | Free-form string, any characters including spaces and `/`; flat (no hierarchy). Path tags such as `/dev/web` are stored as is and the client builds the tree |
 | Tag case | A raindrop keeps the case it was given (`Dev` on one, `dev` on another). `GET /tags` lists the case variants as one tag with the summed count, and `/tags` rename and delete match case-insensitively (probe Q1, 2026-12-17) |
 
 ## Reads

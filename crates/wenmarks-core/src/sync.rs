@@ -1533,13 +1533,13 @@ mod tests {
     fn pulled(n: usize) -> (Server, Cache, BookmarkId) {
         let mut srv = Server::new();
         for i in 0..n {
-            srv.add(&[["dev/rust", "dev/web", "read"][i % 3]], -1);
+            srv.add(&[["/dev/rust", "/dev/web", "/read"][i % 3]], -1);
         }
         let col = srv.add_collection(CATALOG_COLLECTION);
         let meta = srv.add(&[], col);
         srv.edit(meta, |it| {
             it.link = CATALOG_LINK.into();
-            it.note = note(&[("life/travel", None)]);
+            it.note = note(&[("/life/travel", None)]);
         });
         srv.tick(3 * DAY);
         let mut cache = Cache::default();
@@ -1575,7 +1575,7 @@ mod tests {
         );
         same(&cache, &srv);
         assert!(
-            cache.pool.find(&p("life/travel")).is_some(),
+            cache.pool.find(&p("/life/travel")).is_some(),
             "empty tag from the catalog"
         );
         assert_eq!(cache.catalog_store().meta, Some(meta));
@@ -1605,7 +1605,7 @@ mod tests {
         srv.edit(ids[0], |it| it.tags = vec!["moved".into()]);
         srv.edit(ids[1], |it| it.collection = -99);
         srv.edit(meta, |it| {
-            it.note = note(&[("life/travel", None), ("x/empty", None)])
+            it.note = note(&[("/life/travel", None), ("/x/empty", None)])
         });
         let mut job = Job::Delta(Delta::new(&cache, &srv.now()).unwrap());
         let Job::Delta(d) = &job else { unreachable!() };
@@ -1619,13 +1619,13 @@ mod tests {
         assert_eq!(srv.log.len() - before, 2, "one page over 0, one over -99");
         same(&cache, &srv);
         assert!(
-            cache.pool.find(&p("x/empty")).is_some(),
+            cache.pool.find(&p("/x/empty")).is_some(),
             "another device's catalog change"
         );
 
         // A collection the cache does not know: the delta refreshes collections.
         let c = srv.add_collection("new");
-        srv.add(&["n"], c);
+        srv.add(&["/n"], c);
         let mut job = Job::Delta(Delta::new(&cache, &srv.now()).unwrap());
         let before = srv.log.len();
         run(&mut job, &mut cache, &mut srv).unwrap();
@@ -1657,7 +1657,7 @@ mod tests {
         let mut srv = Server::new();
         srv.tick(DAY / 2);
         for _ in 0..500 {
-            srv.add(&["a"], -1);
+            srv.add(&["/a"], -1);
         }
         let ids: Vec<BookmarkId> = srv.items.keys().copied().collect();
         for id in &ids[..120] {
@@ -1668,7 +1668,7 @@ mod tests {
         let mut pull = Job::FullPass(FullPass::first_pull(&srv.now()));
         run(&mut pull, &mut cache, &mut srv).unwrap();
         for id in &ids[200..260] {
-            srv.edit(*id, |it| it.tags = vec!["b".into()]);
+            srv.edit(*id, |it| it.tags = vec!["/b".into()]);
         }
         srv.edit(ids[300], |it| it.collection = -99);
         let mut job = Job::Delta(Delta::new(&cache, &srv.now()).unwrap());
@@ -1706,7 +1706,7 @@ mod tests {
     fn the_delta_of_a_start_reads_the_catalog_by_id() {
         let (mut srv, mut cache, meta) = pulled(3);
         srv.tick(DAY);
-        srv.edit(meta, |it| it.note = note(&[("x/empty", None)]));
+        srv.edit(meta, |it| it.note = note(&[("/x/empty", None)]));
         let mut job = Job::Delta(Delta::at_start(&cache, &srv.now()).unwrap());
         let mut paths = Vec::new();
         while let Some(req) = job.next(&B, &cache).unwrap() {
@@ -1725,8 +1725,8 @@ mod tests {
                 "/raindrops/-99".into()
             ]
         );
-        assert!(cache.pool.find(&p("x/empty")).is_some());
-        assert!(cache.pool.find(&p("life/travel")).is_none());
+        assert!(cache.pool.find(&p("/x/empty")).is_some());
+        assert!(cache.pool.find(&p("/life/travel")).is_none());
     }
 
     /// D85: a delete between two pages shifts the listing, so one live bookmark is never listed.
@@ -1781,8 +1781,8 @@ mod tests {
     fn delta_ignores_older_records() {
         let (mut srv, mut cache, _) = pulled(3);
         let ids: Vec<BookmarkId> = cache.pool.records().map(|(_, b)| b.id).collect();
-        srv.edit(ids[0], |it| it.tags = vec!["one".into()]);
-        srv.edit(ids[1], |it| it.tags = vec!["dev/web".into()]);
+        srv.edit(ids[0], |it| it.tags = vec!["/one".into()]);
+        srv.edit(ids[1], |it| it.tags = vec!["/dev/web".into()]);
         srv.edit(ids[2], |it| it.collection = -99);
         let list = |srv: &mut Server, c| srv.handle(&B.list_changed_since(c, "2026-12-01", 0));
         let (old, trash) = (list(&mut srv, 0), list(&mut srv, -99));
@@ -1803,8 +1803,8 @@ mod tests {
         batch(
             Op::MoveTag {
                 ids: vec![ids[0]],
-                from: Some(p("one")),
-                to: p("two"),
+                from: Some(p("/one")),
+                to: p("/two"),
             },
             &mut cache,
             &mut srv,
@@ -1813,7 +1813,7 @@ mod tests {
         .unwrap();
         batch(
             Op::Rename {
-                tag: p("dev/web"),
+                tag: p("/dev/web"),
                 name: "www".into(),
             },
             &mut cache,
@@ -1835,8 +1835,8 @@ mod tests {
     #[test]
     fn rename_batch_and_case_variants() {
         let mut srv = Server::new();
-        let a = srv.add(&["dev/rust", "dev/rust/wasm"], -1);
-        let b = srv.add(&["dev/rust"], -1);
+        let a = srv.add(&["/dev/rust", "/dev/rust/wasm"], -1);
+        let b = srv.add(&["/dev/rust"], -1);
         let mut cache = Cache::default();
         run(
             &mut Job::FullPass(FullPass::first_pull(&srv.now())),
@@ -1846,7 +1846,7 @@ mod tests {
         .unwrap();
         let (r, bt) = batch(
             Op::Rename {
-                tag: p("dev/rust"),
+                tag: p("/dev/rust"),
                 name: "rs".into(),
             },
             &mut cache,
@@ -1855,12 +1855,12 @@ mod tests {
         assert_eq!(r.unwrap(), 2 + 2, "delta (2), then one rename per string");
         assert_eq!(bt.remaining(), []);
         same(&cache, &srv);
-        assert_eq!(srv.tags(a), ["dev/rs", "dev/rs/wasm"]);
+        assert_eq!(srv.tags(a), ["/dev/rs", "/dev/rs/wasm"]);
 
-        let c = srv.add(&["Dev/RS"], -1);
+        let c = srv.add(&["/Dev/RS"], -1);
         let (r, _) = batch(
             Op::Rename {
-                tag: p("dev/rs"),
+                tag: p("/dev/rs"),
                 name: "go".into(),
             },
             &mut cache,
@@ -1870,10 +1870,10 @@ mod tests {
         same(&cache, &srv);
         assert_eq!(
             srv.tags(c),
-            ["Dev/RS"],
+            ["/Dev/RS"],
             "the case variant elsewhere is untouched"
         );
-        assert_eq!(srv.tags(b), ["dev/go"]);
+        assert_eq!(srv.tags(b), ["/dev/go"]);
     }
 
     #[test]
@@ -1883,7 +1883,7 @@ mod tests {
         let op = Op::MoveTag {
             ids: ids.clone(),
             from: None,
-            to: p("q"),
+            to: p("/q"),
         };
         // delta (2), read and update, read, then the second update fails; a 429 is only a wait, with
         // another read after it.
@@ -1903,7 +1903,14 @@ mod tests {
         assert_eq!(bt.failed(), Some(&e));
         let moved: Vec<bool> = ids
             .iter()
-            .map(|id| cache.pool.get(*id).unwrap().tags.contains(&"q".to_string()))
+            .map(|id| {
+                cache
+                    .pool
+                    .get(*id)
+                    .unwrap()
+                    .tags
+                    .contains(&"/q".to_string())
+            })
             .collect();
         assert_eq!(
             moved.iter().filter(|m| **m).count(),
@@ -1924,7 +1931,7 @@ mod tests {
         same(&cache, &srv);
         assert!(
             ids.iter()
-                .all(|id| srv.tags(*id).contains(&"q".to_string()))
+                .all(|id| srv.tags(*id).contains(&"/q".to_string()))
         );
     }
 
@@ -2060,7 +2067,7 @@ mod tests {
         };
         let empty = || {
             let (mut srv, mut cache) = (Server::new(), Cache::default());
-            srv.add(&["a"], -1);
+            srv.add(&["/a"], -1);
             let mut pull = Job::FullPass(FullPass::first_pull(&srv.now()));
             run(&mut pull, &mut cache, &mut srv).unwrap();
             srv.lag();
@@ -2082,13 +2089,13 @@ mod tests {
 
         let (mut srv, mut here) = empty();
         let mut there = here.clone();
-        batch(tag("there"), &mut there, &mut srv).0.unwrap();
-        batch(tag("here"), &mut here, &mut srv).0.unwrap();
+        batch(tag("/there"), &mut there, &mut srv).0.unwrap();
+        batch(tag("/here"), &mut here, &mut srv).0.unwrap();
         assert_eq!((srv.collections.len(), metas(&srv)), (1, 1));
         let meta = here.catalog_store().meta.unwrap();
         assert_eq!(
             srv.items[&meta].note,
-            note(&[("here", None), ("there", None)])
+            note(&[("/here", None), ("/there", None)])
         );
 
         let (mut srv, mut cache, meta) = pulled(1);
@@ -2119,19 +2126,19 @@ mod tests {
             srv.edit(id, |it| it.tags.push("phone".into()))
         });
         let tags: BTreeSet<String> = srv.tags(id).into_iter().collect();
-        assert_eq!(tags, ["a", "done", "phone"].map(String::from).into());
+        assert_eq!(tags, ["/a", "/done", "phone"].map(String::from).into());
 
         let (mut srv, mut cache, meta) = pulled(1);
         let op = Op::CreateTag {
-            tag: p("here"),
+            tag: p("/here"),
             description: None,
         };
         limited(op, &mut cache, &mut srv, &|srv| {
-            srv.edit(meta, |it| it.note = note(&[("there", None)]))
+            srv.edit(meta, |it| it.note = note(&[("/there", None)]))
         });
         assert_eq!(
             srv.items[&meta].note,
-            note(&[("here", None), ("there", None)])
+            note(&[("/here", None), ("/there", None)])
         );
     }
 
@@ -2142,7 +2149,7 @@ mod tests {
         let op = Op::MoveTag {
             ids: ids.clone(),
             from: None,
-            to: p("q"),
+            to: p("/q"),
         };
         // The first update lands with its response lost; meanwhile the third bookmark gains `y`.
         let third = ids[2];
@@ -2161,14 +2168,14 @@ mod tests {
         assert!(srv.tags(third).contains(&"y".to_string()), "y survives");
         assert!(
             ids.iter()
-                .all(|id| srv.tags(*id).contains(&"q".to_string()))
+                .all(|id| srv.tags(*id).contains(&"/q".to_string()))
         );
     }
 
     #[test]
     fn catalog_lifecycle() {
         let mut srv = Server::new();
-        srv.add(&["a"], -1);
+        srv.add(&["/a"], -1);
         let mut cache = Cache::default();
         run(
             &mut Job::FullPass(FullPass::first_pull(&srv.now())),
@@ -2180,7 +2187,7 @@ mod tests {
         // First write: create the `wenmarks` collection, then the meta raindrop.
         let (r, _) = batch(
             Op::CreateTag {
-                tag: p("life/travel"),
+                tag: p("/life/travel"),
                 description: None,
             },
             &mut cache,
@@ -2193,7 +2200,7 @@ mod tests {
         );
         let meta = cache.catalog_store().meta.unwrap();
         assert_eq!(srv.items[&meta].link, CATALOG_LINK);
-        assert_eq!(srv.items[&meta].note, note(&[("life/travel", None)]));
+        assert_eq!(srv.items[&meta].note, note(&[("/life/travel", None)]));
         assert!(
             !srv.log
                 .last()
@@ -2208,11 +2215,11 @@ mod tests {
 
         // Then read-modify-write: another device's entry survives.
         srv.edit(meta, |it| {
-            it.note = note(&[("life/travel", None), ("other", None)])
+            it.note = note(&[("/life/travel", None), ("/other", None)])
         });
         let (r, _) = batch(
             Op::Describe {
-                tag: p("a"),
+                tag: p("/a"),
                 description: Some("A".into()),
             },
             &mut cache,
@@ -2221,9 +2228,9 @@ mod tests {
         assert_eq!(r.unwrap(), 2 + 2);
         assert_eq!(
             srv.items[&meta].note,
-            note(&[("a", Some("A")), ("life/travel", None), ("other", None)])
+            note(&[("/a", Some("A")), ("/life/travel", None), ("/other", None)])
         );
-        assert!(cache.pool.find(&p("other")).is_some());
+        assert!(cache.pool.find(&p("/other")).is_some());
 
         // Trashed elsewhere: a warning, the cached catalog stays, writes to it stop.
         srv.edit(meta, |it| it.collection = -99);
@@ -2234,10 +2241,10 @@ mod tests {
         )
         .unwrap();
         assert_eq!(cache.warning(), Some(&Warning::CatalogLost));
-        assert!(cache.pool.find(&p("life/travel")).is_some());
+        assert!(cache.pool.find(&p("/life/travel")).is_some());
         let (r, bt) = batch(
             Op::CreateTag {
-                tag: p("x"),
+                tag: p("/x"),
                 description: None,
             },
             &mut cache,
@@ -2249,7 +2256,7 @@ mod tests {
         let (r, _) = batch(
             Op::AddTag {
                 ids: vec![1001],
-                tag: p("b"),
+                tag: p("/b"),
             },
             &mut cache,
             &mut srv,
@@ -2274,7 +2281,7 @@ mod tests {
         assert_ne!(new, meta);
         assert_eq!(
             srv.items[&new].note,
-            note(&[("a", Some("A")), ("life/travel", None), ("other", None)])
+            note(&[("/a", Some("A")), ("/life/travel", None), ("/other", None)])
         );
     }
 
@@ -2282,7 +2289,7 @@ mod tests {
     #[test]
     fn catalog_gone_for_good() {
         let create = Op::CreateTag {
-            tag: p("x"),
+            tag: p("/x"),
             description: None,
         };
         let (mut srv, mut cache, meta) = pulled(3);
@@ -2291,7 +2298,7 @@ mod tests {
         assert_eq!(r.unwrap_err(), SyncError::CatalogLost);
         assert_eq!(cache.warning(), Some(&Warning::CatalogLost));
         assert_eq!(bt.remaining().len(), 1);
-        assert!(cache.pool.find(&p("life/travel")).is_some(), "kept");
+        assert!(cache.pool.find(&p("/life/travel")).is_some(), "kept");
 
         // Another device has made a new one: the write goes there.
         let (mut srv, mut cache, meta) = pulled(3);
@@ -2303,12 +2310,12 @@ mod tests {
         assert_eq!(cache.catalog_store().meta, Some(9001));
         assert_eq!(
             srv.items[&9001].note,
-            note(&[("life/travel", None), ("x", None)])
+            note(&[("/life/travel", None), ("/x", None)])
         );
 
         // Gone between the read and the write of one call.
         let (mut srv, mut cache, meta) = pulled(3);
-        let changes = BTreeMap::from([(p("x"), Some(TagEntry { description: None }))]);
+        let changes = BTreeMap::from([(p("/x"), Some(TagEntry { description: None }))]);
         let mut job = CatalogJob::change(changes, None, BTreeMap::new());
         let read = job.next(&B, &cache).unwrap().unwrap();
         job.receive(&B, &mut cache, &srv.handle(&read)).unwrap();
@@ -2322,13 +2329,13 @@ mod tests {
     #[test]
     fn catalog_budget_on_write() {
         let big = BTreeMap::from([(
-            p("a"),
+            p("/a"),
             TagEntry {
                 description: Some("x".repeat(9_900)),
             },
         )]);
         let add = BTreeMap::from([(
-            p("b"),
+            p("/b"),
             Some(TagEntry {
                 description: Some("y".repeat(120)),
             }),
@@ -2347,7 +2354,7 @@ mod tests {
         assert!(
             merged(
                 &catalog::serialize(&big, &Default::default(), &Default::default()),
-                &BTreeMap::from([(p("b"), Some(TagEntry::default()))]),
+                &BTreeMap::from([(p("/b"), Some(TagEntry::default()))]),
                 None,
                 &Default::default(),
             )
@@ -2369,7 +2376,7 @@ mod tests {
         let renames: Vec<Call> = (0..3)
             .map(|i| Call::RenameTag {
                 from: format!("a{i}"),
-                to: "b".into(),
+                to: "/b".into(),
                 ids: vec![],
             })
             .collect();
@@ -2387,7 +2394,7 @@ mod tests {
         let upd = |id| Call::Update { id, tags: vec![] };
         let bulk = Call::AppendTag {
             ids: vec![1, 2, 3],
-            tag: "x".into(),
+            tag: "/x".into(),
         };
         bt.planned = Some((Edit::default(), vec![Call::Catalog, bulk, upd(3), upd(4)]));
         assert_eq!(
@@ -2434,7 +2441,7 @@ mod tests {
     /// A bookmark tagged `a` and `read` on the last delta's day, so a search still lists it.
     fn recent() -> (Server, Cache, BookmarkId) {
         let (mut srv, mut cache, _) = pulled(6);
-        srv.edit(1001, |it| it.tags = vec!["a".into(), "read".into()]);
+        srv.edit(1001, |it| it.tags = vec!["/a".into(), "/read".into()]);
         delta(&mut cache, &mut srv);
         (srv, cache, 1001)
     }
@@ -2442,8 +2449,8 @@ mod tests {
     fn read_to_done(id: BookmarkId) -> Op {
         Op::MoveTag {
             ids: vec![id],
-            from: Some(p("read")),
-            to: p("done"),
+            from: Some(p("/read")),
+            to: p("/done"),
         }
     }
 
@@ -2456,7 +2463,7 @@ mod tests {
             srv.lag();
             let op = Op::AddTag {
                 ids: vec![id],
-                tag: p("bulk"),
+                tag: p("/bulk"),
             };
             let (r, b) = batch(op, &mut cache, &mut srv);
             r.unwrap();
@@ -2471,7 +2478,7 @@ mod tests {
             }
             same(&cache, &srv);
             batch(read_to_done(id), &mut cache, &mut srv).0.unwrap();
-            assert_eq!(srv.tags(id), ["a", "done", "bulk"], "{again} {full}");
+            assert_eq!(srv.tags(id), ["/a", "/done", "/bulk"], "{again} {full}");
             same(&cache, &srv);
 
             // A newer record still applies, once the listings catch up.
@@ -2564,7 +2571,7 @@ mod tests {
             run(&mut job, &mut cache, &mut srv).unwrap();
             let set = |v: Vec<String>| v.into_iter().collect::<BTreeSet<_>>();
             let want = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<BTreeSet<_>>();
-            assert_eq!(set(srv.tags(id)), want(&["a", "phone", "done"]), "{lost}");
+            assert_eq!(set(srv.tags(id)), want(&["/a", "phone", "/done"]), "{lost}");
             same(&cache, &srv);
 
             let Job::Batch(b) = job else { unreachable!() };
@@ -2573,7 +2580,7 @@ mod tests {
                 undo: true,
             };
             batch(undo, &mut cache, &mut srv).0.unwrap();
-            assert_eq!(set(srv.tags(id)), want(&["a", "phone", "read"]), "{lost}");
+            assert_eq!(set(srv.tags(id)), want(&["/a", "phone", "/read"]), "{lost}");
         }
     }
 
@@ -2586,7 +2593,7 @@ mod tests {
         let (r, mut b) = batch(read_to_done(id), &mut cache, &mut srv);
         r.unwrap();
         assert_eq!(b.take_gone(), BTreeSet::from([id]));
-        assert_eq!(srv.tags(id), ["a", "read"]);
+        assert_eq!(srv.tags(id), ["/a", "/read"]);
         delta(&mut cache, &mut srv);
         assert!(cache.pool.get(id).is_none());
     }
@@ -2597,7 +2604,7 @@ mod tests {
         let (r, bt) = batch(
             Op::AddTag {
                 ids: vec![1001],
-                tag: p("dev/rust"),
+                tag: p("/dev/rust"),
             },
             &mut cache,
             &mut srv,
@@ -2607,7 +2614,7 @@ mod tests {
         let (r, _) = batch(
             Op::AddTag {
                 ids: vec![999_999],
-                tag: p("x"),
+                tag: p("/x"),
             },
             &mut cache,
             &mut srv,

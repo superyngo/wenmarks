@@ -10,7 +10,7 @@ import * as idb from "./idb.ts";
 import { Limiter } from "./limiter.ts";
 import * as R from "./render.tsx";
 import * as P from "./phone.tsx";
-import { Button, INPUT_FRAME, parentPath, tagSegments } from "./ui/parts.tsx";
+import { Button, INPUT_FRAME, parentPath, placed, tagSegments } from "./ui/parts.tsx";
 import { Icon } from "./ui/icon.tsx";
 import type { Markup } from "@app/jsx/jsx-runtime";
 import { type Sort, sorted, SORTS } from "./sort.ts";
@@ -27,6 +27,8 @@ const TOAST_MS = 4_000;
 const ACTION_TOAST_MS = 8_000;
 const QUERY_DEBOUNCE_MS = 200;
 const PICKER_OPTIONS = 8;
+/// More than an account has: for a search whose hits are filtered afterwards.
+const ALL_TAGS = 100_000;
 /// Keywords the search box offers at most, and the least width of its text while chips are in it (D134).
 const SUGGESTIONS = 8;
 const TEXT_MIN = 140;
@@ -681,11 +683,11 @@ function phoneTab(to: P.PhoneTabKey): void {
     dispatch({ intent: to === "inbox" ? "show_inbox" : "show_health" });
   } else if (to === "settings") render();
   else if (ui.aside !== null) {
-    const { tag, pivot, query, text } = ui.aside;
+    const { tag, root, pivot, query, text } = ui.aside;
     ui.aside = null;
     if (pivot !== null) dispatch({ intent: "show_pivot", ...pivot });
     else if (tag !== null) drill(tag);
-    else dispatch({ intent: "show_tree", tag: null });
+    else dispatch({ intent: "show_tree", tag: null, root });
     setFilters(query, text);
   } else if (from === "settings" && (snap.view.mode === "tree" || snap.view.mode === "pivot")) render();
   else dispatch({ intent: "show_tree", tag: null });
@@ -694,9 +696,10 @@ function phoneTab(to: P.PhoneTabKey): void {
 /// Phone: keeps the place and the filters of 書籤 while another list shows.
 function putAside(): void {
   if (ui.aside !== null) return;
-  const { mode, tag, pivot, query, text } = snap.view;
+  const { mode, tag, root, pivot, query, text } = snap.view;
   ui.aside = {
     tag: mode === "tree" ? tag : null,
+    root,
     pivot: mode === "pivot" && pivot !== null ? { keyword: pivot.keyword, path: pivot.path } : null,
     query,
     text,
@@ -803,6 +806,7 @@ function runPhoneMenu(key: string): void {
   if (m === null) return render();
   if (m.kind === "sort") return setSort(key as Sort);
   if (m.kind === "keyword") {
+    if (editKeyword(key, m.name)) return;
     if (key !== "pivot") return pickKeyword(m.name, key as Mark);
     ui.keywordSheet = false;
     return void dispatch({ intent: "show_pivot", keyword: m.name, path: [] });
@@ -881,7 +885,7 @@ function relayout(): void {
     ui.aside = null;
     setFilters(query, text);
   } else if (ui.phone && (mode === "inbox" || mode === "health")) putAside();
-  else if (ui.phone && mode === "tree" && tag !== null) drill(tag);
+  else if (ui.phone && mode === "tree") tag !== null ? drill(tag) : dispatch({ intent: "show_tree", tag: null });
 }
 
 /// The part of the side panel the keys were in last; ← in the list goes back there.
@@ -1055,6 +1059,8 @@ const MOVES: Intent["intent"][] = [
 const UNASKED: Intent["intent"][] = ["response", "network_error", "held", "tick", "online", "persist_failed"];
 
 function dispatch(intent: Intent): Snapshot {
+  // The phone's first page is the tree's top: it has no row to clear a place with (D146).
+  if (ui.phone && intent.intent === "show_tree" && intent.tag === null) intent = { ...intent, root: true };
   // Unsaved detail edits hold the view where it is (D93); selecting their own bookmark is no move.
   const moves = intent.intent === "select"
     ? String(intent.ids[0]) !== editFields()[0]?.dataset.for
@@ -1429,19 +1435,29 @@ function confirmForm(d: R.HostDialog): boolean {
   if (d.host === "query") return confirmQuery(d, value);
   if (d.host === "create") {
     if (name === "") return false;
-    const tag = d.parent === null ? name : `${d.parent}/${name}`;
+    const tag = `${d.parent ?? ""}/${name.replace(/^\//, "")}`;
     const why = session.tag_refusal(tag);
     if (why !== undefined) keepDialog({ ...d, name: value, error: why });
     else submit({ op: "create_tag", tag, description: null });
   } else if (d.host === "rename") {
     const parent = parentPath(d.tag);
-    const segment = value.replaceAll("\\", "\\\\").replaceAll("/", "\\/");
-    const why = session.tag_refusal(parent === null ? segment : `${parent}/${segment}`);
+    const segment = escaped(value);
+    const why = session.tag_refusal(placed(d.tag) ? `${parent ?? ""}/${segment}` : segment);
     if (why !== undefined) keepDialog({ ...d, name: value, error: why });
     else submit({ op: "rename", tag: d.tag, name });
+  } else if (d.host === "rename_keyword") {
+    if (name === "") return false;
+    const why = session.tag_refusal(escaped(name));
+    if (why !== undefined) keepDialog({ ...d, name: value, error: why });
+    else submit({ op: "rename_keyword", name: d.keyword, to: name });
   } else if (d.host === "describe") submit({ op: "describe", tag: d.tag, description: name === "" ? null : name });
   else return false;
   return true;
+}
+
+/// A name as one segment of a tag.
+function escaped(name: string): string {
+  return name.replaceAll("\\", "\\\\").replaceAll("/", "\\/");
 }
 
 /// Saves or renames a query under the typed name. A save onto another query's name is confirmed
@@ -1473,7 +1489,7 @@ function askQuery(rename?: string): void {
   render();
 }
 
-/// Opens a saved query (page 28) in its place, else at the root, instead of the filters that were on.
+/// Opens a saved query (page 28) in its place, else in all bookmarks, instead of the filters that were on.
 /// One without text leaves 模糊 / 精確 as it is.
 function openSaved(name: string): void {
   const saved = snap.saved.find((q) => q.name === name);
@@ -1568,6 +1584,29 @@ function pickKeyword(name: string, mark: Mark): void {
     if (snap.view.mode !== "tree" && snap.view.mode !== "pivot") dispatch({ intent: "show_tree", tag: null });
   }
   dispatch({ intent: "set_keyword", name, mark });
+}
+
+/// The edits of a keyword's menu (D146); false for its other rows.
+function editKeyword(key: string, name: string): boolean {
+  const row = snap.keywords.find((k) => k.name === name);
+  if (key === "rename_all") {
+    if (snap.can_edit) openDialog({ host: "rename_keyword", keyword: name, name });
+    render();
+  } else if (key === "describe" && row?.plain) askDescribe(row.plain);
+  else if (key === "delete" && row?.plain) runOp({ op: "delete_tag", tag: row.plain });
+  else return false;
+  return true;
+}
+
+/// A chip's tag: a path tag opens its place, a plain tag has none and filters by its name (D146).
+function openTag(tag: string): void {
+  if (!placed(tag)) {
+    if (snap.view.mode !== "tree") dispatch({ intent: "show_tree", tag: null });
+    return pickKeyword(tagSegments(tag)[0], "include");
+  }
+  if (ui.phone) return drill(tag);
+  ui.pane = "tree";
+  dispatch({ intent: "show_tree", tag });
 }
 
 /// Takes an offered keyword in place of the text typed for it; the focus stays in the box.
@@ -1817,7 +1856,16 @@ function openFormPicker(): void {
   $("picker-input")?.focus();
 }
 
-/// Completions for what is typed; the last row creates the typed path when it is new.
+/// The tags a typed text can make (D146): as it is with a leading `/`; else a plain tag and a path tag, or
+/// the path tag alone where only a place fits. `a/b` is no tag, so its plain form is the one name `a\/b`.
+function typedTags(t: string, places: boolean): string[] {
+  if (t === "") return [];
+  if (placed(t)) return [t];
+  if (places) return [`/${t}`];
+  return t.replace(/\\./g, "").includes("/") ? [`/${t}`, escaped(t)] : [t, `/${t}`];
+}
+
+/// Completions for what is typed; the last rows create the typed tag when it is new.
 function complete(typed: string): void {
   const p = ui.picker;
   if (p === null) return;
@@ -1827,7 +1875,7 @@ function complete(typed: string): void {
     // One existing target outside every picked folder (D55); the top level only for folders alone.
     const folders = p.group?.folders ?? [];
     const outside = (path: string) => !folders.some((f) => path === f || path.startsWith(`${f}/`));
-    p.options = session.complete(typed, PICKER_OPTIONS + 8)
+    p.options = session.complete(typed, true, PICKER_OPTIONS + 8)
       .filter((h: Completion) => outside(h.path))
       .slice(0, PICKER_OPTIONS)
       .map((h: Completion) => ({ path: h.path, count: h.count }));
@@ -1836,25 +1884,28 @@ function complete(typed: string): void {
     return;
   }
   if (p.mode === "move" || p.mode === "merge") {
-    // One existing target; never the tag itself or a tag below it (the core refuses those).
+    // One existing target of its own kind; never the tag itself or a tag below it (the core refuses those).
     const tag = p.tag ?? "";
-    const hits: Completion[] = session.complete(typed, PICKER_OPTIONS + 4);
+    const hits: Completion[] = session.complete(typed, placed(tag), placed(tag) ? PICKER_OPTIONS + 4 : ALL_TAGS);
     p.options = hits
-      .filter((h) => h.path !== tag && !h.path.startsWith(`${tag}/`))
+      .filter((h) => placed(h.path) === placed(tag) && h.path !== tag && !h.path.startsWith(`${tag}/`))
       .slice(0, PICKER_OPTIONS)
       .map((h) => ({ path: h.path, count: h.count }));
     if (p.mode === "move" && t === "" && tagSegments(tag).length > 1) p.options.unshift({ path: "", top: true });
     if (t === "" && p.suggest !== undefined && p.suggest.length > 0) {
-      const count = (path: string) => session.complete(path, 4).find((h: Completion) => h.path === path)?.count;
+      const count = (path: string) => session.complete(path, false, 4).find((h: Completion) => h.path === path)?.count;
       const first = p.suggest.map((path) => ({ path, count: count(path) }));
       p.options = [...first, ...p.options.filter((o) => !p.suggest?.includes(o.path))].slice(0, PICKER_OPTIONS);
     }
     p.highlighted = 0;
     return;
   }
-  const hits: Completion[] = session.complete(typed, PICKER_OPTIONS);
+  const places = p.mode === "retag" || p.mode === "copytag";
+  const hits: Completion[] = session.complete(typed, places, PICKER_OPTIONS);
   p.options = hits.filter((h) => !p.chosen.includes(h.path)).map((h) => ({ path: h.path, count: h.count }));
-  if (t !== "" && !hits.some((h) => h.path === t) && !p.chosen.includes(t)) p.options.push({ path: t, create: true });
+  for (const path of typedTags(t, places)) {
+    if (!hits.some((h) => h.path === path) && !p.chosen.includes(path)) p.options.push({ path, create: true });
+  }
   // One target for the phone's 移動到… and 連結到… on a tag; never the tag itself.
   if (p.mode === "retag" || p.mode === "copytag") p.options = p.options.filter((o) => o.path !== p.tag);
   p.highlighted = 0;
@@ -2065,6 +2116,7 @@ function runMenu(key: string): void {
       if (m.chip) return void dispatch({ intent: "set_keyword", name: m.name, mark: key });
       return pickKeyword(m.name, key);
     }
+    if (editKeyword(key, m.name)) return;
     if (key === "pivot" && !blockedByEdits()) {
       ui.pane = "tree";
       ui.screen = "main";
@@ -2124,8 +2176,7 @@ function runBookmarkMenu(key: string, ids: number[]): void {
   if (key.startsWith("chip:")) {
     const path = key.slice(5);
     if (blockedByEdits()) return render();
-    ui.pane = "tree";
-    return void dispatch({ intent: "show_tree", tag: path });
+    return openTag(path);
   }
   switch (key) {
     case "open":
@@ -2159,7 +2210,7 @@ function askRename(tag: string, name = tagSegments(tag).at(-1) ?? ""): void {
 function askDescribe(tag: string): void {
   if (!snap.can_edit) return;
   // A tag row of the list may have no row in the tree, when its parent is closed there.
-  const row = [...snap.tree, ...snap.folders].find((r) => r.path === tag);
+  const row = [...snap.tree, ...snap.folders].find((r) => r.path === tag) ?? snap.keywords.find((k) => k.plain === tag);
   openDialog({ host: "describe", tag, description: row?.description ?? "" });
   render();
 }
@@ -2210,15 +2261,16 @@ function runOffer(index: number): void {
   }
 }
 
-/// Shows a bookmark in a view that lists it: its first tag in the tree, else the Inbox.
+/// Shows a bookmark in a view that lists it: its first place in the tree, all bookmarks, or the Inbox.
 function gotoBookmark(id: number): void {
   const b: Bookmark | undefined = session.bookmarks([id])[0];
   ui.dialog = dialogs.shift() ?? null;
   if (b === undefined) return render();
   ui.screen = "main";
   ui.pane = "list";
-  const tag = b.tags[0];
-  if (tag === undefined) dispatch({ intent: "show_inbox" });
+  const tag = b.tags.find(placed);
+  if (b.tags.length === 0) dispatch({ intent: "show_inbox" });
+  else if (tag === undefined) dispatch({ intent: "show_tree", tag: null });
   else {
     ui.aside = null;
     if (ui.phone) drill(tag);
@@ -2394,6 +2446,23 @@ function deleteSelected(): void {
 
 // ---- Gestures -----------------------------------------------------------------------------------
 
+/// A click on a row of the tree ("" is root) selects it; on the selected row it clears the place, as a
+/// keyword's does (D146). On a row that folds, the second click of a double-click never clears.
+function clickPlace(tag: string, clicks: number): void {
+  const here = ui.screen === "main" && onPlace(tag);
+  const folds = tag === "" ? snap.tree.length > 0 : snap.tree.find((r) => r.path === tag)?.has_children;
+  ui.screen = "main";
+  ui.pane = "tree";
+  if (here && !(folds && clicks > 1)) dispatch({ intent: "show_tree", tag: null });
+  else dispatch({ intent: "show_tree", tag: tag || null, root: tag === "" });
+}
+
+/// Whether the tree's row `tag` is the selected one.
+function onPlace(tag: string): boolean {
+  const v = snap.view;
+  return v.mode === "tree" && (tag === "" ? v.root : v.tag === tag);
+}
+
 function onClick(ev: MouseEvent): void {
   const target = ev.target as Element | null;
   if (ui.picker !== null && !target?.closest("#picker")) closePicker();
@@ -2431,9 +2500,7 @@ function onClick(ev: MouseEvent): void {
       break;
     case "root":
     case "tag":
-      ui.screen = "main";
-      ui.pane = "tree";
-      dispatch({ intent: "show_tree", tag: arg === "" ? null : arg });
+      clickPlace(arg, ev.detail);
       break;
     case "folder":
       if (blockedByEdits()) break;
@@ -2454,12 +2521,8 @@ function onClick(ev: MouseEvent): void {
       render();
       break;
     case "chip":
-      // A tag chip opens its tag, the filters stay (D134).
-      if (ui.phone) drill(arg);
-      else {
-        ui.pane = "tree";
-        dispatch({ intent: "show_tree", tag: arg });
-      }
+      // The filters stay (D134).
+      openTag(arg);
       break;
     case "pivot":
       if (!ui.phone) {
@@ -2469,7 +2532,7 @@ function onClick(ev: MouseEvent): void {
       showPivot(JSON.parse(arg));
       break;
     case "crumb":
-      dispatch({ intent: "show_tree", tag: arg === "" ? null : arg });
+      dispatch({ intent: "show_tree", tag: arg === "" ? null : arg, root: arg === "" });
       break;
     case "toggle":
       ev.stopPropagation();
@@ -2860,15 +2923,16 @@ function onTreeKey(key: string): boolean {
     } else return false;
     return true;
   }
-  // The root, then its tags; in the Inbox the cursor is on none of them.
+  // The root, then its tags; in the Inbox and with no place selected the cursor is on none of them.
   const rows = [null, ...(ui.rootFolded ? [] : snap.tree)];
-  const at = snap.view.mode === "tree" ? rows.findIndex((r) => (r?.path ?? null) === snap.view.tag) : -1;
+  const at = rows.findIndex((r) => onPlace(r?.path ?? ""));
   const row = rows[at];
   if (key === "ArrowDown" && at === rows.length - 1) enterSection("tags", true);
   else if (key === "ArrowDown" || key === "ArrowUp") {
     const next = rows[Math.max(0, Math.min(rows.length - 1, at + (key === "ArrowDown" ? 1 : -1)))];
-    if (next !== row) dispatch({ intent: "show_tree", tag: next?.path ?? null });
-  } else if (key === "ArrowRight") {
+    if (next !== row) dispatch({ intent: "show_tree", tag: next?.path ?? null, root: next === null });
+  } else if (key === "Enter" && row !== undefined) clickPlace(row?.path ?? "", 1);
+  else if (key === "ArrowRight") {
     if (row === null && ui.rootFolded) ui.rootFolded = false;
     else if (row?.has_children && !row.expanded) dispatch({ intent: "toggle_open", tag: row.path });
     else ui.pane = "list";
@@ -2878,7 +2942,7 @@ function onTreeKey(key: string): boolean {
     else if (row.has_children && row.expanded) dispatch({ intent: "toggle_open", tag: row.path });
     else {
       const parent = snap.tree.slice(0, at - 1).findLast((r) => r.depth < row.depth);
-      dispatch({ intent: "show_tree", tag: parent?.path ?? null });
+      dispatch({ intent: "show_tree", tag: parent?.path ?? null, root: parent === undefined });
     }
   } else return false;
   return true;
@@ -2914,7 +2978,7 @@ function showSideCursor(): void {
     : snap.pivot !== null
     ? `#side [data-act=pivot][data-arg="${CSS.escape(JSON.stringify(snap.pivot.path))}"]`
     : snap.view.tag === null
-    ? "#side [data-act=root]"
+    ? snap.view.root ? "#side [data-act=root]" : null
     : `#side [data-act=tag][data-arg="${CSS.escape(snap.view.tag)}"]`;
   if (row !== null) document.querySelector(row)?.scrollIntoView({ block: "nearest" });
 }
@@ -3114,7 +3178,7 @@ function onKey(ev: KeyboardEvent): void {
   if (ev.key === "Escape" && snap.view.mode === "pivot") {
     ev.preventDefault();
     ui.pane = "tree";
-    dispatch({ intent: "show_tree", tag: null });
+    dispatch({ intent: "show_tree", tag: null, root: true });
     return;
   }
   let handled = true;
@@ -3203,6 +3267,7 @@ async function start(): Promise<void> {
     online: navigator.onLine,
     ...stored,
   });
+  if (ui.phone) dispatch({ intent: "show_tree", tag: null });
 
   // Listeners sit on the document, so they outlive mount() swapping the desktop and phone pages.
   const app = document;

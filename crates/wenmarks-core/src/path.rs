@@ -1,11 +1,13 @@
-//! Path tags (spec §4, `path.segments`, `path.escape`): segments joined by `/`, with `\/` a
-//! literal slash and `\\` a literal backslash inside a segment.
+//! Tags (spec §4, `path.kind`, `path.segments`, `path.escape`). A path tag starts with `/` and has a
+//! place in the tree: `/a/b`. A plain tag is one name without a place: `repo`. In both, `\/` is a
+//! literal slash and `\\` a literal backslash.
 //!
 //! Two parsers:
 //! - [`TagPath::parse`] is strict, for paths the owner types: it refuses empty segments, stray
 //!   escapes and the reserved `(untagged)` name, so `format(parse(s)) == s` for every accepted `s`.
 //! - [`TagPath::parse_stored`] is lenient, for tag strings read from the backend: it drops empty
-//!   segments and unescapes any character, as the `taganize-design` reference does. The stored
+//!   segments and unescapes any character, as the `taganize-design` reference does; an unescaped
+//!   `a/b` without the leading `/` is one plain name. The stored
 //!   string itself is kept unchanged on the bookmark; only the node it maps to comes from here.
 
 use std::fmt;
@@ -15,10 +17,17 @@ use rustc_hash::FxHashMap;
 pub const SEP: char = '/';
 /// The reserved name of the untagged class (`pool.untagged-inbox`); never a user tag.
 pub const UNTAGGED: &str = "(untagged)";
+/// The query term for bookmarks without a path tag (`pool.unplaced`); never a user tag.
+pub const UNPLACED: &str = "(unplaced)";
 
-/// A path tag as its segments, stored as written.
+/// A tag of either kind, its names as written. Plain tags sort first.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct TagPath(Vec<String>);
+pub struct TagPath {
+    /// A path tag, with a place in the tree.
+    placed: bool,
+    /// The segments; exactly one for a plain tag.
+    segs: Vec<String>,
+}
 
 /// Why a typed path is refused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -29,8 +38,10 @@ pub enum PathError {
     EmptySegment,
     /// A backslash not followed by `/` or `\`.
     BadEscape,
-    /// The first segment is `(untagged)`.
+    /// The first segment is `(untagged)` or `(unplaced)`.
     Reserved,
+    /// `a/b` without the leading `/`: neither a path tag nor one name.
+    Unrooted,
     /// A segment holds a control character or a line break (`path.valid`).
     Control,
     /// A segment starts with `-` or `+`, which a query reads as an operator (`path.valid`).
@@ -64,7 +75,7 @@ pub fn segment_problem(s: &str) -> Option<PathError> {
 }
 
 impl TagPath {
-    /// Builds a path from segments, with the same checks as [`TagPath::parse`].
+    /// Builds a path tag from segments, with the same checks as [`TagPath::parse`].
     pub fn new<S: Into<String>>(segments: impl IntoIterator<Item = S>) -> Result<Self, PathError> {
         let segs: Vec<String> = segments.into_iter().map(Into::into).collect();
         Self::check(segs)
@@ -77,10 +88,23 @@ impl TagPath {
         if segs.iter().any(|s| s.trim().is_empty()) {
             return Err(PathError::EmptySegment);
         }
-        if segs[0] == UNTAGGED {
+        if is_reserved(&segs[0]) {
             return Err(PathError::Reserved);
         }
-        Ok(TagPath(segs))
+        Ok(TagPath { placed: true, segs })
+    }
+
+    /// The plain tag of this name.
+    pub fn plain(name: &str) -> Self {
+        TagPath {
+            placed: false,
+            segs: vec![name.to_string()],
+        }
+    }
+
+    /// Whether it is a path tag, with a place in the tree.
+    pub fn placed(&self) -> bool {
+        self.placed
     }
 
     /// Strict parse of a typed path string.
@@ -99,77 +123,121 @@ impl TagPath {
             }
         }
         segs.push(cur);
-        Self::check(segs)
+        let placed = segs.len() > 1 && segs[0].is_empty();
+        if placed {
+            segs.remove(0);
+        } else if segs.len() > 1 {
+            return Err(PathError::Unrooted);
+        }
+        Ok(TagPath {
+            placed,
+            ..Self::check(segs)?
+        })
     }
 
     /// Lenient parse of a stored tag string. `None` when nothing is left or the path starts with
     /// the reserved name: such a string maps to no node.
     pub fn parse_stored(s: &str) -> Option<Self> {
-        let segs: Vec<String> = split_esc(s, SEP)
-            .into_iter()
-            .filter(|p| !p.is_empty())
-            .map(|p| unescape(&p))
-            .collect();
-        if segs.is_empty() || segs[0] == UNTAGGED {
+        let placed = s.starts_with(SEP);
+        let segs: Vec<String> = if placed {
+            split_esc(s, SEP)
+                .into_iter()
+                .filter(|p| !p.is_empty())
+                .map(|p| unescape(&p))
+                .collect()
+        } else {
+            vec![unescape(s)]
+        };
+        if segs.is_empty() || segs[0].is_empty() || segs[0] == UNTAGGED {
             None
         } else {
-            Some(TagPath(segs))
+            Some(TagPath { placed, segs })
         }
     }
 
     pub fn segments(&self) -> &[String] {
-        &self.0
+        &self.segs
     }
 
     pub fn len(&self) -> usize {
-        self.0.len()
+        self.segs.len()
     }
 
     pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
+        self.segs.is_empty()
     }
 
     pub fn last(&self) -> &str {
-        self.0.last().map(String::as_str).unwrap_or("")
+        self.segs.last().map(String::as_str).unwrap_or("")
     }
 
-    /// The path one level up, or `None` for a first segment.
+    /// The path one level up, or `None` for a first segment or a plain tag.
     pub fn parent(&self) -> Option<TagPath> {
-        (self.0.len() > 1).then(|| TagPath(self.0[..self.0.len() - 1].to_vec()))
+        (self.segs.len() > 1).then(|| self.prefix(self.segs.len() - 1))
     }
 
     /// This path with one more segment.
     pub fn child(&self, segment: &str) -> TagPath {
-        let mut v = self.0.clone();
-        v.push(segment.to_string());
-        TagPath(v)
+        let mut segs = self.segs.clone();
+        segs.push(segment.to_string());
+        TagPath { placed: true, segs }
+    }
+
+    /// The tag with another last name: a sibling, or another plain tag.
+    pub fn renamed(&self, name: &str) -> TagPath {
+        let mut t = self.clone();
+        t.segs.pop();
+        t.segs.push(name.to_string());
+        t
+    }
+
+    /// Every segment that is `name`, case folded, spelled `to`.
+    pub fn rename_all(&self, name: &str, to: &str) -> TagPath {
+        let mut t = self.clone();
+        let key = fold(name);
+        for s in t.segs.iter_mut().filter(|s| fold(s) == key) {
+            *s = to.to_string();
+        }
+        t
+    }
+
+    pub(crate) fn push(&mut self, segment: String) {
+        self.segs.push(segment);
     }
 
     /// True when `self` equals `other` or lies below it.
     pub fn starts_with(&self, other: &TagPath) -> bool {
-        self.0.len() >= other.0.len() && self.0[..other.0.len()] == other.0[..]
+        self.placed == other.placed && self.segs.starts_with(&other.segs)
     }
 
     /// Replaces the prefix `from` with `to`; `self` must start with `from`.
     pub fn rebase(&self, from: &TagPath, to: &TagPath) -> TagPath {
-        let mut v = to.0.clone();
-        v.extend_from_slice(&self.0[from.0.len()..]);
-        TagPath(v)
+        let mut t = to.clone();
+        t.segs.extend_from_slice(&self.segs[from.segs.len()..]);
+        t
     }
 
     /// The escaped exchange form, the inverse of [`TagPath::parse`].
     pub fn format(&self) -> String {
-        format_segments(&self.0)
+        let names = format_segments(&self.segs);
+        if self.placed {
+            format!("{SEP}{names}")
+        } else {
+            names
+        }
     }
 
-    /// A path from segments already in the trie (they may come from a lenient parse).
+    /// A path tag from segments already in the trie (they may come from a lenient parse).
     pub(crate) fn from_trusted(segs: Vec<String>) -> Self {
-        TagPath(segs)
+        TagPath { placed: true, segs }
     }
 
     /// The first `n` segments.
     pub fn prefix(&self, n: usize) -> TagPath {
-        TagPath(self.0[..n].to_vec())
+        TagPath {
+            placed: self.placed,
+            segs: self.segs[..n].to_vec(),
+        }
     }
 }
 
@@ -196,6 +264,11 @@ impl fmt::Display for TagPath {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.format())
     }
+}
+
+/// A name no tag may be or start with.
+pub fn is_reserved(name: &str) -> bool {
+    name == UNTAGGED || name == UNPLACED
 }
 
 pub fn escape_segment(s: &str) -> String {
@@ -329,14 +402,14 @@ mod tests {
 
     #[test]
     fn escapes() {
-        assert_eq!(p("m/I\\/O").segments(), ["m", "I/O"]);
+        assert_eq!(p("/m/I\\/O").segments(), ["m", "I/O"]);
         assert_eq!(p("back\\\\slash").segments(), ["back\\slash"]);
-        assert_eq!(p("a\\\\/b").segments(), ["a\\", "b"]);
-        assert_eq!(p("a b/c d").segments(), ["a b", "c d"]);
-        assert_eq!(p("m/I\\/O").format(), "m/I\\/O");
+        assert_eq!(p("/a\\\\/b").segments(), ["a\\", "b"]);
+        assert_eq!(p("/a b/c d").segments(), ["a b", "c d"]);
+        assert_eq!(p("/m/I\\/O").format(), "/m/I\\/O");
         assert_eq!(
             TagPath::new(["I/O", "a\\b"]).unwrap().format(),
-            "I\\/O/a\\\\b"
+            "/I\\/O/a\\\\b"
         );
     }
 
@@ -345,16 +418,17 @@ mod tests {
         assert_eq!(TagPath::parse(""), Err(PathError::Empty));
         assert_eq!(TagPath::parse("/"), Err(PathError::Empty));
         assert_eq!(TagPath::parse(" "), Err(PathError::Empty));
-        assert_eq!(TagPath::parse("a//b"), Err(PathError::EmptySegment));
-        assert_eq!(TagPath::parse("/a"), Err(PathError::EmptySegment));
-        assert_eq!(TagPath::parse("a/"), Err(PathError::EmptySegment));
-        assert_eq!(TagPath::parse("a/ /b"), Err(PathError::EmptySegment));
+        assert_eq!(TagPath::parse("/a//b"), Err(PathError::EmptySegment));
+        assert_eq!(TagPath::parse("a/b"), Err(PathError::Unrooted));
+        assert_eq!(TagPath::parse("/a/"), Err(PathError::EmptySegment));
+        assert_eq!(TagPath::parse("/a/ /b"), Err(PathError::EmptySegment));
         assert_eq!(TagPath::parse("a\\b"), Err(PathError::BadEscape));
         assert_eq!(TagPath::parse("a\\"), Err(PathError::BadEscape));
         assert_eq!(TagPath::parse("(untagged)"), Err(PathError::Reserved));
-        assert_eq!(TagPath::parse("(untagged)/x"), Err(PathError::Reserved));
+        assert_eq!(TagPath::parse("(unplaced)"), Err(PathError::Reserved));
+        assert_eq!(TagPath::parse("/(untagged)/x"), Err(PathError::Reserved));
         assert!(
-            TagPath::parse("x/(untagged)").is_ok(),
+            TagPath::parse("/x/(untagged)").is_ok(),
             "reserved only as the first segment"
         );
         assert!(
@@ -386,17 +460,30 @@ mod tests {
     #[test]
     fn stored_is_lenient() {
         assert_eq!(
-            TagPath::parse_stored("a//b/").unwrap().segments(),
+            TagPath::parse_stored("/a//b/").unwrap().segments(),
             ["a", "b"]
         );
         assert_eq!(TagPath::parse_stored("a\\b").unwrap().segments(), ["ab"]);
         assert_eq!(TagPath::parse_stored("a\\").unwrap().segments(), ["a\\"]);
         assert_eq!(
-            TagPath::parse_stored("m/I\\/O").unwrap().segments(),
+            TagPath::parse_stored("/m/I\\/O").unwrap().segments(),
             ["m", "I/O"]
         );
         assert_eq!(TagPath::parse_stored("//"), None);
-        assert_eq!(TagPath::parse_stored("(untagged)/a"), None);
+        assert_eq!(TagPath::parse_stored("/(untagged)/a"), None);
+    }
+
+    /// `path.kind`: `repo` has no place, `/repo` has; a stored `a/b` is one name.
+    #[test]
+    fn two_kinds() {
+        let (plain, path) = (p("repo"), p("/repo"));
+        assert!(!plain.placed() && path.placed() && plain != path);
+        assert!(!path.starts_with(&plain) && !p("/repo/x").starts_with(&plain));
+        assert_eq!((plain.parent(), path.parent()), (None, None));
+        assert_eq!(p("a\\/b").format(), "a\\/b");
+        assert_eq!(TagPath::parse_stored("a/b"), Some(TagPath::plain("a/b")));
+        assert_eq!(plain.renamed("x"), p("x"));
+        assert_eq!(p("/a/b/A").rename_all("a", "c"), p("/c/b/c"));
     }
 
     #[test]
@@ -420,12 +507,15 @@ mod tests {
     proptest! {
         #[test]
         fn round_trip_from_segments(segs in prop::collection::vec(segment(), 1..5)) {
-            prop_assume!(segs[0] != UNTAGGED);
-            let s = format_segments(&segs);
+            prop_assume!(!is_reserved(&segs[0]));
+            let s = format!("/{}", format_segments(&segs));
             let path = TagPath::parse(&s).unwrap();
             prop_assert_eq!(path.segments(), &segs[..]);
             prop_assert_eq!(path.format(), s.clone());
             prop_assert_eq!(TagPath::parse_stored(&s), Some(path));
+            let plain = TagPath::plain(&segs[0]);
+            prop_assert_eq!(TagPath::parse(&plain.format()), Ok(plain.clone()));
+            prop_assert_eq!(TagPath::parse_stored(&plain.format()), Some(plain));
         }
 
         #[test]

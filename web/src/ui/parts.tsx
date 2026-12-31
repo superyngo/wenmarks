@@ -97,9 +97,9 @@ export function LevelRow(props: { label: string; open: boolean; state?: RowState
 
 /// One desktop keyword row (pages 12, 26). Included keywords are selected, 任一 ones have a dashed
 /// outline; excluded ones are struck through with a `−` and show no count, since the result holds none
-/// of them.
+/// of them. `both`: a plain tag whose name is in the tree too.
 export function KeywordRow(
-  props: { name: string; count: number; mark: Mark; level: KeywordLevel; state?: RowState } & Act,
+  props: { name: string; count: number; mark: Mark; level: KeywordLevel; state?: RowState; title?: string; both?: boolean } & Act,
 ): Markup {
   const mark = props.mark;
   const state = props.state ?? (mark === "include" ? "selected" : "default");
@@ -110,12 +110,13 @@ export function KeywordRow(
       } ${mark === "any" ? "outline-1 -outline-offset-1 outline-dashed outline-accent" : ""}`}
       data-act={props.act}
       data-arg={props.arg}
-      title={mark === "none" ? undefined : `${S.groups[mark]}：${props.name}`}
+      title={mark === "none" ? props.title : `${S.groups[mark]}：${props.name}`}
     >
       <span class={`flex size-4 items-center justify-center ${mark === "exclude" ? "text-danger" : "text-accent"}`}>
         {mark === "exclude" ? "−" : mark === "none" && props.level === "related" ? "•" : ""}
       </span>
       <span class={`min-w-0 flex-1 truncate ${keywordText(mark, props.level)}`}>{props.name}</span>
+      {props.both ? <span class="text-dim" title={S.alsoInTree}><Icon name="tree" size="size-3.5" /></span> : ""}
       {mark === "exclude" ? "" : <Count value={props.count} />}
     </div>
   );
@@ -223,10 +224,10 @@ export function BelowLine(props: { count: number }): Markup {
 
 // tag.tsx
 /// A stored tag's segments for display: split on unescaped `/`, then each escape dropped (the
-/// core's `split_esc` + `unescape`), so `m/I\/O` shows as `m / I/O`.
+/// core's `split_esc` + `unescape`), so `/m/I\/O` shows as `/ m / I/O`.
 export function tagSegments(path: string): string[] {
   const parts = [""];
-  for (let i = 0; i < path.length; i++) {
+  for (let i = placed(path) ? 1 : 0; i < path.length; i++) {
     const c = path[i];
     if (c === "\\" && i + 1 < path.length) parts[parts.length - 1] += path[++i];
     else if (c === "/") parts.push("");
@@ -235,21 +236,39 @@ export function tagSegments(path: string): string[] {
   return parts;
 }
 
-/// The escaped parent of an escaped path, or `null` at the top level.
+/// Whether a tag is a path tag, with a place in the tree (D146).
+export function placed(path: string): boolean {
+  return path.startsWith("/");
+}
+
+/// The names of a tag with their slashes, the leading one too, by which a path tag is told apart.
+export function TagName(props: { path: string; slash: string }): Markup {
+  return (
+    <>
+      {tagSegments(props.path).map((segment, index) => (
+        <>
+          {index > 0 || placed(props.path) ? <span class={props.slash}>/</span> : ""}
+          <span>{segment}</span>
+        </>
+      ))}
+    </>
+  );
+}
+
+/// The escaped parent of an escaped path, or `null` at the top level and for a plain tag.
 export function parentPath(path: string): string | null {
   let cut = -1;
   for (let i = 0; i < path.length; i++) {
     if (path[i] === "\\") i++;
     else if (path[i] === "/") cut = i;
   }
-  return cut < 0 ? null : path.slice(0, cut);
+  return cut <= 0 ? null : path.slice(0, cut);
 }
 
-/// A path tag. A removable chip's `×` carries the chip's action (`act`, `arg`).
+/// A tag. A removable chip's `×` carries the chip's action (`act`, `arg`).
 /// `open` is the act of a removable chip's text (D50); the × keeps `act`.
 export function TagChip(props: { path: string; state?: ChipState; open?: string } & Act): Markup {
   const state = props.state ?? "default";
-  const segments = tagSegments(props.path);
   return (
     <span
       class={`inline-flex max-w-full shrink-0 items-center gap-0.5 rounded-chip h-5 px-1.5 text-caption ${chipFill(state)} ${
@@ -264,12 +283,7 @@ export function TagChip(props: { path: string; state?: ChipState; open?: string 
         data-act={props.open}
         data-arg={props.open === undefined ? undefined : props.path}
       >
-        {segments.map((segment, index) => (
-          <>
-            {index > 0 ? <span class={`px-0.5 ${state === "selected" ? "opacity-70" : "text-dim"}`}>/</span> : ""}
-            <span>{segment}</span>
-          </>
-        ))}
+        <TagName path={props.path} slash={`px-0.5 ${state === "selected" ? "opacity-70" : "text-dim"}`} />
       </span>
       {state === "removable"
         ? (

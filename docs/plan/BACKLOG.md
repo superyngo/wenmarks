@@ -5,7 +5,6 @@ Status: In progress
 ## Open
 | ID | Opened | Verified | Pri | Finding | Evidence | Effort | Acceptance |
 |---|---|---|---|---|---|---|---|
-| D146 | 2026-12-31 | 2026-12-31 | P2 | `taganize-design` 4.0.0 splits tags: a path tag starts with `/` and has a place in the tree, a plain tag has none. The app reads `/a/b` as `a/b`, writes tags without the `/`, and cannot rename a keyword everywhere | [Plan](2026-12-31-plain-and-path-tags.md), proposed; skill `references/migrations/v3-to-v4.md`; rules `path.kind`, `pool.unplaced`, `op.rename-keyword`, `op.convert`, `view.primary` (no place, no place filter); `TagPath::parse_stored` | L | Plan approved by the owner; the account converted by a script, then the app handles both kinds (order: owner 2026-12-31); a second click on the selected tag clears the place. Raindrop's bulk rename keeps a leading `/` (probe 2026-12-31) |
 
 
 ## Pending verification
@@ -26,6 +25,7 @@ Status: In progress
 ## Done
 | ID | Finding | Closed by |
 |---|---|---|
+| D146 | `taganize-design` 4.0.0 splits tags: a path tag starts with `/` and has a place in the tree, a plain tag has none (owner) | Done 2026-12-31 per [plan](2026-12-31-plain-and-path-tags.md) and [ADR 0009](../adr/0009-plain-tags-and-path-tags.md): both kinds in the core, on the desktop and the phone; no place lists every bookmark and a second click clears a place; a keyword renamed everywhere; the account converted by a script (0.4.0) |
 | D145 | The heading 第 1 層 · 最上層 should read 第 1 層 (owner) | Done 2026-12-30 in the four languages, desktop, phone and design; the browser tests fail on the build of version 0.2.0 and pass on the new one |
 | D144 | Desktop: no way to fold or open every branch of the Tag tree or every level of the keywords at once (owner) | Done 2026-12-30 per [plan](2026-12-29-toggle-all-branches.md): a button beside each heading; folding all leaves only root in the tree (0.3.1). The browser tests fail on the build of version 0.2.0 in Chrome and WebKit and pass on the new one |
 | D143 | The version shown had stayed 0.1.0 since the start; no step or rule raised it (owner) | Fixed 2026-12-29: 0.2.0, a rule in [core.md](../reference/core.md), and `scripts/deploy` stops when another commit with the same version is served; seen stopping in a clone with 0.1.0 |

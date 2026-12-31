@@ -17,16 +17,16 @@
   const API = "https://api.raindrop.io/rest/v1";
   const opts = Object.assign({ seed: 40, latency: 120 }, window.FAKE_RAINDROP ?? {});
   const TAGS = [
-    ["開發/rust/wasm"],
-    ["開發/web", "工具/書籤"],
-    ["開發/web/css"],
-    ["開發/rust", "閱讀/書"],
-    ["開發/rust/async"],
-    ["生活/食譜"],
-    ["閱讀/待讀"],
-    ["閱讀/待讀/論文"],
-    ["工作/會議"],
-    ["開發/rust", "開發/rust/wasm"],
+    ["/開發/rust/wasm"],
+    ["/開發/web", "/工具/書籤"],
+    ["/開發/web/css"],
+    ["/開發/rust", "/閱讀/書"],
+    ["/開發/rust/async"],
+    ["/生活/食譜"],
+    ["/閱讀/待讀"],
+    ["/閱讀/待讀/論文"],
+    ["/工作/會議"],
+    ["/開發/rust", "/開發/rust/wasm"],
   ];
   const UNTAGGED = [
     ["Designing Data-Intensive Applications 筆記", "https://github.com/ddia/notes"],

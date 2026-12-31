@@ -678,13 +678,7 @@ impl Call {
 /// The subtree a rename, move with subtree or merge rebases: `(from, to)`.
 pub fn subtree_move(op: &Op) -> Option<(TagPath, TagPath)> {
     match op {
-        Op::Rename { tag, name } => {
-            let to = match tag.parent() {
-                Some(p) => p.child(name),
-                None => TagPath::new([name.clone()]).ok()?,
-            };
-            Some((tag.clone(), to))
-        }
+        Op::Rename { tag, name } => Some((tag.clone(), tag.renamed(name))),
         Op::Reparent { tag, parent } => {
             let to = match parent {
                 Some(p) => p.child(tag.last()),
@@ -724,6 +718,23 @@ pub fn subtree_moves(op: &Op) -> Vec<(TagPath, TagPath)> {
         }
         _ => subtree_move(op).into_iter().collect(),
     }
+}
+
+/// Every path `op` rewrites, as `(from, to)`: the subtrees it moves, or for a keyword renamed
+/// everywhere each tag it touches on its own, parents first.
+pub fn rebases(pool: &Pool, op: &Op) -> Vec<(TagPath, TagPath)> {
+    let Op::RenameKeyword { name, to } = op else {
+        return subtree_moves(op);
+    };
+    let to = crate::path::normalize_segment(to);
+    let mut out: Vec<_> = pool
+        .live_nodes()
+        .map(|n| pool.path(n))
+        .map(|p| (p.clone(), p.rename_all(name, &to)))
+        .filter(|(from, to)| from != to)
+        .collect();
+    out.sort_by_key(|(from, _)| from.len());
+    out
 }
 
 /// The calls that carry out `edit`, the result of `ops::plan(pool, op)` (spec §7.6). Order: the
@@ -807,7 +818,7 @@ pub fn plan_calls(caps: Caps, pool: &Pool, op: &Op, edit: &Edit) -> Vec<Call> {
                 .filter_map(|&id| pool.get(id))
                 .flat_map(|b| &b.tags)
                 .collect();
-            let moves = subtree_moves(op);
+            let moves = rebases(pool, op);
             for s in strings {
                 let Some(path) = TagPath::parse_stored(s) else {
                     continue;
@@ -975,16 +986,16 @@ mod tests {
     fn rename_is_one_call_per_string() {
         let pool = Pool::load(
             [
-                bm(1, &["dev/rust", "dev/rust/wasm"]),
-                bm(2, &["dev/rust"]),
-                bm(3, &["dev"]),
+                bm(1, &["/dev/rust", "/dev/rust/wasm"]),
+                bm(2, &["/dev/rust"]),
+                bm(3, &["/dev"]),
             ],
             [],
         );
         let c = calls(
             &pool,
             Op::Rename {
-                tag: p("dev/rust"),
+                tag: p("/dev/rust"),
                 name: "rs".into(),
             },
             RD,
@@ -993,13 +1004,13 @@ mod tests {
             c,
             [
                 Call::RenameTag {
-                    from: "dev/rust".into(),
-                    to: "dev/rs".into(),
+                    from: "/dev/rust".into(),
+                    to: "/dev/rs".into(),
                     ids: vec![1, 2]
                 },
                 Call::RenameTag {
-                    from: "dev/rust/wasm".into(),
-                    to: "dev/rs/wasm".into(),
+                    from: "/dev/rust/wasm".into(),
+                    to: "/dev/rs/wasm".into(),
                     ids: vec![1]
                 },
             ]
@@ -1011,16 +1022,16 @@ mod tests {
     fn case_variant_goes_per_bookmark() {
         let pool = Pool::load(
             [
-                bm(1, &["dev/rust", "dev/rust/wasm"]),
-                bm(2, &["dev/rust"]),
-                bm(4, &["Dev/Rust"]),
+                bm(1, &["/dev/rust", "/dev/rust/wasm"]),
+                bm(2, &["/dev/rust"]),
+                bm(4, &["/Dev/Rust"]),
             ],
             [],
         );
         let c = calls(
             &pool,
             Op::Rename {
-                tag: p("dev/rust"),
+                tag: p("/dev/rust"),
                 name: "rs".into(),
             },
             RD,
@@ -1029,35 +1040,41 @@ mod tests {
             c,
             [
                 Call::RenameTag {
-                    from: "dev/rust/wasm".into(),
-                    to: "dev/rs/wasm".into(),
+                    from: "/dev/rust/wasm".into(),
+                    to: "/dev/rs/wasm".into(),
                     ids: vec![1]
                 },
-                upd(1, &["dev/rs", "dev/rs/wasm"]),
-                upd(2, &["dev/rs"]),
+                upd(1, &["/dev/rs", "/dev/rs/wasm"]),
+                upd(2, &["/dev/rs"]),
             ]
         );
         // Delete tag: `/tags` would also strip `Dev/Rust` from bookmark 4.
-        let c = calls(&pool, Op::DeleteTag { tag: p("dev/rust") }, RD);
+        let c = calls(
+            &pool,
+            Op::DeleteTag {
+                tag: p("/dev/rust"),
+            },
+            RD,
+        );
         assert!(
             c.iter()
                 .all(|c| matches!(c, Call::Update { .. } | Call::Catalog)),
             "{c:?}"
         );
         // A variant on a bookmark inside the edit also goes per bookmark (spec §5).
-        let pool = Pool::load([bm(1, &["a/x", "A/x"]), bm(2, &["a/x"])], []);
-        let c = calls(&pool, Op::DeleteTag { tag: p("a") }, RD);
-        assert_eq!(c, [upd(1, &["A/x"]), upd(2, &[])]);
+        let pool = Pool::load([bm(1, &["/a/x", "/A/x"]), bm(2, &["/a/x"])], []);
+        let c = calls(&pool, Op::DeleteTag { tag: p("/a") }, RD);
+        assert_eq!(c, [upd(1, &["/A/x"]), upd(2, &[])]);
     }
 
     #[test]
     fn merge_onto_a_carried_tag_sets_the_end_state() {
-        let pool = Pool::load([bm(1, &["a", "b"]), bm(2, &["a"])], []);
+        let pool = Pool::load([bm(1, &["/a", "/b"]), bm(2, &["/a"])], []);
         let c = calls(
             &pool,
             Op::Merge {
-                from: p("a"),
-                into: p("b"),
+                from: p("/a"),
+                into: p("/b"),
             },
             RD,
         );
@@ -1065,11 +1082,11 @@ mod tests {
             c,
             [
                 Call::RenameTag {
-                    from: "a".into(),
-                    to: "b".into(),
+                    from: "/a".into(),
+                    to: "/b".into(),
                     ids: vec![1, 2]
                 },
-                upd(1, &["b"])
+                upd(1, &["/b"])
             ]
         );
     }
@@ -1078,18 +1095,18 @@ mod tests {
     fn link_folder_appends_each_path() {
         let pool = Pool::load(
             [
-                bm(1, &["a"]),
-                bm(2, &["a/b"]),
-                bm(3, &["a/b", "a"]),
-                bm(4, &["a", "t/A"]),
+                bm(1, &["/a"]),
+                bm(2, &["/a/b"]),
+                bm(3, &["/a/b", "/a"]),
+                bm(4, &["/a", "/t/A"]),
             ],
             [],
         );
         let c = calls(
             &pool,
             Op::LinkFolder {
-                tag: p("a"),
-                parent: Some(p("t")),
+                tag: p("/a"),
+                parent: Some(p("/t")),
             },
             RD,
         );
@@ -1099,13 +1116,13 @@ mod tests {
             [
                 Call::AppendTag {
                     ids: vec![1, 3],
-                    tag: "t/a".into()
+                    tag: "/t/a".into()
                 },
                 Call::AppendTag {
                     ids: vec![2, 3],
-                    tag: "t/a/b".into()
+                    tag: "/t/a/b".into()
                 },
-                upd(4, &["a", "t/A", "t/a"])
+                upd(4, &["/a", "/t/A", "/t/a"])
             ]
         );
     }
@@ -1113,14 +1130,19 @@ mod tests {
     #[test]
     fn copy_is_one_bulk_append() {
         let pool = Pool::load(
-            [bm(1, &["x"]), bm(2, &[]), bm(3, &["Web"]), bm(4, &["web"])],
+            [
+                bm(1, &["/x"]),
+                bm(2, &[]),
+                bm(3, &["/Web"]),
+                bm(4, &["/web"]),
+            ],
             [],
         );
         let c = calls(
             &pool,
             Op::AddTag {
                 ids: vec![1, 2, 3, 4],
-                tag: p("web"),
+                tag: p("/web"),
             },
             RD,
         );
@@ -1130,41 +1152,41 @@ mod tests {
             [
                 Call::AppendTag {
                     ids: vec![1, 2],
-                    tag: "web".into()
+                    tag: "/web".into()
                 },
-                upd(3, &["Web", "web"])
+                upd(3, &["/Web", "/web"])
             ]
         );
         let c = calls(
             &pool,
             Op::AddTag {
                 ids: vec![1, 2],
-                tag: p("web"),
+                tag: p("/web"),
             },
             Caps::default(),
         );
         assert_eq!(
             c,
-            [upd(1, &["x", "web"]), upd(2, &["web"])],
+            [upd(1, &["/x", "/web"]), upd(2, &["/web"])],
             "Unsupported: per-bookmark fallback"
         );
     }
 
     #[test]
     fn remove_is_bulk_only_from_every_member() {
-        let pool = Pool::load([bm(1, &["x", "t"]), bm(2, &["t"]), bm(3, &["y"])], []);
+        let pool = Pool::load([bm(1, &["/x", "/t"]), bm(2, &["/t"]), bm(3, &["/y"])], []);
         let c = calls(
             &pool,
             Op::RemoveTag {
                 ids: vec![1, 2],
-                tag: p("t"),
+                tag: p("/t"),
             },
             RD,
         );
         assert_eq!(
             c[1..],
             [Call::DeleteTags {
-                tags: sv(&["t"]),
+                tags: sv(&["/t"]),
                 ids: vec![1, 2]
             }]
         );
@@ -1174,51 +1196,55 @@ mod tests {
             &pool,
             Op::RemoveTag {
                 ids: vec![1],
-                tag: p("t"),
+                tag: p("/t"),
             },
             RD,
         );
-        assert_eq!(c, [upd(1, &["x"])]);
+        assert_eq!(c, [upd(1, &["/x"])]);
     }
 
     #[test]
     fn move_delete_tag_and_bookmarks() {
         let pool = Pool::load(
-            [bm(1, &["a/x", "k"]), bm(2, &["a/x"]), bm(3, &["a//y", "k"])],
+            [
+                bm(1, &["/a/x", "/k"]),
+                bm(2, &["/a/x"]),
+                bm(3, &["/a//y", "/k"]),
+            ],
             [],
         );
         let c = calls(
             &pool,
             Op::MoveTag {
                 ids: vec![1, 2],
-                from: Some(p("a/x")),
-                to: p("b"),
+                from: Some(p("/a/x")),
+                to: p("/b"),
             },
             RD,
         );
-        assert_eq!(c, [Call::Catalog, upd(1, &["b", "k"]), upd(2, &["b"])]);
-        let c = calls(&pool, Op::DeleteTag { tag: p("a") }, RD);
+        assert_eq!(c, [Call::Catalog, upd(1, &["/b", "/k"]), upd(2, &["/b"])]);
+        let c = calls(&pool, Op::DeleteTag { tag: p("/a") }, RD);
         assert_eq!(
             c,
             [Call::DeleteTags {
-                tags: sv(&["a//y", "a/x"]),
+                tags: sv(&["/a//y", "/a/x"]),
                 ids: vec![1, 2, 3]
             }]
         );
-        let c = calls(&pool, Op::DeleteTag { tag: p("a") }, Caps::default());
-        assert_eq!(c, [upd(1, &["k"]), upd(2, &[]), upd(3, &["k"])]);
+        let c = calls(&pool, Op::DeleteTag { tag: p("/a") }, Caps::default());
+        assert_eq!(c, [upd(1, &["/k"]), upd(2, &[]), upd(3, &["/k"])]);
         let c = calls(&pool, Op::DeleteBookmarks { ids: vec![2] }, RD);
-        assert_eq!(c, [Call::Delete { id: 2 }], "a/x keeps bookmark 1");
+        assert_eq!(c, [Call::Delete { id: 2 }], "/a/x keeps bookmark 1");
         let c = calls(&pool, Op::DeleteBookmarks { ids: vec![3] }, RD);
         assert_eq!(
             c,
             [Call::Catalog, Call::Delete { id: 3 }],
-            "a/y empties: its catalog entry"
+            "/a/y empties: its catalog entry"
         );
         let c = calls(
             &pool,
             Op::CreateTag {
-                tag: p("new"),
+                tag: p("/new"),
                 description: None,
             },
             RD,
@@ -1331,18 +1357,22 @@ mod tests {
     /// D83: a merge out of a repeated segment renames onto a string a later call renames.
     #[test]
     fn chained_renames_stay_apart() {
-        let pool = Pool::load([bm(1, &["x/a/b"]), bm(2, &["x/a/a/b"])], []);
+        let pool = Pool::load([bm(1, &["/x/a/b"]), bm(2, &["/x/a/a/b"])], []);
         let merge = Op::Merge {
-            from: p("x/a"),
-            into: p("x"),
+            from: p("/x/a"),
+            into: p("/x"),
         };
         reaches(&pool, &merge, RD).unwrap();
     }
 
     fn small_path() -> impl proptest::strategy::Strategy<Value = TagPath> {
         use proptest::prelude::*;
-        prop::collection::vec(prop::sample::select(vec!["a", "A", "b"]), 1..5)
-            .prop_map(|v| TagPath::new(v).unwrap())
+        prop::collection::vec(prop::sample::select(vec!["a", "A", "b"]), 0..5).prop_map(|v| match v
+            .is_empty()
+        {
+            true => TagPath::plain("a"),
+            false => TagPath::new(v).unwrap(),
+        })
     }
 
     proptest::proptest! {
@@ -1363,6 +1393,8 @@ mod tests {
                 reparent(&from, None),
                 reparent(&from, Some(to.clone())),
                 Op::Rename { tag: from.clone(), name: to.last().into() },
+                Op::RenameKeyword { name: "a".into(), to: to.last().into() },
+                Op::RenameKeyword { name: "b".into(), to: "c".into() },
                 Op::DeleteTag { tag: from.clone() },
                 Op::LinkFolder { tag: from.clone(), parent: Some(to.clone()) },
                 Op::Group { ops: vec![reparent(&from, Some(to.clone())), reparent(&third, Some(to))] },
@@ -1387,11 +1419,11 @@ mod tests {
         let pool = Pool::load(
             (0..10_000).map(|i| {
                 let tags = [
-                    format!("t{}/s{}/u{}", i % 11, i % 9, i % 7),
+                    format!("/t{}/s{}/u{}", i % 11, i % 9, i % 7),
                     if i == 0 {
-                        "all".into()
+                        "/all".into()
                     } else {
-                        format!("t{}/v{}", (i + 1) % 11, i % 97)
+                        format!("/t{}/v{}", (i + 1) % 11, i % 97)
                     },
                 ];
                 bm(i + 1, &[&tags[0], &tags[1]])
@@ -1400,8 +1432,8 @@ mod tests {
         );
         let ops = (0..11)
             .map(|i| Op::Reparent {
-                tag: p(&format!("t{i}")),
-                parent: Some(p("all")),
+                tag: p(&format!("/t{i}")),
+                parent: Some(p("/all")),
             })
             .collect();
         let op = Op::Group { ops };
@@ -1426,8 +1458,8 @@ mod tests {
         assert_eq!(r.bucket(), Bucket::General);
         let r = b
             .request(&Call::RenameTag {
-                from: "a".into(),
-                to: "b".into(),
+                from: "/a".into(),
+                to: "/b".into(),
                 ids: vec![],
             })
             .unwrap()

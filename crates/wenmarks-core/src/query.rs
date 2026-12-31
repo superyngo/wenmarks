@@ -6,12 +6,15 @@
 //!
 //! | Term | Matches |
 //! |---|---|
-//! | `k` | keyword `k` anywhere in a path |
-//! | `a/b`, `a/` | rooted: tagged `a/b` (or `a`) or below |
-//! | `*/x/y` | fragment: `x/y` as consecutive segments anywhere |
+//! | `k` | keyword `k`: a plain tag, or anywhere in a path |
+//! | `/a/b`, `/a` | rooted: tagged there or below |
+//! | `*/x/y` | fragment: `x/y` as consecutive segments anywhere in a path tag |
 //! | `a\|b` | OR inside one term |
 //! | `-t`, `+t` | exclude, explicit include |
 //! | `(untagged)` | the Inbox, exact term only |
+//! | `(unplaced)` | bookmarks without a path tag, exact term only |
+//!
+//! `a/b` without the leading `/` is refused: it is neither a path nor a name.
 //!
 //! The one view (D134) keeps its three groups of keywords in this grammar: `rust wasm|async -待讀`.
 //! The first OR term of plain keywords is the 任一 group, `wasm|` a group of one ([`chips`]).
@@ -20,13 +23,17 @@
 
 use roaring::RoaringBitmap;
 
-use crate::path::{SEP, UNTAGGED, escape_segment, fold, split_esc, unescape};
+use crate::path::{
+    SEP, UNPLACED, UNTAGGED, escape_segment, fold, is_reserved, split_esc, unescape,
+};
 use crate::pool::{NodeId, Pool, ROOT};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum QueryError {
     /// A double quote opened and never closed.
     UnclosedQuote,
+    /// `a/b` without the leading `/`; holds it as written.
+    Unrooted(String),
 }
 
 /// Splits a query into terms; escapes stay in the terms (reference `tokens`).
@@ -97,7 +104,7 @@ enum Term {
 
 /// The keyword an alternative names; `None` for a path, a fragment, `(untagged)` or nothing.
 fn plain(a: &str) -> Option<String> {
-    (!a.is_empty() && a != UNTAGGED && split_esc(a, SEP).len() == 1).then(|| unescape(a))
+    (!a.is_empty() && !is_reserved(a) && split_esc(a, SEP).len() == 1).then(|| unescape(a))
 }
 
 /// Every term with its text as written.
@@ -238,7 +245,7 @@ pub fn set_keyword(q: &str, name: &str, mark: Mark) -> String {
     raws.join(" ")
 }
 
-/// A path as one query term: escapes `|`, `,` and a leading `-`, `+`, `*`, `(`; quotes whitespace.
+/// A keyword as one query term: escapes `|`, `,` and a leading `-`, `+`, `*`, `(`; quotes whitespace.
 pub fn format_term<S: AsRef<str>>(segs: &[S]) -> String {
     let mut t = segs
         .iter()
@@ -268,7 +275,7 @@ fn term_path(t: &str) -> Vec<String> {
         .collect()
 }
 
-/// Every tag whose path matches `segs` after case folding.
+/// Every path tag whose path matches `segs` after case folding.
 pub fn find_all(pool: &Pool, segs: &[String]) -> Vec<NodeId> {
     if segs.is_empty() {
         return Vec::new();
@@ -290,7 +297,7 @@ pub fn find_all(pool: &Pool, segs: &[String]) -> Vec<NodeId> {
     nodes
 }
 
-/// The tags one alternative names: `*/x/y` a fragment, `a/b` or `a/` rooted, else a keyword.
+/// The tags one alternative names: `*/x/y` a fragment, `/a/b` rooted, else a keyword.
 fn nodes(pool: &Pool, t: &str) -> Vec<NodeId> {
     if let Some(rest) = t.strip_prefix("*/") {
         let frag: Vec<String> = term_path(rest).iter().map(|s| fold(s)).collect();
@@ -305,7 +312,8 @@ fn nodes(pool: &Pool, t: &str) -> Vec<NodeId> {
                 hit
             })
         };
-        return pool.key_nodes(k).filter(ends_here).collect();
+        let placed = pool.key_nodes(k).filter(|&n| !pool.is_plain(n));
+        return placed.filter(ends_here).collect();
     }
     if split_esc(t, SEP).len() > 1 {
         return find_all(pool, &term_path(t));
@@ -327,6 +335,9 @@ fn term(pool: &Pool, t: &str) -> RoaringBitmap {
     if t == UNTAGGED {
         return pool.untagged().clone();
     }
+    if t == UNPLACED {
+        return pool.unplaced();
+    }
     if !t.starts_with("*/") && split_esc(t, SEP).len() == 1 {
         // The union over a keyword's tags is kept ready.
         return pool
@@ -344,13 +355,13 @@ fn term(pool: &Pool, t: &str) -> RoaringBitmap {
 }
 
 /// The alternatives of a query that name no tag, as written and each once (`view.saved-query`).
-/// A tag without bookmarks counts as named; `(untagged)` and blank alternatives name none.
+/// A tag without bookmarks counts as named; the reserved names and blank alternatives name none.
 pub fn missing(pool: &Pool, q: &str) -> Vec<String> {
     let mut out = Vec::new();
     for t in tokens(q).unwrap_or_default() {
         for a in split_esc(t.strip_prefix(['-', '+']).unwrap_or(&t), '|') {
             let blank = term_path(a.strip_prefix("*/").unwrap_or(&a)).is_empty();
-            if !blank && a != UNTAGGED && nodes(pool, &a).is_empty() && !out.contains(&a) {
+            if !blank && !is_reserved(&a) && nodes(pool, &a).is_empty() && !out.contains(&a) {
                 out.push(a);
             }
         }
@@ -358,10 +369,21 @@ pub fn missing(pool: &Pool, q: &str) -> Vec<String> {
     out
 }
 
+/// The alternative of a term that has a `/` but does not start with one.
+fn unrooted(t: &str) -> Option<String> {
+    let body = t.strip_prefix(['-', '+']).unwrap_or(t);
+    split_esc(body, '|')
+        .into_iter()
+        .find(|a| !a.starts_with(SEP) && !a.starts_with("*/") && split_esc(a, SEP).len() > 1)
+}
+
 /// Evaluates a query over the live pool. An empty query matches every bookmark.
 pub fn query(pool: &Pool, q: &str) -> Result<RoaringBitmap, QueryError> {
     let mut b = pool.alive().clone();
     for t in tokens(q)? {
+        if let Some(a) = unrooted(&t) {
+            return Err(QueryError::Unrooted(a));
+        }
         if let Some(x) = t.strip_prefix('-') {
             b -= term(pool, x);
         } else {
@@ -389,6 +411,7 @@ pub(crate) mod brute {
 
     enum Alt {
         Untagged,
+        Unplaced,
         Frag(Vec<String>),
         Rooted(Vec<String>),
         Kw(String),
@@ -399,17 +422,19 @@ pub(crate) mod brute {
             let rows = pool
                 .records()
                 .map(|(ix, r)| {
-                    let paths: BTreeSet<Vec<String>> = r
+                    let folded = |p: &TagPath| p.segments().iter().map(|s| fold(s)).collect();
+                    let (placed, plain): (Vec<TagPath>, Vec<TagPath>) = r
                         .tags
                         .iter()
                         .filter_map(|t| TagPath::parse_stored(t))
-                        .map(|p| p.segments().iter().map(|s| fold(s)).collect())
-                        .collect();
+                        .partition(TagPath::placed);
+                    let paths: BTreeSet<Vec<String>> = placed.iter().map(folded).collect();
+                    let plain: Vec<Vec<String>> = plain.iter().map(folded).collect();
                     let prefixes = paths
                         .iter()
                         .flat_map(|p| (1..=p.len()).map(|k| p[..k].to_vec()))
                         .collect();
-                    let kws = paths.iter().flatten().cloned().collect();
+                    let kws = paths.iter().chain(&plain).flatten().cloned().collect();
                     Row {
                         ix,
                         paths: paths.into_iter().collect(),
@@ -429,6 +454,8 @@ pub(crate) mod brute {
             let folded = |v: Vec<String>| v.iter().map(|s| fold(s)).collect();
             if t == UNTAGGED {
                 vec![Alt::Untagged]
+            } else if t == UNPLACED {
+                vec![Alt::Unplaced]
             } else if let Some(rest) = t.strip_prefix("*/") {
                 vec![Alt::Frag(folded(term_path(rest)))]
             } else if split_esc(t, SEP).len() > 1 {
@@ -440,7 +467,8 @@ pub(crate) mod brute {
 
         fn matches(r: &Row, alts: &[Alt]) -> bool {
             alts.iter().any(|a| match a {
-                Alt::Untagged => r.paths.is_empty(),
+                Alt::Untagged => r.paths.is_empty() && r.kws.is_empty(),
+                Alt::Unplaced => r.paths.is_empty(),
                 Alt::Frag(v) => {
                     !v.is_empty()
                         && r.paths
@@ -500,10 +528,10 @@ mod tests {
     fn commas_separate_terms() {
         let pool = Pool::load(
             [
-                bm(1, &["dev/rust"]),
-                bm(2, &["dev/web", "read"]),
-                bm(3, &["a,b"]),
-                bm(4, &["a", "b"]),
+                bm(1, &["/dev/rust"]),
+                bm(2, &["/dev/web", "/read"]),
+                bm(3, &["/a,b"]),
+                bm(4, &["/a", "/b"]),
             ],
             [],
         );
@@ -524,7 +552,7 @@ mod tests {
     fn keyword_marks_and_set_keyword() {
         use Mark::*;
         assert_eq!(
-            marks("Rust -async dev/web +Tools a|b (untagged) */x"),
+            marks("Rust -async /dev/web +Tools a|b (untagged) */x"),
             [
                 ("rust".to_string(), Include),
                 ("async".to_string(), Exclude),
@@ -545,8 +573,8 @@ mod tests {
         assert_eq!(set_keyword("RUST -async", "rust", None), "-async");
         assert_eq!(set_keyword("rust -async", "Async", Include), "rust Async");
         assert_eq!(
-            set_keyword("rust, dev/web", "web", Include),
-            "rust dev/web web"
+            set_keyword("rust, /dev/web", "web", Include),
+            "rust /dev/web web"
         );
         // Other terms keep their text, quotes and escapes included.
         assert_eq!(
@@ -556,7 +584,7 @@ mod tests {
         assert_eq!(set_keyword("", "my tag", Include), "\"my tag\"");
         assert_eq!(set_keyword("\"open", "x", Include), "\"open");
         // The rewritten query selects what the marks say.
-        let pool = Pool::load([bm(1, &["dev/rust"]), bm(2, &["dev/rust/async"])], []);
+        let pool = Pool::load([bm(1, &["/dev/rust"]), bm(2, &["/dev/rust/async"])], []);
         let q = set_keyword(&set_keyword("", "rust", Include), "async", Exclude);
         assert_eq!(ids(&pool, &q), BTreeSet::from([1]));
     }
@@ -565,27 +593,27 @@ mod tests {
     #[test]
     fn known_cases() {
         let rows: [&[&str]; 8] = [
-            &["a/b/c"],
-            &["a/d"],
-            &["b/a/d"],
+            &["/a/b/c"],
+            &["/a/d"],
+            &["/b/a/d"],
             &[],
-            &["x/Tools"],
-            &["dev/tools"],
-            &["a/b/c", "a/b/e"],
-            &["m/I\\/O"],
+            &["/x/Tools"],
+            &["/dev/tools"],
+            &["/a/b/c", "/a/b/e"],
+            &["/m/I\\/O"],
         ];
         let pool = Pool::load(rows.iter().enumerate().map(|(i, t)| bm(i as i64, t)), []);
         let s = |v: &[i64]| v.iter().copied().collect::<BTreeSet<_>>();
         assert_eq!(ids(&pool, "a"), s(&[0, 1, 2, 6]), "keyword anywhere");
-        assert_eq!(ids(&pool, "a/"), s(&[0, 1, 6]), "rooted single segment");
+        assert_eq!(ids(&pool, "/a"), s(&[0, 1, 6]), "rooted single segment");
         assert_eq!(ids(&pool, "/"), s(&[]));
         assert_eq!(ids(&pool, "//"), s(&[]));
         assert_eq!(
-            ids(&pool, "a/b"),
+            ids(&pool, "/a/b"),
             s(&[0, 6]),
             "rooted path implies ancestors"
         );
-        assert_eq!(ids(&pool, "A/B"), s(&[0, 6]), "any case");
+        assert_eq!(ids(&pool, "/A/B"), s(&[0, 6]), "any case");
         assert_eq!(ids(&pool, "*/a/d"), s(&[1, 2]), "fragment");
         assert_eq!(ids(&pool, "tools"), s(&[4, 5]), "case fold");
         assert_eq!(ids(&pool, "tools -dev"), s(&[4]), "exclusion");
@@ -598,7 +626,7 @@ mod tests {
             "the reserved class is not a keyword"
         );
         assert_eq!(ids(&pool, "I\\/O"), s(&[7]), "escaped delimiter");
-        assert_eq!(ids(&pool, "m/I\\/O"), s(&[7]));
+        assert_eq!(ids(&pool, "/m/I\\/O"), s(&[7]));
         assert_eq!(
             ids(&pool, ""),
             s(&[0, 1, 2, 3, 4, 5, 6, 7]),
@@ -610,21 +638,24 @@ mod tests {
     #[test]
     fn missing_names_each_alternative_without_a_tag() {
         let entry = (
-            crate::path::TagPath::parse("life/travel").unwrap(),
+            crate::path::TagPath::parse("/life/travel").unwrap(),
             Default::default(),
         );
-        let pool = Pool::load(vec![bm(1, &["dev/rust"]), bm(2, &["Read later"])], [entry]);
+        let pool = Pool::load(
+            vec![bm(1, &["/dev/rust"]), bm(2, &["/Read later"])],
+            [entry],
+        );
         for (q, want) in [
             ("", &[][..]),
-            ("rust -RUST +dev/rust dev/ */dev/rust \"read later\"", &[]),
+            ("rust -RUST +/dev/rust /dev */dev/rust \"read later\"", &[]),
             // An empty tag is there.
-            ("travel life/travel */travel", &[]),
+            ("travel /life/travel */travel", &[]),
             ("(untagged) -(untagged)|dev a| / */", &["a"]),
             ("dev -crab", &["crab"]),
             ("crab|rust|gone", &["crab", "gone"]),
             (
-                "rust/ dev/crab */rust/dev",
-                &["rust/", "dev/crab", "*/rust/dev"],
+                "/rust /dev/crab */rust/dev",
+                &["/rust", "/dev/crab", "*/rust/dev"],
             ),
             ("crab -crab \"to do\"", &["crab", "to do"]),
             ("\"open", &[]),
@@ -634,18 +665,47 @@ mod tests {
     }
 
     #[test]
+    fn two_kinds_of_tag() {
+        let pool = Pool::load(
+            [
+                bm(1, &["rust", "/dev/x"]),
+                bm(2, &["/dev/rust"]),
+                bm(3, &["rust"]),
+                bm(4, &[]),
+            ],
+            [],
+        );
+        assert_eq!(ids(&pool, "rust"), [1, 2, 3].into());
+        assert_eq!(
+            ids(&pool, "*/rust"),
+            [2].into(),
+            "a fragment is of path tags"
+        );
+        assert_eq!(ids(&pool, "/rust"), [].into());
+        assert_eq!(ids(&pool, "(unplaced)"), [3, 4].into());
+        assert_eq!(ids(&pool, "(unplaced) -(untagged)"), [3].into());
+        for (q, odd) in [
+            ("dev/rust", "dev/rust"),
+            ("-dev/", "dev/"),
+            ("x|dev/y", "dev/y"),
+        ] {
+            assert_eq!(query(&pool, q), Err(QueryError::Unrooted(odd.into())));
+        }
+    }
+
+    #[test]
     fn quoting_and_unicode() {
         let pool = Pool::load(
             [
-                bm(1, &["read later/Straße"]),
-                bm(2, &["-x", "a|b"]),
-                bm(3, &["*"]),
+                bm(1, &["/read later/Straße"]),
+                bm(2, &["/-x", "/a|b"]),
+                bm(3, &["/*"]),
             ],
             [],
         );
         assert_eq!(ids(&pool, "\"read later\""), [1].into());
         assert_eq!(
-            ids(&pool, "\"READ LATER/strasse\""),
+            ids(&pool, "\"/READ LATER/strasse\""),
             [1].into(),
             "full folding in a rooted term"
         );
@@ -678,7 +738,7 @@ mod tests {
         assert_eq!(set_keyword("a x| b", "x", None), "a b");
         // The second OR term and one with a path are kept as they are.
         assert_eq!(set_keyword("a|b c|d", "c", None), "a|b c|d");
-        assert_eq!(set_keyword("a/b|c", "c", Any), "a/b|c c|");
+        assert_eq!(set_keyword("/a/b|c", "c", Any), "/a/b|c c|");
     }
 
     #[test]
@@ -707,23 +767,23 @@ mod tests {
         assert_eq!(got("wasm|"), want(&[("wasm", Any, true)]));
         // What the three groups cannot say stays one chip with the term as written.
         assert_eq!(
-            got("a|b c|d a/b -\"x y/z\" */x/y (untagged) -a|b a/b|c |"),
+            got("a|b c|d /a/b -\"/x y/z\" */x/y (untagged) -a|b /a/b|c |"),
             want(&[
                 ("a", Any, true),
                 ("b", Any, true),
                 ("c|d", Include, false),
-                ("a/b", Include, false),
-                ("-\"x y/z\"", Exclude, false),
+                ("/a/b", Include, false),
+                ("-\"/x y/z\"", Exclude, false),
                 ("*/x/y", Include, false),
                 ("(untagged)", Include, false),
                 ("-a|b", Exclude, false),
-                ("a/b|c", Include, false),
+                ("/a/b|c", Include, false),
                 ("|", Include, false),
             ])
         );
         assert!(got("\"open").is_empty() && got("  ").is_empty());
-        assert_eq!(drop_term("rust a/b -c|d a/b", "a/b"), "rust -c|d");
-        assert_eq!(drop_term("rust -\"x y/z\"", "-\"x y/z\""), "rust");
+        assert_eq!(drop_term("rust /a/b -c|d /a/b", "/a/b"), "rust -c|d");
+        assert_eq!(drop_term("rust -\"/x y/z\"", "-\"/x y/z\""), "rust");
         assert_eq!(drop_term("\"open", "x"), "\"open");
     }
 
@@ -758,7 +818,13 @@ mod tests {
                         .iter()
                         .map(|s| if neg { s.to_uppercase() } else { s.clone() })
                         .collect();
-                    format_term(&segs)
+                    match (p.placed(), format_term(&segs)) {
+                        (false, t) => t,
+                        (true, t) => match t.strip_prefix('"') {
+                            Some(t) => format!("\"/{t}"),
+                            None => format!("/{t}"),
+                        },
+                    }
                 }
                 3 if !deep.is_empty() => {
                     let p = pool.path(deep[i % deep.len()]);
@@ -769,6 +835,7 @@ mod tests {
                     format_term(&[vocab[i % vocab.len()]]),
                     format_term(&[vocab[(i / 3) % vocab.len()]])
                 ),
+                _ if i % 2 == 0 => UNPLACED.to_string(),
                 _ => UNTAGGED.to_string(),
             };
             terms.push(if neg && !terms.is_empty() {

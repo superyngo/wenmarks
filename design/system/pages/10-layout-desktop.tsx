@@ -24,12 +24,12 @@ export default function LayoutDesktop(): Markup {
   return (
     <Page
       title="版面 · 桌面"
-      subtitle="桌面版 Firefox，1280×800。三欄版面（2026-12-17 選定）：Tag tree 選在 開發/rust，清單只列標在 開發/rust 本身的書籤（view.leaf-placement）。"
+      subtitle="桌面版 Firefox，1280×800。三欄版面（2026-12-17 選定）：Tag tree 選在 /開發/rust，清單只列標在 /開發/rust 本身的書籤（view.leaf-placement）。"
     >
       <Section title="三欄" description="側欄＋書籤清單＋右側詳細面板；選一列就能直接編輯。">
         <Row columns={1}>
           <Figure
-            title="Tag tree · 開發/rust"
+            title="Tag tree · /開發/rust"
             caption="選取即顯示、即編輯，收件匣分類時不必開關對話框。代價：清單變窄，tag 可能要截斷。"
           >
             <DesktopShell

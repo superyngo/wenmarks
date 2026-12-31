@@ -5,7 +5,7 @@
 // carry `data-act` for main.ts. Change the design page first, then this file.
 import type { Child, Markup } from "@app/jsx/jsx-runtime";
 import { Icon, type IconName } from "./icon.tsx";
-import { type Group, GROUP_LOOK, type KeywordLevel, keywordText, tagSegments } from "./parts.tsx";
+import { type Group, GROUP_LOOK, type KeywordLevel, keywordText, TagName } from "./parts.tsx";
 import { num, PHONE, S } from "../strings.ts";
 import type { Chip, Mark } from "../types.ts";
 
@@ -78,12 +78,7 @@ export function PhoneCount(props: { value: number }): Markup {
 export function PhoneChip(props: { path: string }): Markup {
   return (
     <span class="inline-flex h-7 shrink-0 items-center gap-0.5 rounded-chip bg-accent-soft px-2 text-phone-caption text-accent-on-soft">
-      {tagSegments(props.path).map((segment, index) => (
-        <>
-          {index > 0 ? <span class="text-dim">/</span> : ""}
-          <span>{segment}</span>
-        </>
-      ))}
+      <TagName path={props.path} slash="text-dim" />
     </span>
   );
 }
@@ -127,6 +122,8 @@ export function PhonePlainRow(
     selected?: boolean;
     mark?: Mark;
     level?: KeywordLevel;
+    /// A plain tag whose name is in the tree too.
+    both?: boolean;
     act: string;
     arg: string;
   },
@@ -156,6 +153,7 @@ export function PhonePlainRow(
         {exclude ? "−" : <Icon name={props.icon} size="size-5" />}
       </span>
       <span class={`min-w-0 flex-1 truncate ${text}`}>{props.name}</span>
+      {props.both ? <span class="text-dim"><Icon name="tree" size="size-4" /></span> : ""}
       {exclude ? "" : <PhoneCount value={props.count} />}
     </div>
   );
@@ -545,12 +543,7 @@ export function PhoneTagsField(
       <div class="flex flex-wrap items-center gap-1.5">
         {props.tags.map((tag) => (
           <span class="inline-flex h-8 items-center gap-1 rounded-chip bg-accent-soft pl-2 text-phone-caption text-accent-on-soft">
-            {tagSegments(tag).map((segment, index) => (
-              <>
-                {index > 0 ? <span class="text-dim">/</span> : ""}
-                <span>{segment}</span>
-              </>
-            ))}
+            <TagName path={tag} slash="text-dim" />
             {props.readOnly ? <span class="w-1" /> : (
               <button type="button" class="flex size-8 items-center justify-center" data-act={props.remove} data-arg={tag} aria-label="×">
                 <Icon name="close" size="size-3.5" />

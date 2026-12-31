@@ -19,9 +19,9 @@ import {
   SearchBar,
   Suggestions,
 } from "../components/filter.tsx";
-import { type ChipMode, type Filter, type FilterChip, oneView, type TextMode } from "../sample.ts";
+import { type ChipMode, type Filter, type FilterChip, oneView, segments, type TextMode } from "../sample.ts";
 
-const OPEN = ["開發", "開發/rust"];
+const OPEN = ["/開發", "/開發/rust"];
 const HINTS: [string, string][] = [["↑↓", "瀏覽"], ["Enter", "開啟"], ["E", "編輯"], ["/", "搜尋"], ["Esc", "返回"]];
 const chip = (mode: ChipMode, name: string): FilterChip => ({ mode, name });
 
@@ -39,32 +39,34 @@ const MANY = [
 
 /// The whole app for one filter: every number and row comes from it.
 function OneView(
-  props: { filter: Filter; subtree?: boolean },
+  props: { filter: Filter; subtree?: boolean; nowhere?: boolean },
 ): Markup {
   const { filter } = props;
   const view = oneView(filter, OPEN);
-  const listed = props.subtree ? view.subtree : view.direct;
+  const listed = props.subtree || props.nowhere ? view.subtree : view.direct;
   return (
     <DesktopShell
       query={<SearchBar text={filter.text} mode={filter.textMode} chips={filter.chips} />}
-      sidebar={<FilterSidebar view={view} place={filter.place} />}
+      sidebar={<FilterSidebar view={view} place={filter.place} nowhere={props.nowhere} />}
       panels={{ side: true, detail: false }}
       hints={HINTS}
     >
       <ListHeader
-        path={filter.place ? ["root", ...filter.place.split("/")] : []}
-        count={filter.place || props.subtree ? listed.length : undefined}
+        path={filter.place ? ["root", ...segments(filter.place)] : []}
+        count={filter.place || props.subtree || props.nowhere ? listed.length : undefined}
         trailing={
           <>
             {view.filtered ? <Button label="儲存查詢…" tone="secondary" /> : ""}
-            <Segmented options={["只列這層", "含子 tag"]} active={props.subtree ? 1 : 0} />
+            {props.nowhere ? "" : <Segmented options={["只列這層", "含子 tag"]} active={props.subtree ? 1 : 0} />}
           </>
         }
       />
-      {view.filtered && !props.subtree && view.subtree.length > listed.length
+      {view.filtered && !props.subtree && !props.nowhere && view.subtree.length > listed.length
         ? <BelowLine count={view.subtree.length} />
         : ""}
-      {props.subtree ? "" : view.folders.map((node) => <FolderRow name={node.name} count={node.count} />)}
+      {props.subtree || props.nowhere
+        ? ""
+        : view.folders.map((node) => <FolderRow name={node.name} count={node.count} />)}
       {view.subtree.length === 0
         ? (
           <EmptyState icon="search" title="沒有符合的書籤" action={<Button label="清除篩選" tone="secondary" />}>
@@ -120,18 +122,26 @@ export default function DesktopOneView(): Markup {
       >
         <Row columns={1}>
           <Figure
-            title="root（預設）"
-            caption="沒有選節點就停在 root：只列首層 folder，沒有 breadcrumbs。root 的數字是全部書籤，包括沒有 tag 的。"
+            title="沒有選位置（預設，D146）"
+            caption="列出全部書籤；樹上沒有一列被選取，沒有 breadcrumbs，也沒有「只列這層／含子 tag」。再點一次選取的列，就回到這裡。關鍵字的第一段是 tag；名稱也在樹裡的，右邊有樹的圖示。書籤上的 path tag 以 / 開頭。"
+          >
+            <OneView filter={{}} nowhere />
+          </Figure>
+        </Row>
+        <Row columns={1}>
+          <Figure
+            title="root"
+            caption="點 root：只列首層 folder，沒有 breadcrumbs。root 的數字是全部書籤，包括沒有 tag 的。"
           >
             <OneView filter={{}} />
           </Figure>
         </Row>
         <Row columns={1}>
           <Figure
-            title="選了 開發/rust"
-            caption="選了節點才出現 breadcrumbs。點 root（樹上或 breadcrumbs 的）取消選取。關鍵字的數字變成 開發/rust 底下的數量，0 的變淡，位置不動。"
+            title="選了 /開發/rust"
+            caption="選了節點才出現 breadcrumbs。再點一次選取的列取消選取。關鍵字的數字變成 /開發/rust 底下的數量，0 的變淡，位置不動。"
           >
-            <OneView filter={{ place: "開發/rust" }} />
+            <OneView filter={{ place: "/開發/rust" }} />
           </Figure>
         </Row>
       </Section>
@@ -267,9 +277,9 @@ export default function DesktopOneView(): Markup {
         <Row columns={1}>
           <Figure
             title="開發 ＋ rust ＋「設計」"
-            caption="書籤都在 開發/rust，所以這一層只有 folder rust。樹的數字算進關鍵字和文字，但不受選了哪個節點影響，所以還是看得到別處有沒有。"
+            caption="書籤都在 /開發/rust，所以這一層只有 folder rust。樹的數字算進關鍵字和文字，但不受選了哪個節點影響，所以還是看得到別處有沒有。"
           >
-            <OneView filter={{ place: "開發", chips: [chip("must", "rust")], text: "設計" }} />
+            <OneView filter={{ place: "/開發", chips: [chip("must", "rust")], text: "設計" }} />
           </Figure>
         </Row>
         <Row columns={1}>
@@ -277,7 +287,7 @@ export default function DesktopOneView(): Markup {
             title="生活 ＋ rust：沒有結果"
             caption="選到的節點留在樹上，數字是 0。「清除篩選」清掉搜尋列，位置留著。"
           >
-            <OneView filter={{ place: "生活", chips: [chip("must", "rust")] }} />
+            <OneView filter={{ place: "/生活", chips: [chip("must", "rust")] }} />
           </Figure>
         </Row>
       </Section>

@@ -46,14 +46,14 @@ browserTest("the keyword sheet heads level 1 with only its number (D145)", { pho
 
 browserTest("drills into a tag, lists what is under it, and goes back", BOTH, async (p) => {
   await p.ready();
-  await p.click('[data-act=drill][data-arg="工作"]');
-  await p.see('[data-act=drill][data-arg="工作/會議"]');
+  await p.click('[data-act=drill][data-arg="/工作"]');
+  await p.see('[data-act=drill][data-arg="/工作/會議"]');
   expect(await p.has("[data-row]")).toBe(false);
   await p.click("[data-act=subtree][data-arg=on]");
   await p.until(() => document.querySelectorAll("[data-row]").length === 4);
   await p.click("[data-act=subtree][data-arg=off]");
   await p.click("[data-act=back]");
-  await p.see('[data-act=drill][data-arg="閱讀"]');
+  await p.see('[data-act=drill][data-arg="/閱讀"]');
 });
 
 browserTest("the edit sheet saves a title and closes", BOTH, async (p) => {
@@ -96,10 +96,10 @@ browserTest("four tabs; the filters stay from level to level, and wait while ano
   await pick(p, "rust");
   expect(await p.filters()).toBe('rust ""');
   // The tags are counted inside the result, one that keeps nothing goes.
-  await p.gone(level("工作"));
-  await p.shows(level("開發"), "16");
-  await p.click(level("開發"));
-  await p.click(level("開發/rust"));
+  await p.gone(level("/工作"));
+  await p.shows(level("/開發"), "16");
+  await p.click(level("/開發"));
+  await p.click(level("/開發/rust"));
   await p.fill("#query", "範例書籤 1");
   await p.idle();
   expect(await p.filters()).toBe('rust "範例書籤 1"');
@@ -122,9 +122,9 @@ browserTest("four tabs; the filters stay from level to level, and wait while ano
   expect(await p.filters()).toBe('rust "範例書籤 1"');
   // One level up, then the top level by the tab itself.
   await p.click("[data-act=back]");
-  await p.see(level("開發/rust"));
+  await p.see(level("/開發/rust"));
   await p.click(tab("tree"));
-  await p.see(level("開發"));
+  await p.see(level("/開發"));
   expect(await p.filters()).toBe('rust "範例書籤 1"');
 });
 
@@ -205,11 +205,11 @@ browserTest("the text search offers keywords, and 模糊 / 精確 shows only bes
 
 browserTest("no result clears the filters and keeps the place (D134)", BOTH, async (p) => {
   await p.ready();
-  await p.click(level("工作"));
+  await p.click(level("/工作"));
   await pick(p, "rust");
   await p.shows("#p-body", "工作 裡沒有書籤符合");
   await p.click("#p-body [data-act=clear_filters]");
-  await p.see(level("工作/會議"));
+  await p.see(level("/工作/會議"));
   await p.shows("#p-nav", "工作");
   expect(await p.filters()).toBe('""');
 });
@@ -229,16 +229,16 @@ browserTest("the pivot opens from a chip and leads back to root with the filters
   await p.click("[data-act=back]");
   await p.shows("#p-nav", "彙整 rust");
   await p.click("[data-act=back]");
-  await p.see(level("開發"));
+  await p.see(level("/開發"));
   expect(await p.filters()).toBe('rust ""');
 });
 
 browserTest("health's 檢視 opens 書籤 with its own query, not the filters put aside (D134)", BOTH, async (p) => {
   await p.ready();
-  await p.elsewhere(1001, { tags: ["工作/rust"] });
+  await p.elsewhere(1001, { tags: ["/工作/rust"] });
   await p.load();
   await p.ready();
-  await p.click(level("開發"));
+  await p.click(level("/開發"));
   await p.fill("#query", "範例");
   await p.click(tab("health"));
   await p.see("[data-act=finding]");
@@ -248,24 +248,24 @@ browserTest("health's 檢視 opens 書籤 with its own query, not the filters pu
   });
   await p.click(`[data-act=finding][data-arg="${at}"]`);
   await p.click("[data-act=offer]");
-  await p.see(level("工作"));
+  await p.see(level("/工作"));
   await p.shows("#p-nav", "書籤");
   expect(await p.filters()).toContain("rust");
   expect(await p.value("#query")).toBe("");
 });
 
 /// The catalog as another device writes it.
-const SAVED_ELSEWHERE = `{"version":1,"tags":{},"queries":{"odd":{"v":2},"old":"rust -gone 開發/rust","place":{"in":"開發","q":"rust","text":"範例"},"text":{"text":"範例"}}}`;
+const SAVED_ELSEWHERE = `{"version":1,"tags":{},"queries":{"odd":{"v":2},"old":"rust -gone 開發/rust","place":{"in":"/開發","q":"rust","text":"範例"},"text":{"text":"範例"}}}`;
 
 browserTest("the phone saves and opens saved queries, an older one too (D115, D134)", BOTH, async (p) => {
   await p.ready();
-  await p.click(level("開發"));
+  await p.click(level("/開發"));
   await pick(p, "rust");
   await p.fill("#query", "範例");
   await saveAs(p, "mine");
   await p.until(() => window.fakeRaindrop.items().some((i) => i.link.endsWith("/tag-catalog")));
   const note = await p.eval(() => window.fakeRaindrop.items().find((i) => i.link.endsWith("/tag-catalog")).note);
-  expect(JSON.parse(note).queries.mine).toEqual({ q: "rust", in: "開發", text: "範例" });
+  expect(JSON.parse(note).queries.mine).toEqual({ q: "rust", in: "/開發", text: "範例" });
   const catalog = await p.eval(() => window.fakeRaindrop.items().find((i) => i.link.endsWith("/tag-catalog"))._id);
   await p.elsewhere(catalog, { note: SAVED_ELSEWHERE });
   await p.load();
@@ -276,14 +276,14 @@ browserTest("the phone saves and opens saved queries, an older one too (D115, D1
 
   await p.click(saved("place"));
   await p.shows("#p-nav", "開發");
-  await p.see(level("開發/rust"));
+  await p.see(level("/開發/rust"));
   expect(await p.filters()).toBe('rust "範例"');
 
   // One without a place opens at root, in the switch's own setting.
   await p.click(tab("tree"));
   await p.click(saved("text"));
   await p.shows("#p-body", `含子 tag 共 ${count} 個書籤`);
-  await p.see(level("開發"));
+  await p.see(level("/開發"));
   expect(await p.filters()).toBe('"範例"');
 
   // The terms the groups cannot say have only their ×.
@@ -297,7 +297,7 @@ browserTest("the phone saves and opens saved queries, an older one too (D115, D1
 
 browserTest("the place and the filters go with the layout, both ways (D134)", { phone: true }, async (p) => {
   await p.ready();
-  await p.click(level("開發"));
+  await p.click(level("/開發"));
   await pick(p, "rust");
   await p.fill("#query", "範例");
   await p.idle();
@@ -315,6 +315,16 @@ browserTest("the place and the filters go with the layout, both ways (D134)", { 
   expect(await p.filters()).toBe('rust "範例"');
   await p.resize(390, 844);
   await p.click(tab("tree"));
-  await p.see(level("開發"));
+  await p.see(level("/開發"));
   expect(await p.filters()).toBe('rust "範例"');
+});
+
+browserTest("the phone starts at root, and its tree tab comes back there (D146)", BOTH, async (p) => {
+  await p.ready();
+  await p.see(level("/開發"));
+  await p.see(list(true));
+  await p.click(level("/開發"));
+  await p.see(level("/開發/rust"));
+  await p.click(tab("tree"));
+  await p.see(level("/工作"));
 });

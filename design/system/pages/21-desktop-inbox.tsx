@@ -31,11 +31,12 @@ export default function DesktopInbox(): Markup {
                   <TagPicker
                     target="為 2 個書籤加 tag"
                     selected={[]}
-                    typed="閱讀/待"
+                    typed="/閱讀/待"
                     options={[
-                      { path: "閱讀/待讀", count: 29, highlighted: true },
-                      { path: "閱讀/待讀/論文", count: 3 },
-                      { path: "閱讀/待", create: true },
+                      { path: "/閱讀/待讀", count: 29, highlighted: true },
+                      { path: "/閱讀/待讀/論文", count: 3 },
+                      { path: "/閱讀/待", create: true },
+                      { path: "閱讀\\/待", create: true },
                     ]}
                   />
                 </div>
@@ -61,7 +62,7 @@ export default function DesktopInbox(): Markup {
               sidebar={<Sidebar active="inbox" />}
               detail={<DetailPanel bookmark={INBOX[2]} url="https://icook.tw/recipes/123456" />}
               hints={[["↑↓", "瀏覽"], ["Space", "勾選"], ["T", "加 tag"], ["E", "編輯"], ["Del", "刪除"]]}
-              layer={<Toast>2 個書籤加上「閱讀/待讀」，已離開收件匣</Toast>}
+              layer={<Toast>2 個書籤加上「/閱讀/待讀」，已離開收件匣</Toast>}
             >
               <ListHeader path={["收件匣"]} count={35} />
               {INBOX.slice(2).map((bookmark, index) => (

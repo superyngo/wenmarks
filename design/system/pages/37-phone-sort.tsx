@@ -9,9 +9,18 @@ import { PhoneTagRow } from "../components/tree.tsx";
 import { PhoneBookmarkRow } from "../components/bookmark.tsx";
 import { type Sort, SortButton, SORTS } from "../components/button.tsx";
 import { Menu } from "../components/menu.tsx";
-import { AT_RUST, BOOKMARKS, BY_TITLE, INBOX, PIVOT_BOOKMARKS, PIVOT_ROWS, RUST_CHILDREN } from "../sample.ts";
+import {
+  AT_RUST,
+  BOOKMARKS,
+  BY_TITLE,
+  INBOX,
+  PIVOT_BOOKMARKS,
+  PIVOT_ROWS,
+  RUST_CHILDREN,
+  segments,
+} from "../sample.ts";
 
-const HAS_RUST = BOOKMARKS.filter((bookmark) => bookmark.tags.some((tag) => tag.split("/").includes("rust")));
+const HAS_RUST = BOOKMARKS.filter((bookmark) => bookmark.tags.some((tag) => segments(tag).includes("rust")));
 
 /// The sort menu hangs from its button at the right edge; `top` is a Tailwind class.
 function SortMenu(props: { sort: Sort; top: string }): Markup {

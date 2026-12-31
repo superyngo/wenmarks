@@ -26,6 +26,8 @@ pub type NodeId = u32;
 pub type Ix = u32;
 
 pub const ROOT: NodeId = 0;
+/// The hidden top of the plain tags, beside [`ROOT`], so the tree below `ROOT` holds path tags only.
+pub const PLAIN: NodeId = 1;
 const DETACHED: NodeId = NodeId::MAX;
 
 #[derive(Clone, Debug)]
@@ -70,17 +72,18 @@ impl Default for Pool {
     fn default() -> Self {
         let mut names = Interner::default();
         let root_seg = names.intern("");
+        let top = Node {
+            parent: DETACHED,
+            seg: root_seg,
+            children: FxHashMap::default(),
+            direct: RoaringBitmap::new(),
+            sub: RoaringBitmap::new(),
+            entry: None,
+        };
         Pool {
             queries: Default::default(),
             names,
-            nodes: vec![Node {
-                parent: DETACHED,
-                seg: root_seg,
-                children: FxHashMap::default(),
-                direct: RoaringBitmap::new(),
-                sub: RoaringBitmap::new(),
-                entry: None,
-            }],
+            nodes: vec![top.clone(), top],
             free_nodes: Vec::new(),
             by_key: FxHashMap::default(),
             kw: FxHashMap::default(),
@@ -93,6 +96,14 @@ impl Default for Pool {
             metas: BTreeMap::new(),
         }
     }
+}
+
+fn is_top(n: NodeId) -> bool {
+    n == ROOT || n == PLAIN
+}
+
+fn top_of(path: &TagPath) -> NodeId {
+    if path.placed() { ROOT } else { PLAIN }
 }
 
 impl Pool {
@@ -204,7 +215,7 @@ impl Pool {
                 let node = &mut self.nodes[a as usize];
                 node.sub.remove(ix);
                 let (parent, seg) = (node.parent, node.seg);
-                if a != ROOT {
+                if !is_top(a) {
                     let k = self.names.key(seg);
                     if let Some(b) = self.kw.get_mut(&k) {
                         b.remove(ix);
@@ -226,7 +237,7 @@ impl Pool {
                 let node = &mut self.nodes[a as usize];
                 node.sub.insert(ix);
                 let (parent, seg) = (node.parent, node.seg);
-                if a != ROOT {
+                if !is_top(a) {
                     let k = self.names.key(seg);
                     self.kw.entry(k).or_default().insert(ix);
                 }
@@ -286,7 +297,7 @@ impl Pool {
     // ------------------------------------------------------------------ trie
 
     fn ensure(&mut self, path: &TagPath) -> NodeId {
-        let mut n = ROOT;
+        let mut n = top_of(path);
         for s in path.segments() {
             let seg = self.names.intern(s);
             n = match self.nodes[n as usize].children.get(&seg) {
@@ -323,7 +334,7 @@ impl Pool {
 
     /// Detaches `n` and then each ancestor while it has no member, no child and no entry.
     fn prune(&mut self, mut n: NodeId) {
-        while n != ROOT && n != DETACHED {
+        while !is_top(n) && n != DETACHED {
             let node = &self.nodes[n as usize];
             if node.parent == DETACHED
                 || !node.direct.is_empty()
@@ -352,7 +363,7 @@ impl Pool {
 
     /// The tag at exactly this path (operations resolve exact spellings).
     pub fn find(&self, path: &TagPath) -> Option<NodeId> {
-        let mut n = ROOT;
+        let mut n = top_of(path);
         for s in path.segments() {
             let seg = self.names.get(s)?;
             n = *self.nodes[n as usize].children.get(&seg)?;
@@ -361,8 +372,11 @@ impl Pool {
     }
 
     pub fn path(&self, mut n: NodeId) -> TagPath {
+        if self.is_plain(n) {
+            return TagPath::plain(self.segment(n));
+        }
         let mut segs = Vec::new();
-        while n != ROOT && n != DETACHED {
+        while !is_top(n) && n != DETACHED {
             let node = &self.nodes[n as usize];
             segs.push(self.names.seg(node.seg).to_string());
             n = node.parent;
@@ -375,12 +389,22 @@ impl Pool {
         self.names.seg(self.nodes[n as usize].seg)
     }
 
+    /// The tag above, [`ROOT`] for a first segment; none for a plain tag.
     pub fn parent(&self, n: NodeId) -> Option<NodeId> {
         let p = self.nodes[n as usize].parent;
-        (p != DETACHED).then_some(p)
+        (p != DETACHED && p != PLAIN).then_some(p)
     }
 
+    /// Whether it is a plain tag, outside the tree.
+    pub fn is_plain(&self, n: NodeId) -> bool {
+        self.nodes[n as usize].parent == PLAIN
+    }
+
+    /// 1 for a first segment, 0 for a plain tag.
     pub fn depth(&self, mut n: NodeId) -> usize {
+        if self.is_plain(n) {
+            return 0;
+        }
         let mut d = 0;
         while n != ROOT {
             d += 1;
@@ -407,9 +431,9 @@ impl Pool {
         &self.nodes[n as usize].sub
     }
 
-    /// Every live tag below the root, parents before children.
+    /// Every live tag of both kinds, parents before children.
     pub fn live_nodes(&self) -> impl Iterator<Item = NodeId> + '_ {
-        let mut stack: Vec<NodeId> = self.children(ROOT).collect();
+        let mut stack: Vec<NodeId> = self.children(ROOT).chain(self.children(PLAIN)).collect();
         std::iter::from_fn(move || {
             let n = stack.pop()?;
             stack.extend(self.children(n));
@@ -464,6 +488,11 @@ impl Pool {
     /// The Inbox: live bookmarks with no tag (`pool.untagged-inbox`).
     pub fn untagged(&self) -> &RoaringBitmap {
         &self.untagged
+    }
+
+    /// Bookmarks at no place: without a path tag, the untagged ones included (`pool.unplaced`).
+    pub fn unplaced(&self) -> RoaringBitmap {
+        &self.alive - self.sub(ROOT)
     }
 
     pub fn len(&self) -> usize {
@@ -637,12 +666,17 @@ impl Pool {
             }
             sub.insert(n, s);
         }
-        let mut root = RoaringBitmap::new();
-        for c in self.children(ROOT) {
-            root |= &sub[&c];
+        for top in [ROOT, PLAIN] {
+            let mut all = RoaringBitmap::new();
+            for c in self.children(top) {
+                all |= &sub[&c];
+            }
+            if self.nodes[top as usize].sub != all {
+                return Err("root subtree set".into());
+            }
         }
-        if self.nodes[ROOT as usize].sub != root {
-            return Err("root subtree set".into());
+        if self.children(PLAIN).any(|n| self.has_children(n)) {
+            return Err("a plain tag with children".into());
         }
         // Keywords: same keys, same sets, same carrying tags.
         let have_kw: BTreeMap<String, RoaringBitmap> = self
@@ -710,60 +744,60 @@ pub(crate) mod tests {
     fn load_and_counts() {
         let pool = Pool::load(
             [
-                bm(1, &["a/b/c"]),
-                bm(2, &["a/d"]),
-                bm(3, &["a/b/c", "a/b/e"]),
+                bm(1, &["/a/b/c"]),
+                bm(2, &["/a/d"]),
+                bm(3, &["/a/b/c", "/a/b/e"]),
                 bm(4, &[]),
-                bm(5, &["dev", "dev/web"]),
+                bm(5, &["/dev", "/dev/web"]),
             ],
-            [(p("plan/later"), TagEntry::default())],
+            [(p("/plan/later"), TagEntry::default())],
         );
         pool.verify().unwrap();
-        let ab = pool.find(&p("a/b")).unwrap();
+        let ab = pool.find(&p("/a/b")).unwrap();
         assert_eq!(
             pool.sub(ab).len(),
             2,
-            "distinct count: 3 counts once under a/b"
+            "distinct count: 3 counts once under /a/b"
         );
         assert!(pool.direct(ab).is_empty());
         assert_eq!(ids(&pool, pool.untagged()), [4].into());
-        let dev = pool.find(&p("dev")).unwrap();
+        let dev = pool.find(&p("/dev")).unwrap();
         assert_eq!(
             ids(&pool, pool.direct(dev)),
             [5].into(),
             "prefix tag kept as stored"
         );
-        let later = pool.find(&p("plan/later")).unwrap();
+        let later = pool.find(&p("/plan/later")).unwrap();
         assert!(
             pool.sub(later).is_empty(),
             "empty tag lives through its entry"
         );
-        assert_eq!(pool.find(&p("A/b")), None, "find is exact");
+        assert_eq!(pool.find(&p("/A/b")), None, "find is exact");
     }
 
     #[test]
     fn upsert_remove_prune() {
-        let mut pool = Pool::load([bm(1, &["a/b"]), bm(2, &["a/c"])], []);
-        pool.upsert(bm(1, &["x"]));
+        let mut pool = Pool::load([bm(1, &["/a/b"]), bm(2, &["/a/c"])], []);
+        pool.upsert(bm(1, &["/x"]));
         pool.verify().unwrap();
         assert_eq!(
-            pool.find(&p("a/b")),
+            pool.find(&p("/a/b")),
             None,
             "a tag emptied elsewhere disappears"
         );
-        assert!(pool.find(&p("a")).is_some());
+        assert!(pool.find(&p("/a")).is_some());
         pool.remove(2);
         pool.verify().unwrap();
-        assert_eq!(pool.find(&p("a")), None);
+        assert_eq!(pool.find(&p("/a")), None);
         assert_eq!(pool.upsert(bm(3, &[])), Some(1), "freed index reused");
         pool.upsert(bm(1, &[]));
         pool.verify().unwrap();
         assert_eq!(pool.untagged().len(), 2);
-        pool.set_entry(&p("k/l"), Some(TagEntry::default()));
-        pool.set_entry(&p("k/l"), None);
+        pool.set_entry(&p("/k/l"), Some(TagEntry::default()));
+        pool.set_entry(&p("/k/l"), None);
         pool.verify().unwrap();
         assert_eq!(pool.node_count(), 0);
-        pool.upsert(bm(9, &["k"]));
+        pool.upsert(bm(9, &["/k"]));
         pool.verify().unwrap();
     }
 
@@ -771,13 +805,13 @@ pub(crate) mod tests {
     fn stored_strings_map_leniently() {
         let pool = Pool::load(
             [
-                bm(1, &["a//b", "a/b", "(untagged)"]),
+                bm(1, &["/a//b", "/a/b", "(untagged)"]),
                 bm(2, &["(untagged)"]),
             ],
             [],
         );
         pool.verify().unwrap();
-        let ab = pool.find(&p("a/b")).unwrap();
+        let ab = pool.find(&p("/a/b")).unwrap();
         assert_eq!(pool.tags_of(pool.ix_of(1).unwrap()), [ab]);
         assert_eq!(ids(&pool, pool.untagged()), [2].into());
         assert_eq!(pool.get(1).unwrap().tags.len(), 3, "stored strings kept");
@@ -814,7 +848,10 @@ pub(crate) mod tests {
                         for _ in 0..next(4) {
                             segs.push(vocab[next(vocab.len())].to_string());
                         }
-                        segs.join("/")
+                        match next(4) {
+                            0 => segs[segs.len() - 1].clone(),
+                            _ => format!("/{}", segs.join("/")),
+                        }
                     })
                     .collect();
                 let t: Vec<&str> = tags.iter().map(String::as_str).collect();
@@ -837,7 +874,10 @@ pub(crate) mod tests {
     ];
 
     fn tag() -> impl Strategy<Value = String> {
-        prop::collection::vec(prop::sample::select(VOCAB), 1..4).prop_map(|v| v.join("/"))
+        prop::collection::vec(prop::sample::select(VOCAB), 1..4).prop_flat_map(|v| {
+            let (plain, path) = (v[0].to_string(), format!("/{}", v.join("/")));
+            prop::sample::select(vec![path.clone(), path, plain])
+        })
     }
 
     fn records() -> impl Strategy<Value = Vec<Vec<String>>> {

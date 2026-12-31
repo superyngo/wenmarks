@@ -41,7 +41,7 @@ export default function DesktopErrors(): Markup {
               sidebar={<Sidebar active="inbox" />}
               detail={<DetailPanel selection={40} />}
               hints={[["Space", "選取"], ["T", "加 tag"], ["Esc", "取消選取"]]}
-              layer={<Toast>加 tag 閱讀/書：18 / 40</Toast>}
+              layer={<Toast>加 tag /閱讀/書：18 / 40</Toast>}
             >
               <ListHeader path={["收件匣"]} count={37} />
               {INBOX.map((bookmark) => <BookmarkRow bookmark={bookmark} checkbox state="checked" />)}
@@ -71,7 +71,7 @@ export default function DesktopErrors(): Markup {
                 }
               >
                 <span>「CSS grid 版面指南」不確定有沒有寫入：連不上 api.raindrop.io。</span>
-                <span>前 18 個已經加上 閱讀/書，剩下 22 個還沒確認。</span>
+                <span>前 18 個已經加上 /閱讀/書，剩下 22 個還沒確認。</span>
                 <CallNote>Raindrop 呼叫約 22 次</CallNote>
               </Dialog>
             </DialogStage>

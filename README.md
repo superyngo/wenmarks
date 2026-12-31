@@ -1,6 +1,6 @@
 # wenmarks
 
-A personal bookmark manager on top of your Raindrop.io account. It shows path tags (`dev/web`) as a
+A personal bookmark manager on top of your Raindrop.io account. It shows path tags (`/dev/web`) as a
 tree and as a flat list, works on desktop and iPhone, and keeps a local copy so browsing stays fast.
 It is written for its owner's use; the interface opens in the browser's language (繁體中文, 简体中文,
 English, 日本語).

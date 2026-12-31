@@ -15,4 +15,4 @@ beyond the 10 most recent are in [BACKLOG-done.md](BACKLOG-done.md).
 | [2026-12-29-single-view.md](2026-12-29-single-view.md) | BACKLOG D134 | Done 2026-12-29; the phone (step 7) in its own plan |
 | [2026-12-29-phone-one-view.md](2026-12-29-phone-one-view.md) | BACKLOG D134, D136 | Done 2026-12-29 |
 | [2026-12-29-toggle-all-branches.md](2026-12-29-toggle-all-branches.md) | BACKLOG D144, D145 | Done 2026-12-30 |
-| [2026-12-31-plain-and-path-tags.md](2026-12-31-plain-and-path-tags.md) | BACKLOG D146 | In progress: approved 2026-12-31; step 2 waits for the owner's word on the one-word tags and the run |
+| [2026-12-31-plain-and-path-tags.md](2026-12-31-plain-and-path-tags.md) | BACKLOG D146 | Done 2026-12-31 |

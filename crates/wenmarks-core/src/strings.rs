@@ -737,6 +737,33 @@ pub fn catalog_lost_body() -> [String; 2] {
 
 // ------------------------------------------------------------------ operations
 
+/// The dialog of a keyword renamed everywhere (`op.rename-keyword`).
+pub fn rename_keyword_title(name: &str, to: &str) -> String {
+    pick!(
+        format!("把所有「{name}」重新命名為「{to}」？"),
+        format!("把所有「{name}」重命名为「{to}」？"),
+        format!("Rename every “{name}” to “{to}”?"),
+        format!("すべての「{name}」を「{to}」に変更しますか？"),
+    )
+}
+
+pub fn rename_keyword_counts(tags: usize, bookmarks: usize) -> String {
+    pick!(
+        format!("上面 {tags} 個 tag，連同它們的子 tag，共 {bookmarks} 個書籤。"),
+        format!("上面 {tags} 个 tag，连同它们的子 tag，共 {bookmarks} 个书签。"),
+        format!(
+            "The {} above, with their child tags, on {}.",
+            en_tags(tags),
+            en_bm(bookmarks)
+        ),
+        format!("上のタグ {tags} 件とその子タグ、ブックマーク {bookmarks} 件。"),
+    )
+}
+
+pub fn rename_all() -> &'static str {
+    pick!("全部重新命名", "全部重命名", "Rename all", "すべて変更")
+}
+
 /// The verb of an operation, as in "加 tag 停在第 19 個".
 pub fn verb(op: &Op) -> &'static str {
     match op {
@@ -748,6 +775,12 @@ pub fn verb(op: &Op) -> &'static str {
         Op::CreateTag { .. } => pick!("新增 tag", "新建 tag", "New tag", "タグ作成"),
         Op::Describe { .. } => pick!("tag 描述", "tag 描述", "Tag description", "タグの説明"),
         Op::Rename { .. } => pick!("重新命名", "重命名", "Rename", "名前変更"),
+        Op::RenameKeyword { .. } => pick!(
+            "全部重新命名",
+            "全部重命名",
+            "Rename everywhere",
+            "すべて名前変更"
+        ),
         Op::Reparent { .. } => pick!("移動 tag", "移动 tag", "Move tag", "タグ移動"),
         Op::LinkFolder { .. } => pick!("連結 tag", "链接 tag", "Link tag", "タグをリンク"),
         Op::Merge { .. } => pick!("合併 tag", "合并 tag", "Merge tags", "タグ統合"),
@@ -990,6 +1023,7 @@ pub fn label(op: &Op) -> String {
             crate::ops::link_target(tag, parent.as_ref()).format()
         ),
         Op::SaveQuery { name, .. } | Op::DeleteQuery { name } => format!("{v} {name}"),
+        Op::RenameKeyword { name, .. } => format!("{v} {name}"),
         Op::RenameQuery { from, .. } => format!("{v} {from}"),
         Op::CleanupEmpty
         | Op::DeleteBookmarks { .. }
@@ -1142,6 +1176,15 @@ pub fn done(op: &Op, edit: &Edit) -> String {
                 format!("「{t}」已重命名为「{name}」"),
                 format!("Renamed “{t}” to “{name}”"),
                 format!("「{t}」の名前を「{name}」に変更しました"),
+            )
+        }
+        Op::RenameKeyword { name, to } => {
+            let to = to.trim();
+            pick!(
+                format!("所有「{name}」已重新命名為「{to}」，{n} 個書籤"),
+                format!("所有「{name}」已重命名为「{to}」，{n} 个书签"),
+                format!("Renamed every “{name}” to “{to}”, {}", en_bm(n)),
+                format!("すべての「{name}」を「{to}」に変更しました（{n} 件）"),
             )
         }
         Op::Reparent { tag, parent } => {
@@ -1334,11 +1377,25 @@ pub fn refusal(r: &Refusal) -> String {
                 "バックスラッシュは \\/（スラッシュ）か \\\\（バックスラッシュ）としてのみ書けます。",
             )
             .into(),
+            PathErrorKind::Reserved if segment.contains("unplaced") => pick!(
+                "「(unplaced)」是保留的名稱：沒有 path tag 的書籤。",
+                "「(unplaced)」是保留的名称：没有 path tag 的书签。",
+                "“(unplaced)” is reserved: the bookmarks without a path tag.",
+                "「(unplaced)」は予約された名前です：パスタグのないブックマーク。",
+            )
+            .into(),
             PathErrorKind::Reserved => pick!(
                 "「(untagged)」是收件匣保留的名稱。",
                 "「(untagged)」是收件箱保留的名称。",
                 "“(untagged)” is reserved for the Inbox.",
                 "「(untagged)」は受信箱用に予約された名前です。",
+            )
+            .into(),
+            PathErrorKind::Unrooted => pick!(
+                "path tag 要以 / 開頭；名稱裡的斜線寫成 \\/。",
+                "path tag 要以 / 开头；名称里的斜杠写成 \\/。",
+                "A path tag starts with /; a slash inside a name is written \\/.",
+                "パスタグは / で始めます。名前の中のスラッシュは \\/ と書きます。",
             )
             .into(),
             PathErrorKind::Control => {
@@ -1461,6 +1518,18 @@ pub fn refusal(r: &Refusal) -> String {
                 did_you_mean.join("、")
             ),
         ),
+        Refusal::NoPlace { tag } => pick!(
+            format!("{tag} 不是 path tag，在 Tag tree 裡沒有位置。"),
+            format!("{tag} 不是 path tag，在 Tag tree 里没有位置。"),
+            format!("{tag} is not a path tag; it has no place in the tag tree."),
+            format!("{tag} はパスタグではなく、タグツリーに場所がありません。"),
+        ),
+        Refusal::OtherKind { from, into } => pick!(
+            format!("{from} 和 {into} 一個是 tag、一個是 path tag，不能合併。"),
+            format!("{from} 和 {into} 一个是 tag、一个是 path tag，不能合并。"),
+            format!("Can't merge {from} and {into}: one is a path tag, the other is not."),
+            format!("{from} と {into} は統合できません。片方だけがパスタグです。"),
+        ),
         Refusal::IntoItself { from, into } => pick!(
             format!("不能把 {from} 放進它自己或它的子 tag {into}。"),
             format!("不能把 {from} 放进它自己或它的子 tag {into}。"),
@@ -1575,6 +1644,12 @@ pub fn query_error(e: &QueryError) -> String {
             "引用符が閉じていません。",
         )
         .into(),
+        QueryError::Unrooted(t) => pick!(
+            format!("「{t}」要寫成 /{t}，才是 Tag tree 裡的位置。"),
+            format!("「{t}」要写成 /{t}，才是 Tag tree 里的位置。"),
+            format!("Write /{t} for a place in the tag tree."),
+            format!("タグツリーの場所は /{t} と書きます。"),
+        ),
     }
 }
 
@@ -1651,6 +1726,27 @@ pub fn check(c: Check, max_depth: usize) -> String {
             "名称不合规",
             "Invalid names",
             "規則に合わない名前"
+        )
+        .into(),
+        Check::PlainOnly => pick!(
+            "沒有 path tag",
+            "没有 path tag",
+            "No path tag",
+            "パスタグなし"
+        )
+        .into(),
+        Check::BothKinds => pick!(
+            "同名的 tag 和 path tag",
+            "同名的 tag 和 path tag",
+            "Both a tag and a path tag",
+            "タグとパスタグの両方にある名前",
+        )
+        .into(),
+        Check::Unrooted => pick!(
+            "開頭少了 /",
+            "开头少了 /",
+            "Missing the leading /",
+            "先頭の / がない"
         )
         .into(),
     }
@@ -1769,9 +1865,9 @@ mod tests {
         assert_eq!(thousands(10_000), "10,000");
         assert_eq!(thousands(999), "999");
         assert_eq!(status_rate_limited(12), "Raindrop 限流 · 12 秒後繼續");
-        let tag = crate::path::TagPath::parse("閱讀/書").unwrap();
+        let tag = crate::path::TagPath::parse("/閱讀/書").unwrap();
         let add = Op::AddTag { ids: vec![], tag };
-        assert_eq!(progress(&add, 18, 40), "加 tag 閱讀/書：18 / 40");
+        assert_eq!(progress(&add, 18, 40), "加 tag /閱讀/書：18 / 40");
         assert_eq!(failed_title(&add, 19), "加 tag 停在第 19 個");
         let mv = Op::MoveTag {
             ids: vec![],
@@ -1784,13 +1880,13 @@ mod tests {
             "Raindrop 呼叫 36 次（書籤 34＋tag 目錄 2），約 20 秒"
         );
         let del = Op::DeleteTag {
-            tag: crate::path::TagPath::parse("開發/rust").unwrap(),
+            tag: crate::path::TagPath::parse("/開發/rust").unwrap(),
         };
         assert_eq!(
             calls_note(&del, 3, 2, 5, false),
             "Raindrop 呼叫 3 次：刪除 tag 1 次＋tag 目錄 2 次"
         );
-        assert_eq!(delete_tag_title("開發/rust"), "刪除 tag 開發/rust？");
+        assert_eq!(delete_tag_title("/開發/rust"), "刪除 tag /開發/rust？");
         assert_eq!(
             delete_tag_counts(128, 9),
             "128 個書籤會移除這些 tag；其中 9 個沒有其他 tag，會回到收件匣。"
@@ -1816,24 +1912,24 @@ mod tests {
 
     #[test]
     fn counts_name_the_action_in_every_language() {
-        let tag = crate::path::TagPath::parse("閱讀/書").unwrap();
+        let tag = crate::path::TagPath::parse("/閱讀/書").unwrap();
         let add = Op::AddTag { ids: vec![], tag };
         let want = [
             (
                 Lang::ZhHant,
-                "前 18 個已經加上 閱讀/書，剩下 22 個還沒確認。",
+                "前 18 個已經加上 /閱讀/書，剩下 22 個還沒確認。",
             ),
             (
                 Lang::ZhHans,
-                "前 18 个已经加上 閱讀/書，剩下 22 个还没确认。",
+                "前 18 个已经加上 /閱讀/書，剩下 22 个还没确认。",
             ),
             (
                 Lang::En,
-                "The first 18 got 閱讀/書; the other 22 are not confirmed yet.",
+                "The first 18 got /閱讀/書; the other 22 are not confirmed yet.",
             ),
             (
                 Lang::Ja,
-                "最初の 18 件は閱讀/書 を追加済み、残り 22 件はまだ確認できていません。",
+                "最初の 18 件は/閱讀/書 を追加済み、残り 22 件はまだ確認できていません。",
             ),
         ];
         for (l, text) in want {

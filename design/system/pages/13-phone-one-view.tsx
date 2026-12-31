@@ -18,7 +18,7 @@ import {
   PhoneListLine,
   PhoneSuggestions,
 } from "../components/phone-filter.tsx";
-import { type ChipMode, type Filter, type FilterChip, oneView } from "../sample.ts";
+import { type ChipMode, type Filter, type FilterChip, oneView, segments } from "../sample.ts";
 
 const chip = (mode: ChipMode, name: string): FilterChip => ({ mode, name });
 const ADD = <Icon name="plus" size="size-6" />;
@@ -32,7 +32,7 @@ function Screen(
   const view = oneView(filter, []);
   const { place } = filter;
   const listed = props.subtree ? view.subtree : view.direct;
-  const names = place?.split("/") ?? [];
+  const names = place ? segments(place) : [];
   const nav = (
     <PhoneNavBar
       title={names.at(-1) ?? "書籤"}
@@ -126,13 +126,13 @@ export default function PhoneOneView(): Markup {
             <Screen filter={{}} saved />
           </Figure>
           <Figure
-            title="開發/rust"
+            title="/開發/rust"
             caption="子 tag 在前，接著是直接標在這層的書籤。「只列這層／含子 tag」移到清單上方，每一層都在同一個位置。"
           >
-            <Screen filter={{ place: "開發/rust" }} />
+            <Screen filter={{ place: "/開發/rust" }} />
           </Figure>
           <Figure title="含子 tag" caption="列出整棵子樹；↳ 後面是它在哪個子 tag。">
-            <Screen filter={{ place: "開發/rust" }} subtree />
+            <Screen filter={{ place: "/開發/rust" }} subtree />
           </Figure>
         </Row>
       </Section>
@@ -227,10 +227,10 @@ export default function PhoneOneView(): Markup {
             title="開發 ＋ rust ＋「設計」"
             caption="往下一層、回上一層，條件都留著。換到收件匣時條件先收起來，回到書籤才恢復。"
           >
-            <Screen filter={{ place: "開發", chips: [chip("must", "rust")], text: "設計" }} subtree />
+            <Screen filter={{ place: "/開發", chips: [chip("must", "rust")], text: "設計" }} subtree />
           </Figure>
           <Figure title="沒有結果" caption="「清除篩選」清掉關鍵字和文字，位置留著。">
-            <Screen filter={{ place: "生活", chips: [chip("must", "rust")] }} />
+            <Screen filter={{ place: "/生活", chips: [chip("must", "rust")] }} />
           </Figure>
         </Row>
       </Section>

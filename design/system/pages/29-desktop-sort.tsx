@@ -18,6 +18,7 @@ import {
   RUST_CHILDREN,
   RUST_TREE,
   SAVED,
+  segments,
 } from "../sample.ts";
 
 const CURSOR = BOOKMARKS[4];
@@ -38,7 +39,7 @@ function SortMenu(props: { sort: Sort; hover?: Sort }): Markup {
   );
 }
 
-const hasRust = (bookmark: Bookmark) => bookmark.tags.some((tag) => tag.split("/").includes("rust"));
+const hasRust = (bookmark: Bookmark) => bookmark.tags.some((tag) => segments(tag).includes("rust"));
 
 /// The one view at root with a keyword on; the cursor stays on the same bookmark in each order.
 function Keywords(props: { sort: Sort; list: Bookmark[]; sortState?: ControlState; layer?: Child }): Markup {

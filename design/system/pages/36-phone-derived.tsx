@@ -116,7 +116,7 @@ function Pivot(props: { leaf?: boolean }): Markup {
   );
 }
 
-const EMPTY = ["生活/旅行", "工作/舊專案", "工作/舊專案/草稿"];
+const EMPTY = ["/生活/旅行", "/工作/舊專案", "/工作/舊專案/草稿"];
 
 function EmptyScreen(props: { children?: Child }): Markup {
   return (
@@ -125,7 +125,7 @@ function EmptyScreen(props: { children?: Child }): Markup {
         <div class="flex flex-1 flex-col gap-4 p-4 text-phone-body">
           <span>這個 tag 和它底下都沒有書籤。</span>
           <div class="flex flex-wrap items-center gap-1">
-            <TagChip path="生活/旅行" size="phone" />
+            <TagChip path="/生活/旅行" size="phone" />
           </div>
           <span class="flex-1" />
           <Button label={`清除全部空 tag（${EMPTY.length}）…`} tone="secondary" size="phone" />

@@ -6,7 +6,8 @@
 - docs: D146 opened: follow `taganize-design` 4.0.0, plain tags and path tags
 - docs: D146 has a plan, waiting for the owner: both kinds of tag, the account converted by a script first, a second click that clears the place, and rename everywhere
 - docs: Raindrop's bulk rename keeps a leading `/`, checked on one throwaway bookmark
-- feat: `scripts/slash-tags.py` puts `/` before every stored path tag; not run on the account yet (D146)
+- feat: `scripts/slash-tags.py` puts `/` before every stored path tag; run on the account the same day (D146)
+- feat: plain tags and path tags, `taganize-design` 4.0.0 (D146, ADR 0009). A path tag starts with `/` and has a place in the tree; a plain tag has none, comes first among the keywords, and its chip filters. With no place selected every bookmark is listed, and a second click on the selected row clears the place. 全部重新命名… changes a keyword in every tag, as one undo step. Health lists bookmarks with plain tags only, names of both kinds and tags stored without the leading `/`. Version 0.4.0
 
 ### 2026-12-30
 - docs: update to repo-guides 5.13.0 (instructions v10: the pins name the pace the owner may set, `conduct.pace`; no new MUST; new SHOULD `docs.working-preferences`, `conduct.pace`)

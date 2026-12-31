@@ -5,10 +5,10 @@ import { Figure, Page, Row, Section } from "../components/page.tsx";
 import { SearchBar } from "../components/filter.tsx";
 import { DesktopShell, DetailPanel, ListHeader, Sidebar, ViewTools } from "../components/shell.tsx";
 import { BookmarkRow } from "../components/bookmark.tsx";
-import { BOOKMARKS, FILTERED_TREE, RUST_TREE } from "../sample.ts";
+import { BOOKMARKS, FILTERED_TREE, RUST_TREE, segments } from "../sample.ts";
 
-const HAS_RUST = BOOKMARKS.filter((bookmark) => bookmark.tags.some((tag) => tag.split("/").includes("rust")));
-const RUST_NOT_ASYNC = HAS_RUST.filter((bookmark) => !bookmark.tags.some((tag) => tag.split("/").includes("async")));
+const HAS_RUST = BOOKMARKS.filter((bookmark) => bookmark.tags.some((tag) => segments(tag).includes("rust")));
+const RUST_NOT_ASYNC = HAS_RUST.filter((bookmark) => !bookmark.tags.some((tag) => segments(tag).includes("async")));
 const HINTS: [string, string][] = [["↑↓", "瀏覽"], ["Enter", "開啟"], ["E", "編輯"], ["/", "搜尋"], [
   "Esc",
   "清除篩選",

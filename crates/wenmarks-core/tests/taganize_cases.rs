@@ -1,5 +1,5 @@
 //! The `taganize-design` reference's hand-written cases (`check_known` in
-//! `~/.omp/agent/skills/taganize-design/scripts/taganize.py`, skill 1.1.1), replayed against
+//! `~/.omp/agent/skills/taganize-design/scripts/taganize.py`, skill 4.0.0), replayed against
 //! wenmarks-core. Resource `i` of the reference is bookmark id `i` here.
 //!
 //! Kept: queries, distinct counts, move / copy / remove, the Inbox, refusals, the case-variant
@@ -73,25 +73,25 @@ fn run(pool: &mut Pool, op: Op) -> Result<(), Refusal> {
 #[test]
 fn check_known() {
     let mut p0 = pool(&[
-        &["a/b/c"],
-        &["a/d"],
-        &["b/a/d"],
+        &["/a/b/c"],
+        &["/a/d"],
+        &["/b/a/d"],
         &[],
-        &["x/Tools"],
-        &["dev/tools"],
-        &["a/b/c", "a/b/e"],
-        &["m/I\\/O"],
+        &["/x/Tools"],
+        &["/dev/tools"],
+        &["/a/b/c", "/a/b/e"],
+        &["/m/I\\/O"],
     ]);
     let pl = &mut p0;
     assert_eq!(ids(pl, "a"), set(&[0, 1, 2, 6]), "keyword anywhere");
-    assert_eq!(ids(pl, "a/"), set(&[0, 1, 6]), "rooted single segment");
+    assert_eq!(ids(pl, "/a"), set(&[0, 1, 6]), "rooted single segment");
     assert!(ids(pl, "/").is_empty() && ids(pl, "//").is_empty());
     assert_eq!(
-        ids(pl, "a/b"),
+        ids(pl, "/a/b"),
         set(&[0, 6]),
         "rooted path implies ancestors"
     );
-    assert_eq!(ids(pl, "A/B"), set(&[0, 6]), "any case");
+    assert_eq!(ids(pl, "/A/B"), set(&[0, 6]), "any case");
     assert_eq!(ids(pl, "*/a/d"), set(&[1, 2]), "fragment");
     assert_eq!(ids(pl, "tools"), set(&[4, 5]), "case fold");
     assert_eq!(ids(pl, "tools -dev"), set(&[4]), "exclusion");
@@ -103,8 +103,8 @@ fn check_known() {
         "the reserved class is not a keyword"
     );
     assert_eq!(ids(pl, "I\\/O"), set(&[7]), "escaped delimiter");
-    assert_eq!(ids(pl, "m/I\\/O"), set(&[7]));
-    let ab = pl.find(&p("a/b")).unwrap();
+    assert_eq!(ids(pl, "/m/I\\/O"), set(&[7]));
+    let ab = pl.find(&p("/a/b")).unwrap();
     assert_eq!(
         pl.sub(ab).len(),
         2,
@@ -114,36 +114,36 @@ fn check_known() {
     assert_eq!(piv.rows[0].count, 4, "pivot merges every `a`");
     let parents: BTreeSet<Option<&str>> =
         piv.contexts.iter().map(|c| c.parent.as_deref()).collect();
-    assert_eq!(parents, [None, Some("b")].into());
+    assert_eq!(parents, [None, Some("/b")].into());
 
     run(
         pl,
         Op::MoveTag {
             ids: vec![1],
-            from: Some(p("a/d")),
-            to: p("a/b/f"),
+            from: Some(p("/a/d")),
+            to: p("/a/b/f"),
         },
     )
     .unwrap();
-    assert_eq!(ids(pl, "a/b"), set(&[0, 1, 6]), "move replaces one tag");
-    assert!(!ids(pl, "a/d").contains(&1));
+    assert_eq!(ids(pl, "/a/b"), set(&[0, 1, 6]), "move replaces one tag");
+    assert!(!ids(pl, "/a/d").contains(&1));
     run(
         pl,
         Op::AddTag {
             ids: vec![1],
-            tag: p("z"),
+            tag: p("/z"),
         },
     )
     .unwrap();
     assert!(
-        ids(pl, "z").contains(&1) && ids(pl, "a/b/f").contains(&1),
+        ids(pl, "z").contains(&1) && ids(pl, "/a/b/f").contains(&1),
         "copy adds a tag"
     );
     run(
         pl,
         Op::RemoveTag {
             ids: vec![1],
-            tag: p("z"),
+            tag: p("/z"),
         },
     )
     .unwrap();
@@ -151,7 +151,7 @@ fn check_known() {
         pl,
         Op::RemoveTag {
             ids: vec![1],
-            tag: p("a/b/f"),
+            tag: p("/a/b/f"),
         },
     )
     .unwrap();
@@ -165,7 +165,7 @@ fn check_known() {
         Op::MoveTag {
             ids: vec![3],
             from: None,
-            to: p("q"),
+            to: p("/q"),
         },
     )
     .unwrap();
@@ -184,8 +184,8 @@ fn check_known() {
         pl,
         Op::MoveTag {
             ids: vec![3],
-            from: Some(p("nope")),
-            to: p("r"),
+            from: Some(p("/nope")),
+            to: p("/r"),
         },
     );
     assert!(matches!(r, Err(Refusal::NotTagged { .. })));
@@ -197,7 +197,7 @@ fn check_known() {
         pl,
         Op::RemoveTag {
             ids: vec![4],
-            tag: p("x/tools"),
+            tag: p("/x/tools"),
         },
     )
     .unwrap_err();
@@ -209,23 +209,23 @@ fn check_known() {
     run(
         pl,
         Op::Rename {
-            tag: p("a/b"),
+            tag: p("/a/b"),
             name: "B".into(),
         },
     )
     .unwrap();
-    assert_eq!(ids(pl, "a/B"), set(&[0, 6]), "rename moves the subtree");
-    assert!(pl.find(&p("a/b")).is_none());
+    assert_eq!(ids(pl, "/a/B"), set(&[0, 6]), "rename moves the subtree");
+    assert!(pl.find(&p("/a/b")).is_none());
     run(
         pl,
         Op::Reparent {
-            tag: p("b/a"),
+            tag: p("/b/a"),
             parent: None,
         },
     )
     .unwrap();
-    assert_eq!(ids(pl, "a/d"), set(&[2]), "move folder merges same name");
-    assert!(pl.find(&p("b/a")).is_none());
+    assert_eq!(ids(pl, "/a/d"), set(&[2]), "move folder merges same name");
+    assert!(pl.find(&p("/b/a")).is_none());
     run(pl, Op::DeleteBookmarks { ids: vec![2] }).unwrap();
     assert!(
         !ids(pl, "a").contains(&2) && !ids(pl, "(untagged)").contains(&2),
@@ -233,16 +233,16 @@ fn check_known() {
     );
     for bad in [
         Op::Reparent {
-            tag: p("a"),
-            parent: Some(p("a/B")),
+            tag: p("/a"),
+            parent: Some(p("/a/B")),
         },
         Op::Merge {
-            from: p("a"),
-            into: p("a"),
+            from: p("/a"),
+            into: p("/a"),
         },
         Op::Merge {
-            from: p("a"),
-            into: p("a/B"),
+            from: p("/a"),
+            into: p("/a/B"),
         },
     ] {
         assert!(
@@ -252,22 +252,22 @@ fn check_known() {
     }
 
     // Moving a folder up onto its ancestor's name (x/x to the top level, where x exists).
-    let mut q = pool(&[&["x/x/x"], &["x/x/x/y"], &["x"]]);
+    let mut q = pool(&[&["/x/x/x"], &["/x/x/x/y"], &["/x"]]);
     run(
         &mut q,
         Op::Reparent {
-            tag: p("x/x"),
+            tag: p("/x/x"),
             parent: None,
         },
     )
     .unwrap();
-    assert_eq!(ids(&q, "x/x"), set(&[0, 1]), "merge into ancestor");
-    assert!(q.find(&p("x/x/x")).is_none());
+    assert_eq!(ids(&q, "/x/x"), set(&[0, 1]), "merge into ancestor");
+    assert!(q.find(&p("/x/x/x")).is_none());
 
     // Delete tag (reference pool `r`, without the copy_folder step).
-    let mut r = pool(&[&["a/b", "k"], &["a/b/c"], &["a/x"], &["k/b/z"]]);
-    run(&mut r, Op::DeleteTag { tag: p("a") }).unwrap();
-    assert!(r.find(&p("a")).is_none());
+    let mut r = pool(&[&["/a/b", "/k"], &["/a/b/c"], &["/a/x"], &["/k/b/z"]]);
+    run(&mut r, Op::DeleteTag { tag: p("/a") }).unwrap();
+    assert!(r.find(&p("/a")).is_none());
     assert_eq!(
         ids(&r, "(untagged)"),
         set(&[1, 2]),
@@ -281,13 +281,13 @@ fn check_known() {
 fn health_by_hand() {
     // Reference pool `h`; bookmark 6 starts untagged and then gets `z`.
     let h = pool(&[
-        &["topic/dev/Rust"],
-        &["topic/dev/rust"],
-        &["type/note", "source/web"],
-        &["type/notes", "source/web"],
-        &["topic/status/old", "status/draft"],
-        &["status/draft", "a/b/c/d"],
-        &["z"],
+        &["/topic/dev/Rust"],
+        &["/topic/dev/rust"],
+        &["/type/note", "/source/web"],
+        &["/type/notes", "/source/web"],
+        &["/topic/status/old", "/status/draft"],
+        &["/status/draft", "/a/b/c/d"],
+        &["/z"],
     ]);
     let r = health(&h, 3);
     let of = |c: Check| -> BTreeSet<String> {
@@ -307,31 +307,31 @@ fn health_by_hand() {
     let reuse = r.findings.iter().find(|f| f.check == Check::KeywordReuse);
     assert_eq!(
         reuse.map(|f| f.tags.clone()),
-        Some(vec!["status".to_string(), "topic/status".to_string()])
+        Some(vec!["/status".to_string(), "/topic/status".to_string()])
     );
     assert_eq!(
         of(Check::IdenticalMembers),
-        s(&["source/web = type"]),
+        s(&["/source/web = /type"]),
         "one node per chain"
     );
     let single = [
-        "topic/dev/Rust",
-        "topic/dev/rust",
-        "type/note",
-        "type/notes",
-        "topic/status/old",
-        "a/b/c/d",
-        "z",
+        "/topic/dev/Rust",
+        "/topic/dev/rust",
+        "/type/note",
+        "/type/notes",
+        "/topic/status/old",
+        "/a/b/c/d",
+        "/z",
     ];
     assert_eq!(of(Check::SingleMember), s(&single));
-    assert_eq!(of(Check::OverDeep), s(&["a/b/c/d"]));
+    assert_eq!(of(Check::OverDeep), s(&["/a/b/c/d"]));
     assert!(of(Check::EmptyTag).is_empty());
     assert_eq!(r.numbers.untagged, 0);
     assert_eq!(r.numbers.facet_roots, 6);
     // Beyond the reference: the case-only pair is also its own finding (spec §4).
     assert_eq!(
         of(Check::CaseVariant),
-        s(&["topic/dev/Rust ~ topic/dev/rust"])
+        s(&["/topic/dev/Rust ~ /topic/dev/rust"])
     );
     assert!(of(Check::PrefixTag).is_empty() && of(Check::DuplicateUrl).is_empty());
 }
@@ -339,11 +339,11 @@ fn health_by_hand() {
 #[test]
 fn pivot_by_hand() {
     let h = pool(&[
-        &["Rust/wasm"],
-        &["dev/rust/Wasm", "read/rust"],
-        &["rust/rust/deep"],
-        &["dev/rust"],
-        &["web"],
+        &["/Rust/wasm"],
+        &["/dev/rust/Wasm", "/read/rust"],
+        &["/rust/rust/deep"],
+        &["/dev/rust"],
+        &["/web"],
     ]);
     let none = BTreeSet::new();
     let ids =

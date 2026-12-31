@@ -48,11 +48,11 @@ export default function PhoneInboxEdit(): Markup {
                 <TagPicker
                   target="2 個書籤加上"
                   selected={[]}
-                  typed="閱讀/待"
+                  typed="/閱讀/待"
                   options={[
-                    { path: "閱讀/待讀", count: 29, highlighted: true },
-                    { path: "閱讀/待讀/論文", count: 3 },
-                    { path: "閱讀/待", create: true },
+                    { path: "/閱讀/待讀", count: 29, highlighted: true },
+                    { path: "/閱讀/待讀/論文", count: 3 },
+                    { path: "/閱讀/待", create: true },
                   ]}
                   size="phone"
                 />
@@ -64,7 +64,7 @@ export default function PhoneInboxEdit(): Markup {
               <PhoneScreen nav={<PhoneNavBar title="收件匣" trailing={<InboxActions />} large />} tabs={1} inbox={35}>
                 {INBOX.slice(2).map((bookmark) => <PhoneBookmarkRow bookmark={bookmark} />)}
               </PhoneScreen>
-              <Toast size="phone">2 個書籤加上「閱讀/待讀」，已離開收件匣</Toast>
+              <Toast size="phone">2 個書籤加上「/閱讀/待讀」，已離開收件匣</Toast>
             </PhoneFrame>
           </Figure>
         </Row>

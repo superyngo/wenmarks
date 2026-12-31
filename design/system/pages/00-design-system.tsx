@@ -64,13 +64,13 @@ export default function DesignSystem(): Markup {
           {CHIP_STATES.map((state) => (
             <Figure title={state}>
               <Stage>
-                <TagChip path="開發/rust/wasm" state={state} />
+                <TagChip path="/開發/rust/wasm" state={state} />
               </Stage>
             </Figure>
           ))}
           <Figure title="phone" caption="手機上 28px 高，可換行。">
             <Stage>
-              <TagChip path="開發/rust/wasm" size="phone" />
+              <TagChip path="/開發/rust/wasm" size="phone" />
             </Stage>
           </Figure>
         </Row>

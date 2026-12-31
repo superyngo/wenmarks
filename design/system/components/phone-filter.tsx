@@ -201,6 +201,7 @@ export function keywordItems(name: string, mode?: ChipMode, chip = false): MenuI
     ...(chip
       ? []
       : [{ label: "拿掉", tone: "danger" as const, state: mode === undefined ? "disabled" as const : undefined }]),
+    ...(chip ? [] : ["separator" as const, { label: "全部重新命名（3 個 tag）…" }]),
   ];
 }
 

@@ -266,9 +266,9 @@ mod tests {
     #[test]
     fn json_v1_round_trip() {
         let mut m = BTreeMap::new();
-        m.insert(TagPath::parse("life/travel").unwrap(), TagEntry::default());
+        m.insert(TagPath::parse("/life/travel").unwrap(), TagEntry::default());
         m.insert(
-            TagPath::parse("m/I\\/O").unwrap(),
+            TagPath::parse("/m/I\\/O").unwrap(),
             TagEntry {
                 description: Some("輸入輸出 \"io\"".into()),
             },
@@ -276,7 +276,7 @@ mod tests {
         let note = serialize(&m, &Settings::default(), &Queries::new());
         assert_eq!(
             note,
-            r#"{"version":1,"tags":{"life/travel":{},"m/I\\/O":{"description":"輸入輸出 \"io\""}}}"#
+            r#"{"version":1,"tags":{"/life/travel":{},"/m/I\\/O":{"description":"輸入輸出 \"io\""}}}"#
         );
         assert_eq!(parse(&note).unwrap().entries, m);
         assert_eq!(parse("").unwrap(), Catalog::default());
@@ -372,7 +372,7 @@ mod tests {
     fn a_saved_query_is_a_string_or_an_object_of_the_parts_in_use() {
         let full = SavedFilter {
             q: "rust -待讀".into(),
-            place: TagPath::parse("開發/rust").ok(),
+            place: TagPath::parse("/開發/rust").ok(),
             text: "設計".into(),
             exact: true,
         };
@@ -389,7 +389,7 @@ mod tests {
         let note = serialize(&BTreeMap::new(), &Settings::default(), &queries);
         let want = concat!(
             r#"{"version":1,"tags":{},"queries":{"#,
-            r#""full":{"exact":true,"in":"開發/rust","q":"rust -待讀","text":"設計"},"#,
+            r#""full":{"exact":true,"in":"/開發/rust","q":"rust -待讀","text":"設計"},"#,
             r#""plain":"rust wasm|async","text":{"text":"a|b \"c\""}}}"#
         );
         assert_eq!(note, want);

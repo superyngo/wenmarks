@@ -5,7 +5,8 @@
 export type BookmarkId = number;
 export type CollectionId = number;
 export type EffectId = number;
-/// An escaped path tag, as `TagPath` serializes (`a/b`, `I\/O`).
+/// An escaped tag, as `TagPath` serializes: a path tag starts with `/` (`/a/b`), a plain tag does not
+/// (`repo`, `I\/O`).
 export type TagPath = string;
 
 /// `record::Bookmark`: the fields the client uses (spec §6).
@@ -52,6 +53,7 @@ export type Op =
   | { op: "create_tag"; tag: TagPath; description: string | null }
   | { op: "describe"; tag: TagPath; description: string | null }
   | { op: "rename"; tag: TagPath; name: string }
+  | { op: "rename_keyword"; name: string; to: string }
   | { op: "reparent"; tag: TagPath; parent: TagPath | null }
   | { op: "link_folder"; tag: TagPath; parent: TagPath | null }
   | { op: "merge"; from: TagPath; into: TagPath }
@@ -103,7 +105,8 @@ export type Intent =
   | { intent: "redo"; now: number; record: number | null }
   | { intent: "sync_now"; now: number }
   | { intent: "reconcile_now"; now: number }
-  | { intent: "show_tree"; tag: TagPath | null }
+  /// No `tag`: the row root with `root`, else no place, which lists every bookmark (D146).
+  | { intent: "show_tree"; tag: TagPath | null; root?: boolean }
   | { intent: "show_inbox" }
   | { intent: "show_health" }
   | { intent: "show_pivot"; keyword: string; path: string[] }
@@ -161,6 +164,8 @@ export type Effect = RequestEffect | PersistEffect | ToastEffect | ConfirmEffect
 export type View = {
   mode: Mode;
   tag: TagPath | null;
+  /// The row root is selected; with no `tag` either, no place is (D146).
+  root: boolean;
   query: string;
   text: string;
   exact: boolean;
@@ -208,8 +213,15 @@ export type KeywordRow = {
   count: number;
   term: string;
   mark: Mark;
-  /// Section: the shallowest level the keyword sits at, 1 for a first segment.
+  /// Section: the shallowest level the keyword sits at, 1 for a first segment, 0 for a plain tag.
   tier: number;
+  /// The plain tag of this name, with its description.
+  plain: TagPath | null;
+  description: string | null;
+  /// Whether the name is in the tree too.
+  placed: boolean;
+  /// How many tags carry the name.
+  tags: number;
   level: KeywordLevel;
 };
 export type CollectionRow = { id: CollectionId; title: string; count: number };
@@ -224,13 +236,17 @@ export type Check =
   | "empty_tag"
   | "prefix_tag"
   | "case_variant"
-  | "bad_name";
+  | "bad_name"
+  | "plain_only"
+  | "both_kinds"
+  | "unrooted";
 /// `ops::PathErrorKind`.
 export type PathErrorKind =
   | "empty"
   | "empty_segment"
   | "bad_escape"
   | "reserved"
+  | "unrooted"
   | "control"
   | "sign"
   | "wildcard";
@@ -273,7 +289,7 @@ export type Snapshot = {
   /// Bookmarks in the shown place's subtree that pass the filters, listed or not.
   matches: number;
   tree: TreeRow[];
-  /// The child tags of the shown tag or the root under 只列這層 (D42).
+  /// The child tags of the shown tag or the row root under 只列這層 (D42).
   folders: TreeRow[];
   keywords: KeywordRow[];
   list: Bookmark[];

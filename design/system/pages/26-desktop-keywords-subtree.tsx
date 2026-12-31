@@ -18,11 +18,11 @@ import { BookmarkRow } from "../components/bookmark.tsx";
 import { Button } from "../components/button.tsx";
 import { CallNote, Dialog } from "../components/dialog.tsx";
 import { TagChip } from "../components/tag.tsx";
-import { BOOKMARKS, type FilterChip, FILTERED_TREE, RUST_ROOT, RUST_SUBTREE } from "../sample.ts";
+import { BOOKMARKS, type FilterChip, FILTERED_TREE, RUST_ROOT, RUST_SUBTREE, segments } from "../sample.ts";
 
-const segments = (tags: string[]) => new Set(tags.flatMap((tag) => tag.split("/")));
+const namesOf = (tags: string[]) => new Set(tags.flatMap((tag) => segments(tag)));
 const RUST_NOT_ASYNC = BOOKMARKS.filter((bookmark) => {
-  const keys = segments(bookmark.tags);
+  const keys = namesOf(bookmark.tags);
   return keys.has("rust") && !keys.has("async");
 });
 const RUST_CHIPS: FilterChip[] = [{ mode: "must", name: "rust" }, { mode: "not", name: "async" }];
@@ -41,7 +41,7 @@ const TO_INBOX = RUST_SUBTREE.filter((entry) => entry.bookmark.tags.length === e
 
 const BUTTON_TITLE = { default: "平常", hover: "滑過", focus: "鍵盤焦點" } as const;
 
-/// The one view at 開發/rust with the 只列這層 / 含子 tag switch in the list header.
+/// The one view at /開發/rust with the 只列這層 / 含子 tag switch in the list header.
 function RustView(props: { subtree: boolean; layer?: Child; checked?: boolean }): Markup {
   const entries = props.subtree ? RUST_SUBTREE : AT_ROOT;
   return (
@@ -53,7 +53,7 @@ function RustView(props: { subtree: boolean; layer?: Child; checked?: boolean })
       layer={props.layer}
     >
       <ListHeader
-        path={["root", ...RUST_ROOT.split("/")]}
+        path={["root", ...segments(RUST_ROOT)]}
         count={entries.length}
         trailing={<ViewTools subtree={props.subtree} />}
       />
@@ -172,7 +172,7 @@ export default function DesktopKeywordsSubtree(): Markup {
         <Row columns={1}>
           <Figure
             title="兩邊都按了全部收合"
-            caption="圖示換成全部展開。Tag tree 收到只剩 root。正在看的 開發/rust 收進去了，位置和清單不變，breadcrumbs 仍寫出它在哪裡。"
+            caption="圖示換成全部展開。Tag tree 收到只剩 root。正在看的 /開發/rust 收進去了，位置和清單不變，breadcrumbs 仍寫出它在哪裡。"
           >
             <DesktopShell
               query={<SearchBar />}
@@ -180,7 +180,7 @@ export default function DesktopKeywordsSubtree(): Markup {
               detail={<DetailPanel bookmark={AT_ROOT[0].bookmark} />}
               hints={TREE_HINTS}
             >
-              <ListHeader path={["root", ...RUST_ROOT.split("/")]} count={AT_ROOT.length} trailing={<ViewTools />} />
+              <ListHeader path={["root", ...segments(RUST_ROOT)]} count={AT_ROOT.length} trailing={<ViewTools />} />
               {AT_ROOT.map((entry, index) => (
                 <BookmarkRow bookmark={entry.bookmark} state={index === 0 ? "focus" : "default"} />
               ))}
@@ -220,14 +220,14 @@ export default function DesktopKeywordsSubtree(): Markup {
         description="列表標題右邊的開關。預設「只列這層」；「含子 tag」列出整棵子樹，每個書籤一次，不在這層的變淡並寫出它在哪個子 tag。"
       >
         <Row columns={1}>
-          <Figure title="只列這層（預設）" caption="只有直接標在 開發/rust 的書籤（view.leaf-placement）。">
+          <Figure title="只列這層（預設）" caption="只有直接標在 /開發/rust 的書籤（view.leaf-placement）。">
             <RustView subtree={false} />
           </Figure>
         </Row>
         <Row columns={1}>
           <Figure
             title="含子 tag"
-            caption="數量和樹上 開發/rust 的數字是同一個集合。↳ 後面是相對路徑；同時在兩個子 tag 的書籤只列一次，兩個都寫出來。"
+            caption="數量和樹上 /開發/rust 的數字是同一個集合。↳ 後面是相對路徑；同時在兩個子 tag 的書籤只列一次，兩個都寫出來。"
           >
             <RustView subtree />
           </Figure>
@@ -236,12 +236,12 @@ export default function DesktopKeywordsSubtree(): Markup {
 
       <Section
         title="子樹模式的移動與移除"
-        description="這裡的移動與移除，作用在書籤在 開發/rust 底下的每個 tag，其他 tag 保留。超過一個 tag 就先確認，寫出數量與 Raindrop 呼叫。"
+        description="這裡的移動與移除，作用在書籤在 /開發/rust 底下的每個 tag，其他 tag 保留。超過一個 tag 就先確認，寫出數量與 Raindrop 呼叫。"
       >
         <Row columns={1}>
           <Figure
-            title={`移動「${MULTI.bookmark.title}」到 閱讀/書`}
-            caption="這個書籤在子樹裡有兩個 tag，兩個都換成目的地；閱讀/待讀 不動。每個書籤的新 tag不同，所以一個書籤一次呼叫。"
+            title={`移動「${MULTI.bookmark.title}」到 /閱讀/書`}
+            caption="這個書籤在子樹裡有兩個 tag，兩個都換成目的地；/閱讀/待讀 不動。每個書籤的新 tag不同，所以一個書籤一次呼叫。"
           >
             <RustView
               subtree
@@ -258,9 +258,9 @@ export default function DesktopKeywordsSubtree(): Markup {
                   <div class="flex flex-wrap items-center gap-1">
                     {MULTI.inside.map((tag) => <TagChip path={tag} />)}
                     <span class="text-muted">→</span>
-                    <TagChip path="閱讀/書" />
+                    <TagChip path="/閱讀/書" />
                   </div>
-                  <span class="text-muted">其他 tag 保留：閱讀/待讀</span>
+                  <span class="text-muted">其他 tag 保留：/閱讀/待讀</span>
                   <CallNote>Raindrop 呼叫 1 次</CallNote>
                 </Dialog>
               }

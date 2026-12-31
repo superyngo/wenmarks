@@ -33,7 +33,7 @@ export default function LayoutPhone(): Markup {
   return (
     <Page
       title="版面 · iPhone 12"
-      subtitle="主畫面 Web App，390×844。底部分頁列版面（2026-12-17 選定；2026-12-29 起四個分頁，D134）：書籤點進 開發/rust，以及收件匣多選。"
+      subtitle="主畫面 Web App，390×844。底部分頁列版面（2026-12-17 選定；2026-12-29 起四個分頁，D134）：書籤點進 /開發/rust，以及收件匣多選。"
     >
       <Section
         title="底部分頁列"

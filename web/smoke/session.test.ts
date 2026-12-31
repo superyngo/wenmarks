@@ -174,7 +174,7 @@ const paths = (s: Snap) => s.tree.map((r) => r.path);
 
 test("first pull, Inbox triage, rename, delete tag", () => {
   const h = new Host();
-  const kinds = [["dev/rust"], ["read", "dev/web"], []];
+  const kinds = [["/dev/rust"], ["/read", "/dev/web"], []];
   for (let i = 0; i < 30; i++) h.srv.add(kinds[i % 3]);
 
   let snap = h.load();
@@ -186,27 +186,27 @@ test("first pull, Inbox triage, rename, delete tag", () => {
   snap = h.send({ intent: "show_inbox" });
   const ids = snap.list.map((b) => b._id);
   expect(ids.length).toBe(10);
-  snap = h.run({ op: "add_tag", ids, tag: "read/later" });
+  snap = h.run({ op: "add_tag", ids, tag: "/read/later" });
   expect(snap.inbox_count).toBe(0);
-  expect(h.srv.items.get(ids[0])?.tags).toEqual(["read/later"]);
+  expect(h.srv.items.get(ids[0])?.tags).toEqual(["/read/later"]);
 
-  snap = h.run({ op: "rename", tag: "read", name: "reading" });
-  expect(paths(snap)).toContain("reading");
+  snap = h.run({ op: "rename", tag: "/read", name: "reading" });
+  expect(paths(snap)).toContain("/reading");
   expect(h.srv.log.filter((r) => r.path === "/tags/0").length).toBe(2);
 
-  h.run({ op: "delete_tag", tag: "reading" });
+  h.run({ op: "delete_tag", tag: "/reading" });
   const dialog = h.confirms.pop();
   if (dialog === undefined) throw new Error("no dialog");
-  expect(dialog.title).toBe("刪除 tag reading？");
+  expect(dialog.title).toBe("刪除 tag /reading？");
   expect(dialog.lines[1]).toBe("20 個書籤會移除這些 tag；其中 10 個沒有其他 tag，會回到收件匣。");
   snap = h.send({ intent: "confirmed", now: h.srv.clock, id: dialog.id });
   expect(snap.inbox_count).toBe(10);
-  expect(paths(snap)).not.toContain("reading");
+  expect(paths(snap)).not.toContain("/reading");
   // Each finished batch says what it did (page 21), nothing else.
   expect(h.toasts).toEqual([
-    "10 個書籤加上「read/later」，已離開收件匣",
-    "「read」已重新命名為「reading」",
-    "已刪除 tag「reading」，10 個回到收件匣",
+    "10 個書籤加上「/read/later」，已離開收件匣",
+    "「/read」已重新命名為「reading」",
+    "已刪除 tag「/reading」，10 個回到收件匣",
   ]);
   h.toasts.length = 0;
 
@@ -229,7 +229,7 @@ test("10,000 bookmarks load under 1 s", () => {
       title: `bookmark ${i}`,
       excerpt: "",
       note: "",
-      tags: i % 10 === 0 ? [] : [segs.join("/"), words[i % words.length]],
+      tags: i % 10 === 0 ? [] : ["/" + segs.join("/"), words[i % words.length]],
       collection: -1,
       created: new Date(Date.UTC(2026, 0, 1) + i * 60_000).toISOString(),
       lastUpdate: "2026-12-01T00:00:00.000Z",
@@ -255,8 +255,8 @@ test("only http(s) links get an href; escaped tags show unescaped", () => {
   for (const bad of ["javascript:alert(1)", " JavaScript:alert(1)", "data:text/html,x", "nota url"]) {
     expect(R.safeLink(bad)).toBeNull();
   }
-  expect(tagSegments("m/I\\/O")).toEqual(["m", "I/O"]);
-  expect(tagSegments("a\\\\/b")).toEqual(["a\\", "b"]);
+  expect(tagSegments("/m/I\\/O")).toEqual(["m", "I/O"]);
+  expect(tagSegments("/a\\\\/b")).toEqual(["a\\", "b"]);
 
   const bookmark = {
     ...template,
@@ -265,7 +265,7 @@ test("only http(s) links get an href; escaped tags show unescaped", () => {
     title: "bad",
     excerpt: "",
     note: "",
-    tags: ["m/I\\/O"],
+    tags: ["/m/I\\/O"],
     collection: -1,
     created: "2026-12-01T00:00:00.000Z",
     lastUpdate: "2026-12-01T00:00:00.000Z",
@@ -281,7 +281,7 @@ test("only http(s) links get an href; escaped tags show unescaped", () => {
     catalog: { meta: null, entries: {} },
     sync: {},
   });
-  const snap: Snapshot = session.dispatch({ intent: "show_tree", tag: "m/I\\/O" });
+  const snap: Snapshot = session.dispatch({ intent: "show_tree", tag: "/m/I\\/O" });
   expect(snap.list.length).toBe(1);
   const ui: R.Ui = {
     screen: "main",
@@ -334,7 +334,7 @@ test("only http(s) links get an href; escaped tags show unescaped", () => {
   expect(html.html).not.toContain("href=");
   expect(html.html).toContain("<span>I/O</span>");
   // The tag picker's completion crosses the boundary as `{ path, count }` (M3.1).
-  expect(session.complete("i\\/o", 5)).toEqual([{ path: "m/I\\/O", count: 1 }]);
+  expect(session.complete("i\\/o", false, 5)).toEqual([{ path: "/m/I\\/O", count: 1 }]);
 });
 
 test("the three orders keep each bookmark beside its paths; a new title moves its row", () => {
@@ -352,7 +352,7 @@ test("the three orders keep each bookmark beside its paths; a new title moves it
       title,
       excerpt: "",
       note: "",
-      tags: [`a/k${i + 1}`],
+      tags: [`/a/k${i + 1}`],
       collection: -1,
       created: `2026-12-0${i + 1}T00:00:00.000Z`,
       lastUpdate: `2026-12-0${i + 1}T00:00:00.000Z`,
@@ -361,7 +361,7 @@ test("the three orders keep each bookmark beside its paths; a new title moves it
     catalog: { meta: null, entries: {} },
     sync: {},
   });
-  session.dispatch({ intent: "show_tree", tag: "a" });
+  session.dispatch({ intent: "show_tree", tag: "/a" });
   const core: Snapshot = { ...session.dispatch({ intent: "set_subtree", on: true }), lang: "zh-Hant" };
   const ids = (s: Snapshot) => s.list.map((b) => b._id);
   expect(ids(sorted(core, "newest"))).toEqual([6, 5, 4, 3, 2, 1]);

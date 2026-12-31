@@ -70,7 +70,7 @@ export default function DesignComponents(): Markup {
           </Figure>
           <Figure title="focus">
             <Stage>
-              <QueryField state="focus" query="開發/rust -async" width="w-72" />
+              <QueryField state="focus" query="/開發/rust -async" width="w-72" />
             </Stage>
           </Figure>
           <Figure title="error" caption="查詢無法解析時，結果維持上一次。">
@@ -127,20 +127,20 @@ export default function DesignComponents(): Markup {
                 { label: "加 tag…" },
                 { label: "編輯" },
                 "separator",
-                { label: "從「開發/rust/wasm」移除", tone: "danger" },
+                { label: "從「/開發/rust/wasm」移除", tone: "danger" },
               ]}
             />
           </Figure>
           <Figure title="tag 選擇器" caption="輸入即補全既有 tag；最後一列直接建立新 tag。">
             <TagPicker
               target="為 3 個書籤加 tag"
-              selected={["閱讀/待讀"]}
-              typed="開發/da"
+              selected={["/閱讀/待讀"]}
+              typed="/開發/da"
               width="w-80"
               options={[
-                { path: "開發/database", count: 42, highlighted: true },
-                { path: "開發/data-viz", count: 7 },
-                { path: "開發/da", create: true },
+                { path: "/開發/database", count: 42, highlighted: true },
+                { path: "/開發/data-viz", count: 7 },
+                { path: "/開發/da", create: true },
               ]}
             />
           </Figure>

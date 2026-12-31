@@ -53,15 +53,15 @@ browserTest("D84: a first pull that lost its connection goes on, and nothing is 
 
 browserTest("D86: a cancelled tag drag does not move the tag when text is dragged later", {}, async (p) => {
   await p.ready();
-  await p.drag('[data-act=tag][data-arg="工作"]', '[data-act=tag][data-arg="開發"]', true);
+  await p.drag('[data-act=tag][data-arg="/工作"]', '[data-act=tag][data-arg="/開發"]', true);
   // Text dragged from the page, onto a tag.
   await p.eval(() => getSelection()?.selectAllChildren(document.querySelector("#status") as Element));
-  await p.drag("#status", '[data-act=tag][data-arg="閱讀"]');
+  await p.drag("#status", '[data-act=tag][data-arg="/閱讀"]');
   await p.settle();
   expect(await p.writes()).toEqual([]);
   // The same drag without the cancel does move it.
-  await p.drag('[data-act=tag][data-arg="工作"]', '[data-act=tag][data-arg="開發"]');
-  await p.until(() => document.querySelector('[data-act=tag][data-arg="工作"]') === null);
+  await p.drag('[data-act=tag][data-arg="/工作"]', '[data-act=tag][data-arg="/開發"]');
+  await p.until(() => document.querySelector('[data-act=tag][data-arg="/工作"]') === null);
 });
 
 browserTest("D87: a request without an answer fails after 30 s and the next one goes out", {
@@ -210,8 +210,8 @@ for (const form of ["rename", "create", "describe", "query", "add"]) {
       await p.click(KEYWORD("rust"));
       await p.click("[data-act=save_query]");
     } else {
-      await p.click(TAG("閱讀"));
-      await rightClick(p, TAG("閱讀"));
+      await p.click(TAG("/閱讀"));
+      await rightClick(p, TAG("/閱讀"));
       await p.click(`[data-act=menu][data-arg=${form}]`);
     }
     await p.fill(field, "https://example.org/typed".slice(form === "add" ? 0 : 20));
@@ -233,8 +233,8 @@ for (const form of ["rename", "create", "describe", "query", "add"]) {
 
 browserTest("D92: a description the core refuses stays in its form", { engines: ["chrome", "webkit"] }, async (p) => {
   await p.ready();
-  await p.click(TAG("閱讀"));
-  await rightClick(p, TAG("閱讀"));
+  await p.click(TAG("/閱讀"));
+  await rightClick(p, TAG("/閱讀"));
   await p.click("[data-act=menu][data-arg=describe]");
   await p.see("#dialog-input");
   await p.eval(() => ((document.querySelector("#dialog-input") as HTMLInputElement).value = "字".repeat(12_000)));
@@ -258,12 +258,12 @@ browserTest("D92: a tag picked offline stays in the picker", {}, async (p) => {
   await p.ready();
   await p.press("Enter");
   await p.gone("#picker-input");
-  await p.until((id) => window.fakeRaindrop.items().find((i) => i._id === id).tags.includes("閱讀"), A);
+  await p.until((id) => window.fakeRaindrop.items().find((i) => i._id === id).tags.includes("/閱讀"), A);
 });
 
 // Each tries to leave a bookmark whose typed title is not saved; 工作 lists its bookmarks and has child tags.
 const LEAVE: Record<string, (p: Page) => Promise<unknown>> = {
-  "a right-click on another tag": (p) => rightClick(p, TAG("閱讀")),
+  "a right-click on another tag": (p) => rightClick(p, TAG("/閱讀")),
   "a search": async (p) => {
     await p.fill("#query", "zzz");
     await p.idle();
@@ -275,7 +275,7 @@ const LEAVE: Record<string, (p: Page) => Promise<unknown>> = {
 for (const [how, leave] of Object.entries(LEAVE)) {
   browserTest(`D93: ${how} does not drop an unsaved edit`, {}, async (p) => {
     await p.ready();
-    await p.click(TAG("工作"));
+    await p.click(TAG("/工作"));
     await p.click("[data-act=subtree][data-arg=on]");
     await p.fill("#edit-title", "typed");
     await p.eval(() => (document.activeElement as HTMLElement).blur());
@@ -288,7 +288,9 @@ for (const [how, leave] of Object.entries(LEAVE)) {
     // Given up, the way is free.
     await p.click("#edit-title");
     await p.press("Escape");
-    await p.click(TAG("工作"));
+    // The first click clears the place, the second selects it again.
+    await p.click(TAG("/工作"));
+    await p.click(TAG("/工作"));
     await leave(p);
     await p.until((h) => document.querySelector<HTMLElement>("#head")?.innerText !== h, head);
   });
@@ -297,11 +299,11 @@ for (const [how, leave] of Object.entries(LEAVE)) {
 browserTest("D93: a folder row does not drop an unsaved edit", {}, async (p) => {
   await p.ready();
   // A bookmark at 工作 itself, so it is listed below the folder rows.
-  await p.elsewhere(A, { tags: ["工作"], collectionId: -1, lastUpdate: new Date(Date.now() + 60_000).toISOString() });
+  await p.elsewhere(A, { tags: ["/工作"], collectionId: -1, lastUpdate: new Date(Date.now() + 60_000).toISOString() });
   await p.click("[data-act=nav][data-arg=settings]");
   await p.click("[data-act=sync_now]");
   await p.idle();
-  await p.click(TAG("工作"));
+  await p.click(TAG("/工作"));
   await p.click(row(A));
   await p.fill("#edit-title", "typed");
   await p.click("#list [data-act=folder]");
@@ -633,7 +635,7 @@ browserTest("D108: a tag added by a bulk call stays after a reload while the sea
   await p.see("#picker-input");
   await p.type("閱讀");
   await p.click("#picker-options [data-act=pick]");
-  await tagged(p, A, "閱讀");
+  await tagged(p, A, "/閱讀");
   await p.gone(row(A));
   await p.idle();
   await p.load();
@@ -649,17 +651,17 @@ browserTest("D112: removing a tag keeps the one another device just set while th
   await p.ready();
   await p.click(INBOX);
   for (const id of [A, B]) {
-    await p.drag(row(id), TAG("閱讀"));
-    await tagged(p, id, "閱讀");
+    await p.drag(row(id), TAG("/閱讀"));
+    await tagged(p, id, "/閱讀");
     await p.gone(row(id));
   }
-  await p.click(TAG("閱讀"));
+  await p.click(TAG("/閱讀"));
   await p.click(row(A));
   await p.see("[data-act=remove_selected]");
   await p.eval(() => window.fakeRaindrop.lag());
-  await p.elsewhere(A, { tags: ["閱讀", "phone"], lastUpdate: new Date().toISOString() });
+  await p.elsewhere(A, { tags: ["/閱讀", "phone"], lastUpdate: new Date().toISOString() });
   await p.click("[data-act=remove_selected]");
-  await p.until((id) => !window.fakeRaindrop.items().find((i) => i._id === id).tags.includes("閱讀"), A);
+  await p.until((id) => !window.fakeRaindrop.items().find((i) => i._id === id).tags.includes("/閱讀"), A);
   expect(await tagsOf(p, A)).toEqual(["phone"]);
 });
 
@@ -771,7 +773,7 @@ for (const [how, rule] of [
     const catalog = () => p.eval(() => window.fakeRaindrop.items().find((i) => i.link.endsWith("/tag-catalog")));
     await p.ready();
     await create("一");
-    await p.see(TAG("一"));
+    await p.see(TAG("/一"));
     await p.idle();
     await p.rule(rule);
     await create("二");
@@ -782,8 +784,8 @@ for (const [how, rule] of [
     there.tags["三"] = {};
     await p.elsewhere(_id, { note: JSON.stringify(there), lastUpdate: new Date().toISOString() });
     await p.advance(62_000);
-    await p.see(TAG("二"));
-    expect(Object.keys(JSON.parse((await catalog()).note).tags).sort()).toEqual(["一", "三", "二"].sort());
+    await p.see(TAG("/二"));
+    expect(Object.keys(JSON.parse((await catalog()).note).tags).sort()).toEqual(["/一", "三", "/二"].sort());
   });
 }
 
@@ -805,11 +807,11 @@ browserTest("D105: the first click out of the search box opens the tag or select
   engines: ["chrome", "webkit"],
 }, async (p) => {
   await p.ready();
-  await p.click(TAG("工作"));
+  await p.click(TAG("/工作"));
   await p.click("#query");
   await p.idle();
   expect(await inBox(p)).toBe(true);
-  await p.click(TAG("開發"));
+  await p.click(TAG("/開發"));
   await p.shows("#head", "開發");
   await p.click(INBOX);
   await p.click(row(A));
@@ -822,12 +824,12 @@ browserTest("D105: the first click out of the search box opens the tag or select
 
 browserTest("D105: a tag is dragged straight out of the search box", {}, async (p) => {
   await p.ready();
-  await p.click(TAG("工作"));
+  await p.click(TAG("/工作"));
   await p.click("#query");
   await p.idle();
   expect(await inBox(p)).toBe(true);
-  await p.drag(TAG("工作"), TAG("開發"));
-  await p.see(TAG("開發/工作"));
+  await p.drag(TAG("/工作"), TAG("/開發"));
+  await p.see(TAG("/開發/工作"));
 });
 
 // Real clicks and keys here come well within the 200 ms the search box waits.
@@ -865,10 +867,10 @@ browserTest("D99: text typed in the search box is searched for when the box is l
 
 browserTest("D99: a tag clicked right after typing opens with the search", D99, async (p) => {
   await p.ready();
-  await p.click(TAG("開發"));
+  await p.click(TAG("/開發"));
   // The first tag, which the search leaves in its place.
   await p.fill(QUERY, "範例");
-  await p.click(TAG("工作"));
+  await p.click(TAG("/工作"));
   await p.idle();
   expect(await p.text("#head")).toContain("工作");
   expect(await p.value(QUERY)).toBe("範例");
@@ -911,16 +913,16 @@ browserTest("D99: the phone keeps a search typed right before another tab or a k
 
 browserTest("D99: a slow click right after typing is not lost when the search runs during it", {}, async (p) => {
   await p.ready();
-  await p.click(TAG("開發"));
+  await p.click(TAG("/開發"));
   await p.fill(QUERY, "範例");
-  await p.clickSlowly(TAG("工作"), () => p.idle());
+  await p.clickSlowly(TAG("/工作"), () => p.idle());
   await p.idle();
   expect(await p.text("#head")).toContain("工作");
   expect(await p.value(QUERY)).toBe("範例");
   // A press that never ends, as after a drag whose source left the page, does not hold up a search.
   await p.eval(() => document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })));
   await p.fill(QUERY, "nowhere");
-  await p.gone(TAG("閱讀"));
+  await p.gone(TAG("/閱讀"));
 });
 
 for (const rebuilt of [false, true]) {
@@ -935,7 +937,7 @@ for (const rebuilt of [false, true]) {
     };
     await p.ready();
     await create("一");
-    await p.see(TAG("一"));
+    await p.see(TAG("/一"));
     await p.gone(DIALOG);
     await p.idle();
     await p.eval((again) => {
@@ -947,18 +949,18 @@ for (const rebuilt of [false, true]) {
     }, rebuilt);
     await create("二");
     // The next question or the end, however long the request pace takes.
-    const next = () => p.until((d, t) => document.querySelector(d) !== null || document.querySelector(t) !== null, DIALOG, TAG("二"));
+    const next = () => p.until((d, t) => document.querySelector(d) !== null || document.querySelector(t) !== null, DIALOG, TAG("/二"));
     await next();
     let asked = 0;
     for (; asked < 5 && await p.has(DIALOG); asked++) {
       await p.click(`${DIALOG} [data-act=confirm]`);
       await next();
     }
-    await p.see(TAG("二"));
+    await p.see(TAG("/二"));
     await p.idle();
     const now = await notes();
     expect(now.length).toBe(1);
-    expect(now[0][1].sort()).toEqual(["一", "二"]);
+    expect(now[0][1].sort()).toEqual(["/一", "/二"]);
     // Gone: the stopped batch, the rebuild, the batch again. Rebuilt elsewhere: nothing to ask.
     if (rebuilt) expect([asked, now[0][0]]).toEqual([0, 9001]);
     else expect(asked).toBe(3);
@@ -1169,8 +1171,8 @@ browserTest("D136: a crumb of a tag whose name holds / opens that tag, and is wh
   const B = 1045;
   await p.ready();
   const at = { collectionId: -1, lastUpdate: new Date(Date.now() + 60_000).toISOString() };
-  await p.elsewhere(A, { ...at, tags: ["m/I\\/O/x"] });
-  await p.elsewhere(B, { ...at, tags: ["P\\/Q/y"] });
+  await p.elsewhere(A, { ...at, tags: ["/m/I\\/O/x"] });
+  await p.elsewhere(B, { ...at, tags: ["/P\\/Q/y"] });
   await p.click("[data-act=nav][data-arg=settings]");
   await p.click("[data-act=sync_now]");
   await p.idle();
@@ -1178,11 +1180,13 @@ browserTest("D136: a crumb of a tag whose name holds / opens that tag, and is wh
   const open = (arg: string) => p.eval((a) => [...document.querySelectorAll<HTMLElement>("#side [data-act=tag]")].find((e) => e.dataset.arg === a)?.click(), arg);
   // The level under a closed tag is reached through the bookmark's own chip.
   for (const [id, top, tag, up, names] of [
-    [A, "m", "m/I\\/O/x", "m/I\\/O", ["root", "m", "I/O"]],
-    [B, "P\\/Q", "P\\/Q/y", "P\\/Q", ["root", "P/Q"]],
+    [A, "/m", "/m/I\\/O/x", "/m/I\\/O", ["root", "m", "I/O"]],
+    [B, "/P\\/Q", "/P\\/Q/y", "/P\\/Q", ["root", "P/Q"]],
   ] as const) {
     const visit = async () => {
+      // A click on the selected place clears it.
       await open(top);
+      if (!await p.has("[data-act=subtree]")) await open(top);
       await p.click("[data-act=subtree][data-arg=on]");
       await p.see(row(id));
       await p.eval((t) => [...document.querySelectorAll<HTMLElement>("#list [data-act=chip]")].find((e) => e.dataset.arg === t)?.click(), tag);
@@ -1205,10 +1209,10 @@ browserTest("D138: 描述… shows the kept description of a tag whose parent is
   engines: ["chrome", "webkit"],
 }, async (p) => {
   await p.ready();
-  await p.click(TAG("開發"));
-  const folder = '#list [data-act=folder][data-arg="開發/rust"]';
+  await p.click(TAG("/開發"));
+  const folder = '#list [data-act=folder][data-arg="/開發/rust"]';
   await p.see(folder);
-  expect(await p.has(TAG("開發/rust"))).toBe(false);
+  expect(await p.has(TAG("/開發/rust"))).toBe(false);
   const open = async () => {
     await rightClick(p, folder);
     await p.click("[data-act=menu][data-arg=describe]");
@@ -1235,12 +1239,12 @@ browserTest("D137: a tag whose name holds / is named whole on 移除, and is not
 }, async (p) => {
   await p.ready();
   const at = { collectionId: -1, lastUpdate: new Date(Date.now() + 60_000).toISOString() };
-  await p.elsewhere(A, { ...at, tags: ["P\\/Q", "P\\/Q/y"] });
+  await p.elsewhere(A, { ...at, tags: ["/P\\/Q", "/P\\/Q/y"] });
   await p.click("[data-act=nav][data-arg=settings]");
   await p.click("[data-act=sync_now]");
   await p.idle();
   const tag = (path: string) => `[data-arg="${path.replaceAll("\\", "\\\\")}"]`;
-  await p.click(`#side [data-act=tag]${tag("P\\/Q")}`);
+  await p.click(`#side [data-act=tag]${tag("/P\\/Q")}`);
   await p.click(row(A));
   await p.see("[data-act=remove_selected]");
   expect(await p.text("[data-act=remove_selected]")).toBe("移除「P/Q」");
@@ -1255,8 +1259,8 @@ browserTest("D137: a tag whose name holds / is named whole on 移除, and is not
       send("dragend", s);
       return !kept;
     }, from);
-  expect(await taken(`#side [data-act=tag]${tag("P\\/Q")}`)).toBe(false);
-  expect(await taken(`#list [data-act=folder]${tag("P\\/Q/y")}`)).toBe(true);
+  expect(await taken(`#side [data-act=tag]${tag("/P\\/Q")}`)).toBe(false);
+  expect(await taken(`#list [data-act=folder]${tag("/P\\/Q/y")}`)).toBe(true);
 });
 
 /// The lowest contrast of the shown `selector` elements' own text on their own fill, light and dark.
@@ -1289,7 +1293,7 @@ async function readable(p: Page, selector: string): Promise<void> {
 
 browserTest("D135: the text of a tag chip reaches 4.5:1 in both themes", { engines: ["chrome", "webkit"] }, async (p) => {
   await p.ready();
-  await p.click(TAG("開發"));
+  await p.click(TAG("/開發"));
   await p.click("[data-act=subtree][data-arg=on]");
   await readable(p, "#list [data-act=chip]");
   await p.click("#list [data-act=row]");
@@ -1300,7 +1304,7 @@ browserTest("D135: the text of a tag chip reaches 4.5:1 in both themes, on the p
   phone: true, engines: ["chrome", "webkit"],
 }, async (p) => {
   await p.ready();
-  await p.click('[data-act=drill][data-arg="開發"]');
+  await p.click('[data-act=drill][data-arg="/開發"]');
   await p.click("[data-act=subtree][data-arg=on]");
   await readable(p, "[data-row] .rounded-chip");
   await p.click("[data-act=row_more]");
@@ -1348,7 +1352,7 @@ browserTest("D141: the menu of a chip has no 拿掉, the menu of a keyword has",
   await p.gone("#menu");
   await p.eval((s) => document.querySelector(s)?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })), KEYWORD("rust"));
   await p.see("#menu [data-arg=include]");
-  expect(await p.eval(MENU_KEYS)).toEqual(["include", "any", "exclude", "none", "pivot"]);
+  expect(await p.eval(MENU_KEYS)).toEqual(["include", "any", "exclude", "none", "pivot", "rename_all"]);
   await p.click("#menu [data-arg=none]");
   await p.gone(RUST_CHIP);
   await p.click(KEYWORD("rust"));
@@ -1365,7 +1369,7 @@ browserTest("D141: the menu of a chip has no 拿掉, the menu of a keyword has, 
   await p.click(inSheet);
   await p.eval((s) => document.querySelector(s)?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })), inSheet);
   await p.see("#menu [data-arg=include]");
-  expect(await p.eval(MENU_KEYS)).toEqual(["include", "any", "exclude", "pivot", "none"]);
+  expect(await p.eval(MENU_KEYS)).toEqual(["include", "any", "exclude", "pivot", "none", "rename_all"]);
   await p.click("#menu [data-arg=any]");
   await p.gone("#menu");
   await p.click("[data-act=keyword_see]");
@@ -1388,6 +1392,8 @@ for (const phone of [false, true]) {
   const on = phone ? ", on the phone" : "";
   browserTest(`D142: the heading of the collections is 收藏集${on}`, { phone, engines: ["chrome", "webkit"] }, async (p) => {
     await p.ready();
+    // At root: the rows of a list name their collection too.
+    if (!phone) await p.click("#side [data-act=root]");
     expect(await p.eval(COLLECTION_HEADS)).toEqual(["收藏集"]);
   });
   browserTest(`D131: the settings link to the privacy document${on}`, { phone, engines: ["chrome", "webkit"] }, async (p) => {

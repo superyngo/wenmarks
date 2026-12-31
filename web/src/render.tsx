@@ -25,6 +25,7 @@ import {
   Meter,
   NavItem,
   parentPath,
+  placed,
   PickerChips,
   type PickerOption,
   PickerOptions,
@@ -53,6 +54,8 @@ export type HostDialog =
   | { host: "sign_out" }
   /// `error`: the core's refusal of the name typed (spec §8.9); the dialog stays with it.
   | { host: "rename"; tag: string; name: string; error?: string }
+  /// A keyword renamed in every tag (D146); the core then lists the tags and asks.
+  | { host: "rename_keyword"; keyword: string; name: string; error?: string }
   | { host: "describe"; tag: string; description: string }
   | { host: "create"; parent: string | null; name?: string; error?: string }
   /// Name a query (page 28): save the current one, or rename `rename`. `taken` is the existing
@@ -166,7 +169,7 @@ export type Ui = {
   /// The chips that found no room are open.
   moreChips: boolean;
   /// The phone's place and filters, put aside while 收件匣 or 健康 shows (D134).
-  aside: { tag: string | null; pivot: { keyword: string; path: string[] } | null; query: string; text: string } | null;
+  aside: { tag: string | null; root: boolean; pivot: { keyword: string; path: string[] } | null; query: string; text: string } | null;
   /// The phone's keyword sheet is open (page 13).
   keywordSheet: boolean;
   /// Bookmark rows a phone list shows (one page more per 再顯示).
@@ -246,7 +249,7 @@ export function current(snap: Snapshot, ui: Ui): Bookmark | undefined {
 /// The list's identity: a new one starts at the top; the same one keeps its scroll.
 export function listKey(snap: Snapshot, ui: Ui): string {
   const v = snap.view;
-  return JSON.stringify([ui.screen, v.mode, v.tag, v.pivot?.keyword, v.pivot?.path, v.query, v.text, v.exact, v.collection]);
+  return JSON.stringify([ui.screen, v.mode, v.tag, v.root, v.pivot?.keyword, v.pivot?.path, v.query, v.text, v.exact, v.collection]);
 }
 
 export type BodyKind = "connect" | "shell" | "settings" | "health";
@@ -547,14 +550,14 @@ export function side(snap: Snapshot, ui: Ui): Markup {
   const label = (path: string) => drop(path) === null ? undefined : ui.drop?.copy ? copyLabel(ui) : S.dropMove;
   return (
     <>
-      {/* Everything, untagged bookmarks too; a tag dropped here goes to the top level (D48, D134). */}
+      {/* The top of the tree; a tag dropped here goes to the top level (D48, D134). */}
       <TreeRow
         name="root"
         count={snap.root_count}
         depth={0}
         leaf={snap.tree.length === 0}
         open={!ui.rootFolded}
-        state={drop("") ?? mark(snap.view.mode === "tree" && tag === null)}
+        state={drop("") ?? mark(snap.view.mode === "tree" && snap.view.root)}
         act="root"
         toggle=""
         drop="root"
@@ -599,7 +602,19 @@ export function keywordSide(snap: Snapshot, ui: Ui): Markup {
           );
         }
         const k = r.keyword;
-        return <KeywordRow name={k.name} count={k.count} mark={k.mark} level={k.level} state={state} act="keyword" arg={k.name} />;
+        return (
+          <KeywordRow
+            name={k.name}
+            count={k.count}
+            mark={k.mark}
+            level={k.level}
+            state={state}
+            title={k.description ?? undefined}
+            both={k.tier === 0 && k.placed}
+            act="keyword"
+            arg={k.name}
+          />
+        );
       })}
     </>
   );
@@ -661,6 +676,11 @@ export function below(snap: Snapshot): number | null {
   return more ? snap.matches : null;
 }
 
+/// Where a tag that holds the pivot's keyword sits: its parent, the top level, or no place.
+export function contextName(c: { tag: string; parent: string | null }): string {
+  return c.parent ?? (placed(c.tag) ? S.pivotTop : S.plainTag);
+}
+
 /// The line over the list. In the pivot: where its keyword sits, each opening the real tag. In the
 /// one view: how many more bookmarks match below than 只列這層 lists (D134).
 export function contexts(snap: Snapshot): Markup | "" {
@@ -672,7 +692,7 @@ export function contexts(snap: Snapshot): Markup | "" {
     <div class="flex min-h-9 shrink-0 flex-wrap items-center gap-2 border-b border-border bg-pane px-3 py-0.5 text-caption">
       <span class="text-muted">{S.appearsIn(snap.pivot.name)}</span>
       {snap.pivot.contexts.map((c) => (
-        <Button label={`${c.parent ?? S.pivotTop} · ${num(c.count)}`} tone="secondary" act="chip" arg={c.tag} />
+        <Button label={`${contextName(c)} · ${num(c.count)}`} tone="secondary" act="chip" arg={c.tag} />
       ))}
     </div>
   );
@@ -735,6 +755,8 @@ export function head(snap: Snapshot, ui: Ui): Markup {
   const path = crumbs(snap);
   const tree = snap.view.mode === "tree";
   const leaf = tree && snap.view.tag !== null;
+  // With no place selected, every bookmark is listed and there is no level to switch (D146).
+  const place = leaf || (tree && snap.view.root);
   const alone = !tree && !canSaveQuery(snap) && !snap.query_error;
   return (
     <>
@@ -756,14 +778,14 @@ export function head(snap: Snapshot, ui: Ui): Markup {
         </>
       ))}
       {/* 只列這層 lists no bookmark at the root. */}
-      {tree && !leaf && !snap.view.subtree
+      {place && !leaf && !snap.view.subtree
         ? ""
         : <span class="shrink-0 whitespace-nowrap text-caption text-muted">{S.bookmarks(snap.list.length)}</span>}
       <span class="flex-1" />
       {canSaveQuery(snap) ? <Button label={S.saveQuery} tone="secondary" act="save_query" /> : ""}
       {snap.query_error
         ? <span class="text-caption text-danger">{snap.query_error}</span>
-        : tree
+        : place
         ? (
           <Segmented
             options={[{ key: "off", label: S.subtreeOff }, { key: "on", label: S.subtreeOn }]}
@@ -1268,6 +1290,20 @@ export function keywordMark(snap: Snapshot, name: string): Mark {
   return (snap.keywords.find((k) => k.name === name) ?? snap.chips.find((c) => c.plain && c.name === name))?.mark ?? "none";
 }
 
+/// What a keyword's menu edits (D146): the name in every tag, and the plain tag of that name.
+export function keywordEdits(snap: Snapshot, name: string, off: boolean) {
+  const row = snap.keywords.find((k) => k.name === name);
+  if (row === undefined) return [];
+  return [
+    "separator" as const,
+    { key: "rename_all", label: S.renameEverywhere(row.tags), disabled: off },
+    ...(row.plain === null ? [] : [
+      { key: "describe", label: S.menuDescribePlain, disabled: off },
+      { key: "delete", label: S.menuDeletePlain, tone: "danger" as const, disabled: off },
+    ]),
+  ];
+}
+
 /// The desktop menu's rows. A tag (page 23): Paste is disabled with nothing cut or copied. A
 /// keyword (D39, D134): its group, and out of it; a chip has its × for that (D141). Bookmarks (D39): what their keys
 /// do, Move and Remove only at a tag, and for one bookmark an entry per tag chip doing what the
@@ -1287,6 +1323,7 @@ export function menuItems(snap: Snapshot, ui: Ui): MenuItem[] {
         { key: "none", label: PHONE.takeOut, disabled: mark === "none" },
         "separator" as const,
         { key: "pivot", label: S.pivotMenu(m.name) },
+        ...keywordEdits(snap, m.name, !snap.can_edit),
       ]),
     ];
   }
@@ -1319,7 +1356,7 @@ export function menuItems(snap: Snapshot, ui: Ui): MenuItem[] {
     const at = tag !== null && (snap.view.subtree || m.ids.every((id) => snap.list.find((x) => x._id === id)?.tags.includes(tag)));
     const chips: MenuItem[] = (one?.tags ?? []).map((t) => ({
       key: `chip:${t}`,
-      label: S.chipOpen(t),
+      label: placed(t) ? S.chipOpen(t) : S.chipFilter(tagSegments(t)[0]),
     }));
     return [
       { key: "open", label: S.menuOpen, shortcut: "Enter", disabled: one === undefined },
@@ -1551,12 +1588,14 @@ export function queryText(snap: Snapshot, d: Extract<HostDialog, { host: "query"
 }
 
 /// Rename, describe, create and saved queries: one field, Enter runs, Esc cancels.
-function TextDialog(props: { snap: Snapshot; d: Extract<HostDialog, { host: "rename" | "describe" | "create" | "query" }> }): Markup {
+function TextDialog(props: { snap: Snapshot; d: Extract<HostDialog, { host: "rename" | "rename_keyword" | "describe" | "create" | "query" }> }): Markup {
   const d = props.d;
   const text = d.host === "query"
     ? queryText(props.snap, d)
     : d.host === "rename"
     ? { title: S.renameTitle(d.tag), confirm: S.renameConfirm, label: S.renameLabel, value: d.name, note: S.renameNote }
+    : d.host === "rename_keyword"
+    ? { title: S.renameEverywhereTitle(d.keyword), confirm: S.next, label: S.renameLabel, value: d.name, note: S.renameEverywhereNote }
     : d.host === "describe"
     ? { title: S.describeTitle(d.tag), confirm: S.save, label: S.describeLabel, value: d.description, note: S.describeNote }
     : { title: S.createTitle(d.parent), confirm: S.add, label: S.createLabel, value: d.name ?? "", note: S.createNote };

@@ -107,7 +107,7 @@ export type KeywordMark = "none" | "include" | "any" | "exclude";
 /// view.keyword-related): related keywords get an accent dot and a heavier name, dimmed ones (count 0)
 /// a dim name; the count always stays, so the levels read without colour.
 export function KeywordRow(
-  props: { name: string; count: number; mark?: KeywordMark; level?: KeywordLevel; state?: RowState },
+  props: { name: string; count: number; mark?: KeywordMark; level?: KeywordLevel; state?: RowState; both?: boolean },
 ): Markup {
   const mark = props.mark ?? "none";
   const state = props.state ?? (mark === "include" ? "selected" : "default");
@@ -121,6 +121,13 @@ export function KeywordRow(
         {mark === "exclude" ? "−" : mark === "none" && props.level === "related" ? "•" : ""}
       </span>
       <span class={`min-w-0 flex-1 truncate ${keywordText(mark, props.level, props.count)}`}>{props.name}</span>
+      {props.both
+        ? (
+          <span class="text-dim">
+            <Icon name="tree" size="size-3.5" />
+          </span>
+        )
+        : ""}
       {mark === "exclude" ? "" : <Count value={props.count} />}
     </div>
   );

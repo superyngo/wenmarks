@@ -65,7 +65,7 @@ export default function PhoneStates(): Markup {
               <PhoneScreen nav={<PhoneNavBar title="收件匣" trailing="完成" large />}>
                 {INBOX.map((bookmark) => <PhoneBookmarkRow bookmark={bookmark} checkbox state="checked" />)}
               </PhoneScreen>
-              <Toast size="phone">加 tag 閱讀/書：18 / 40 · 限流，12 秒後繼續</Toast>
+              <Toast size="phone">加 tag /閱讀/書：18 / 40 · 限流，12 秒後繼續</Toast>
             </PhoneFrame>
           </Figure>
         </Row>
@@ -93,7 +93,7 @@ export default function PhoneStates(): Markup {
                     { label: "編輯…", state: "disabled" },
                     { label: "移動到…", state: "disabled" },
                     { label: "加 tag…", state: "disabled" },
-                    { label: "移除「開發/rust」", state: "disabled" },
+                    { label: "移除「/開發/rust」", state: "disabled" },
                     "separator",
                     { label: "刪除書籤…", state: "disabled" },
                   ]}
@@ -117,7 +117,7 @@ export default function PhoneStates(): Markup {
                 {INBOX.map((bookmark) => <PhoneBookmarkRow bookmark={bookmark} checkbox state="checked" />)}
               </PhoneScreen>
               <PhoneAlert title="加 tag 停在第 19 個" actions={["稍後", "重試 22 個"]}>
-                「CSS grid 版面指南」不確定有沒有寫入：連不上 api.raindrop.io。前 18 個已經加上 閱讀/書，剩下 22
+                「CSS grid 版面指南」不確定有沒有寫入：連不上 api.raindrop.io。前 18 個已經加上 /閱讀/書，剩下 22
                 個還沒確認。
               </PhoneAlert>
             </PhoneFrame>

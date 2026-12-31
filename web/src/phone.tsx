@@ -187,7 +187,16 @@ export function keywordSheet(snap: Snapshot, ui: R.Ui): Markup | "" {
       {snap.keywords.map((k, i) => (
         <>
           {i === 0 || snap.keywords[i - 1].tier !== k.tier ? <PhoneGroup label={S.tier(k.tier)} /> : ""}
-          <PhonePlainRow icon="tag" name={k.name} count={k.count} mark={k.mark} level={k.level} act="keyword" arg={k.name} />
+          <PhonePlainRow
+            icon="tag"
+            name={k.name}
+            count={k.count}
+            mark={k.mark}
+            level={k.level}
+            both={k.tier === 0 && k.placed}
+            act="keyword"
+            arg={k.name}
+          />
         </>
       ))}
     </PhoneKeywordSheet>
@@ -291,7 +300,7 @@ function pivot(snap: Snapshot, ui: R.Ui, shown: NonNullable<Snapshot["pivot"]>):
             <span class="text-muted">{S.appears}</span>
             {shown.contexts.map((c) => (
               <button type="button" class="inline-flex h-11 items-center rounded-control border border-border bg-canvas px-4 text-phone-body" data-act="chip" data-arg={c.tag}>
-                {`${c.parent ?? S.pivotTop} · ${num(c.count)}`}
+                {`${R.contextName(c)} · ${num(c.count)}`}
               </button>
             ))}
           </div>
@@ -632,7 +641,10 @@ export function menuItems(snap: Snapshot, ui: R.Ui): PhoneMenuItem[] {
       { key: "exclude", label: S.groupItems.exclude, checked: mark === "exclude" },
       "separator",
       { key: "pivot", label: S.pivotMenu(m.name) },
-      ...(m.chip ? [] : [{ key: "none", label: PHONE.takeOut, tone: "danger" as const, disabled: mark === "none" }]),
+      ...(m.chip ? [] : [
+        { key: "none", label: PHONE.takeOut, tone: "danger" as const, disabled: mark === "none" },
+        ...R.keywordEdits(snap, m.name, off),
+      ]),
     ];
   }
   if (m.kind === "saved") {
@@ -753,6 +765,8 @@ export function layer(snap: Snapshot, ui: R.Ui): Markup | "" {
         ? R.queryText(snap, d)
         : d.host === "rename"
         ? { title: S.renameTitle(d.tag), confirm: S.renameConfirm, value: d.name, note: S.renameNote }
+        : d.host === "rename_keyword"
+        ? { title: S.renameEverywhereTitle(d.keyword), confirm: S.next, value: d.name, note: S.renameEverywhereNote }
         : d.host === "describe"
         ? { title: S.describeTitle(d.tag), confirm: S.save, value: d.description, note: S.describeNote }
         : { title: S.createTitle(d.parent), confirm: S.add, value: d.name ?? "", note: S.createNote };

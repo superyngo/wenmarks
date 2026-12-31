@@ -20,16 +20,17 @@ import {
   PIVOT_ROWS,
   RUST_TREE,
   SAVED,
+  segments,
   STALE_SAVED,
   TREE,
 } from "../sample.ts";
 
 const QUERY = "rust -async";
 const CHIPS: FilterChip[] = [{ mode: "must", name: "rust" }, { mode: "not", name: "async" }];
-const RUST = BOOKMARKS.filter((bookmark) => bookmark.tags.some((tag) => tag.split("/").includes("rust")));
+const RUST = BOOKMARKS.filter((bookmark) => bookmark.tags.some((tag) => segments(tag).includes("rust")));
 const RESULT = BOOKMARKS.filter((bookmark) =>
-  bookmark.tags.some((tag) => tag.split("/").includes("rust")) &&
-  !bookmark.tags.some((tag) => tag.split("/").includes("async"))
+  bookmark.tags.some((tag) => segments(tag).includes("rust")) &&
+  !bookmark.tags.some((tag) => segments(tag).includes("async"))
 );
 
 /// The tree filtered by the query, with the saved queries under it. `selected` marks a saved row.
@@ -105,7 +106,7 @@ function PivotView(props: { row: number; path: string[]; bookmarks: typeof PIVOT
   );
 }
 
-const EMPTY = ["生活/旅行", "工作/舊專案", "工作/舊專案/草稿"];
+const EMPTY = ["/生活/旅行", "/工作/舊專案", "/工作/舊專案/草稿"];
 
 export default function DesktopDerived(): Markup {
   return (
@@ -224,6 +225,10 @@ export default function DesktopDerived(): Markup {
                       { label: "拿掉", state: "disabled" },
                       "separator",
                       { label: "彙整「rust」", state: "hover" },
+                      "separator",
+                      { label: "全部重新命名（3 個 tag）…" },
+                      { label: "描述 tag…" },
+                      { label: "只刪除 tag（不含 path tag）…", tone: "danger" },
                     ]}
                   />
                 </div>
@@ -235,7 +240,7 @@ export default function DesktopDerived(): Markup {
           </Figure>
           <Figure
             title="根：rust"
-            caption="rust、開發/rust、閱讀/rust 併成一列；清單只列直接標在這三個 tag 的書籤。上方寫出它原本在哪裡，點一下開啟真正的 tag。查詢照樣篩選這棵樹。"
+            caption="rust、/開發/rust、/閱讀/rust 併成一列；清單只列直接標在這三個 tag 的書籤。上方寫出它原本在哪裡，點一下開啟真正的 tag。查詢照樣篩選這棵樹。"
           >
             <PivotView row={0} path={["rust"]} bookmarks={PIVOT_BOOKMARKS} />
           </Figure>
@@ -251,11 +256,11 @@ export default function DesktopDerived(): Markup {
       <Section title="清除空 tag" description="健康檢查的空 tag，保留逐一刪除，另外可以一次清掉全部。">
         <Row columns={1}>
           <Figure title="清單" caption="按鈕在空 tag 的第一列。括號裡是空 tag 總數（含空的上層），不受目前篩選影響。">
-            <HealthView selected="生活/旅行" bulk={EMPTY.length} />
+            <HealthView selected="/生活/旅行" bulk={EMPTY.length} />
           </Figure>
           <Figure title="確認" caption="整批算一步，⌘Z 連同描述一起還原。">
             <HealthView
-              selected="生活/旅行"
+              selected="/生活/旅行"
               bulk={EMPTY.length}
               layer={
                 <Dialog

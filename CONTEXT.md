@@ -44,7 +44,7 @@ development work starts (spec, design, code).
 | Skill | Checked against | Date | Covers here |
 |---|---|---|---|
 | `rust-crossplatform-app` | 1.3.0 | 2026-12-26 | Workspace layout, headless core, stack choice, per-platform hosts, packaging |
-| `taganize-design` | 2.3.0 | 2026-12-23 | Path-tag model, tree and flat views, queries, tag operations, performance |
+| `taganize-design` | 4.0.0 | 2026-12-31 | Plain and path tags, tree and flat views, queries, tag operations, performance |
 | `ui-design` | markers | — | Design system and page mock-ups before app UI code; handoff to app code |
 | `wens-dev-principles` | 2.6.0 | 2026-12-26 | `sync` rules only: the local copy and its sync with the backend |
 

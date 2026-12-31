@@ -148,11 +148,12 @@ export function BelowLine(props: { count: number }): Markup {
 const MARK: Record<ChipMode, KeywordMark> = { must: "include", any: "any", not: "exclude" };
 
 /// The left panel: three destinations, then both filters at once. `place` is the selected tree row,
-/// root when absent. 已存查詢 and 收藏集 start closed.
+/// root when absent, none with `nowhere`. 已存查詢 and 收藏集 start closed.
 export function FilterSidebar(
   props: {
     view: ReturnType<typeof oneView>;
     place?: string;
+    nowhere?: boolean;
     closed?: ("tree" | "keywords")[];
     treeStates?: Record<string, RowState>;
     keywordStates?: Record<string, RowState>;
@@ -181,7 +182,10 @@ export function FilterSidebar(
           </>
         }
       >
-        <TreeRow node={root} state={props.treeStates?.root ?? (props.place === undefined ? "selected" : "default")} />
+        <TreeRow
+          node={root}
+          state={props.treeStates?.root ?? (props.place === undefined && !props.nowhere ? "selected" : "default")}
+        />
         {view.rows.map(({ path, node }) => (
           <TreeRow node={node} state={props.treeStates?.[path] ?? (path === props.place ? "selected" : "default")} />
         ))}
@@ -197,6 +201,7 @@ export function FilterSidebar(
                 mark={row.mode ? MARK[row.mode] : "none"}
                 level={row.count === 0 ? "dim" : "normal"}
                 state={props.keywordStates?.[row.name]}
+                both={row.both}
               />
             ))}
           </>

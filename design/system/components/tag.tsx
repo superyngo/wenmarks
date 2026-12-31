@@ -1,19 +1,21 @@
 import type { Markup } from "@design/jsx/jsx-runtime";
 import { Icon } from "./icon.tsx";
+import { placed, segments } from "../sample.ts";
 
 export type ChipState = "default" | "hover" | "selected" | "removable";
 export const CHIP_STATES = ["default", "hover", "selected", "removable"] as const satisfies readonly ChipState[];
 
-/// A path tag. Segments are separated by a dimmed `/`; the full path is always shown.
+/// A tag. A path tag shows its leading `/` and every segment, a plain tag its one name (D146).
 export function TagChip(props: { path: string; state?: ChipState; size?: "desktop" | "phone" }): Markup {
   const state = props.state ?? "default";
   const size = props.size === "phone" ? "h-7 px-2 text-phone-caption" : "h-5 px-1.5 text-caption";
-  const segments = props.path.split("/");
   return (
     <span class={`inline-flex shrink-0 items-center gap-0.5 rounded-chip ${size} ${fill(state)}`}>
-      {segments.map((segment, index) => (
+      {segments(props.path).map((segment, index) => (
         <>
-          {index > 0 ? <span class={state === "selected" ? "opacity-70" : "text-dim"}>/</span> : ""}
+          {index > 0 || placed(props.path)
+            ? <span class={state === "selected" ? "opacity-70" : "text-dim"}>/</span>
+            : ""}
           <span>{segment}</span>
         </>
       ))}

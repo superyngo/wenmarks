@@ -8,19 +8,19 @@ built. Stack: [ADR 0002](../adr/0002-core-stack.md). Check: `scripts/check-core`
 
 | Input | Parser | Rule |
 |---|---|---|
-| A path the owner types (add a tag, rename, create) | `TagPath::parse`, strict | Refuses an empty path, an empty or whitespace-only segment (`a//b`, `/a`, `a/`), a backslash not followed by `/` or `\`, and `(untagged)` as the first segment. Every accepted string round-trips: `format(parse(s)) == s` |
-| A tag string read from the backend | `TagPath::parse_stored`, lenient | Drops empty segments and unescapes any character, as the `taganize-design` reference does. A string with no segment left, or starting with `(untagged)`, maps to no tag |
+| A path the owner types (add a tag, rename, create) | `TagPath::parse`, strict | A leading `/` makes a path tag, none a plain tag of one name. Refuses `a/b` (`PathError::Unrooted`), an empty tag, an empty or whitespace-only segment (`/a//b`, `/a/`), a backslash not followed by `/` or `\`, and `(untagged)` or `(unplaced)` as the first segment. Every accepted string round-trips: `format(parse(s)) == s` |
+| A tag string read from the backend | `TagPath::parse_stored`, lenient | With a leading `/`, a path tag; without one, a plain tag whose one name is the whole string, `/` included. Drops empty segments and unescapes any character, as the `taganize-design` reference does. A string with no segment left, or starting with a reserved name, maps to no tag |
 
 A bookmark keeps its stored tag strings unchanged; the parser only decides which tag each string
 maps to. A string is rewritten only when an operation changes that tag, and then in the escaped
-form of `TagPath::format`. So `a//b` stays `a//b` on the server until the owner edits that tag.
+form of `TagPath::format`. So `/a//b` stays `/a//b` on the server until the owner edits that tag.
 
 A new name the owner supplies passes `path.valid` (spec §8.9) inside `ops::plan`, after the strict
 parse: every segment past the longest prefix that already exists is normalized by
 `normalize_segment` (Unicode NFC, trimmed) and refused by `segment_problem` when it is empty, holds
 a control character or line break, starts with `-` or `+`, or is exactly `*`; `(untagged)` as the
-first segment is refused too. A tag that exists is used as stored, so `工具/-舊` stays usable and
-`工具/-舊/新` is legal while `工具/-新` is not. `Refusal::BadPath` names the segment at fault (the
+first segment is refused too. A tag that exists is used as stored, so `/工具/-舊` stays usable and
+`/工具/-舊/新` is legal while `/工具/-新` is not. `Refusal::BadPath` names the segment at fault (the
 whole path for an empty segment), escaping control characters in the message.
 
 Segments are interned once with their keyword, the segment after full Unicode case folding
@@ -31,6 +31,8 @@ Segments are interned once with their keyword, the segment after full Unicode ca
 The truth is the bookmark records plus the Tag catalog's entries; the trie is an index over them,
 equal to a rebuild after every change (`Pool::verify`, run by the tests after each step).
 
+- Plain tags are nodes under a second hidden top, `PLAIN`, beside `ROOT` (`is_plain`; depth 0, no parent), so the children of
+  `ROOT` are the tree alone while keywords, counts and bitmaps cover both kinds. `unplaced()` gives the bookmarks with plain tags only.
 - A tag exists exactly when it is a stored path of a live bookmark, a catalog entry, or an ancestor
   of one. A tag emptied by a change from elsewhere disappears with its last member; an empty tag
   lives only through its catalog entry (spec §4). Entries sit on their tag, so they follow it.
@@ -39,8 +41,8 @@ equal to a rebuild after every change (`Pool::verify`, run by the tests after ea
   their subtree sets.
 - A bookmark's membership in a subtree or keyword set depends only on its own tags, so a change to
   one bookmark unlinks and relinks along its own ancestor chains, then prunes tags it left empty.
-- A prefix tag kept beside a deeper one (`dev` next to `dev/web`) stays as stored and makes the
-  bookmark a direct member of both. Stored strings that map to the same tag (`a//b`, `a/b`) count
+- A prefix tag kept beside a deeper one (`/dev` next to `/dev/web`) stays as stored and makes the
+  bookmark a direct member of both. Stored strings that map to the same tag (`/a//b`, `/a/b`) count
   once. A bookmark whose strings map to no tag is in the Inbox.
 - Beside its record a bookmark keeps its title, URL, excerpt and note folded, for the text search.
 - `upsert` and `remove` take server-confirmed records (spec §7.5); `set_entry` adds or clears a
@@ -48,14 +50,14 @@ equal to a rebuild after every change (`Pool::verify`, run by the tests after ea
 
 ## Query (`query.rs`)
 
-The `taganize-design` grammar (spec §8.2): keywords, `-exclude`, `+include`, rooted `a/b` and
-`a/`, fragment `*/x/y`, `a|b` inside a term, double-quoted terms, `(untagged)` as an exact term.
+The `taganize-design` grammar (spec §8.2): keywords, `-exclude`, `+include`, rooted `/a/b` and
+`/a`, fragment `*/x/y`, `a|b` inside a term, double-quoted terms, `(untagged)` and `(unplaced)` as exact terms.
 Spaces and commas separate terms; `\,` or quotes keep a comma in a term, and `format_term` escapes
 one. Every term folds case with full Unicode folding; tags stay stored as written.
 
-- An empty query matches every bookmark. A double quote left open is the one parse error
-  (`QueryError::UnclosedQuote`); the host keeps the last result (design page 01).
-- Terms are parsed leniently like stored tags: `a//b` in a query is `a/b`, and `/` alone matches
+- An empty query matches every bookmark. A double quote left open (`QueryError::UnclosedQuote`) and `a/b` without the
+  leading `/` (`QueryError::Unrooted`) are the parse errors; the host keeps the last result (design page 01).
+- Terms are parsed leniently like stored tags: `/a//b` in a query is `/a/b`, and `/` alone matches
   nothing.
 - Tests compare every query with a linear scan over the records (`query::brute`).
 - The three groups of keywords (D134) live in this grammar: `rust wasm|async -待讀`. The first OR term
@@ -79,7 +81,7 @@ meaning. A blank text gives `None` and filters nothing. Tests compare it with a 
 | Tree (`tree`, `children`) | Rows depth first, children sorted by folded name then name. `count` is the distinct subtree count, `direct` the bookmarks tagged exactly there. Without a filter, empty tags show with 0; with one, tags with no hit are pruned, but for the shown place and its ancestors (D134), and counts are within the result |
 | Bookmarks at a tag (`at_tag`) | Only those tagged exactly there (`view.leaf-placement`), newest first |
 | Subtree mode (`in_subtree`, `under`) | Every bookmark of the tag's subtree once, newest first: the set its count measures (`view.subtree-mode`). `under` gives an entry's tags inside the subtree relative to the tag, formatted and sorted; empty when it is tagged at the tag itself |
-| Keywords (`keywords`) | Every keyword (folded segment), empty tags included, shown in the spelling of its tag with the most members. Ordered by `tier` (`view.keyword-tiers`: the shallowest level it sits at, 1 for a first segment), then total count desc, then name, so a keyword keeps its place while the query changes. `count` is within the filter. `level` (`view.keyword-related`): `include` and `exclude` for plain terms of the query (OR alternatives included), `related` on one path with an included keyword for a bookmark in the result, `normal`, `dim` at count 0. Each row also carries the query's `mark` for a click (spec §8.2); one the pool lacks is not listed |
+| Keywords (`keywords`) | Every keyword (folded segment), empty tags included, shown in the spelling of its tag with the most members. Ordered by `tier` (`view.keyword-tiers`: the shallowest level it sits at, 1 for a first segment, 0 for a plain tag), then total count desc, then name, so a keyword keeps its place while the query changes. `count` is within the filter. `level` (`view.keyword-related`): `include` and `exclude` for plain terms of the query (OR alternatives included), `related` on one path with an included keyword for a bookmark in the result, `normal`, `dim` at count 0. Each row also carries the query's `mark` for a click (spec §8.2); one the pool lacks is not listed. `plain` and `description` give the plain tag of that name, `placed` whether the name is in the tree too, `tags` how many tags carry it |
 | Inbox (`inbox`) | Bookmarks with no tag, newest first (`created`, then id) |
 | Collections (`collections`, `in_collection`) | Unsorted (`-1`) first, then known collections by title, then ids the pool has but the list lacks; counts within the place, the keywords and the text, not the selected collection (D2). The facet is ANDed with them |
 | Suggestions (`suggest`) | Keywords that contain a typed text, those starting with it first, then by count; picked ones left out |
@@ -103,7 +105,8 @@ removed (for the confirmation, spec §7.6, and the done toast).
 | `MoveTag` | Replaces the source tag's strings with the target, in place; from the Inbox (`from: None`) it is a copy |
 | `MoveWithin`, `RemoveWithin` | Subtree mode (`view.subtree-mode`, reference `move_listed`, `remove_listed`): every string under `root` goes (a target inside the subtree stays), the move puts the target once in place of the first; the bookmark must have a tag inside the subtree. Tags the edit empties inside the subtree stay as empty tags. `ops::tags_within` lists what an edit there acts on |
 | `CreateTag`, `Describe` | A catalog entry; clearing the description of a tag with members drops its entry |
-| `Rename`, `Reparent`, `Merge` | Every path under the tag is rebased onto the target, in bookmarks and catalog entries; an existing exact path merges, and on an entry clash the target's description wins. Into itself or below itself is refused; into an ancestor is legal |
+| `Rename`, `Reparent`, `Merge` | Every path under the tag is rebased onto the target, in bookmarks and catalog entries; an existing exact path merges, and on an entry clash the target's description wins. Into itself or below itself is refused; into an ancestor is legal. The kind never changes: `Refusal::OtherKind`; a plain tag as a place is `NoPlace` |
+| `RenameKeyword { name, to }` | The name (case folded) changes in every tag that has it, plain and in paths, with the catalog entries; confirmed first with the tags listed, one undo step |
 | `DeleteTag` | Drops every string under the tag and the entries under it; bookmarks left with none go to the Inbox |
 | `DeleteBookmarks` | The bookmarks leave the pool (to the Raindrop trash) |
 | `EditBookmark` | Sets title, link and note (`Edit::fields`); the link must be `http(s)://` and non-empty (`check_link`, else `BadLink`); the same values change nothing; tags change only through the tag operations |
@@ -155,6 +158,9 @@ bookmarks are left to the Inbox count.
 | `EmptyTag` | Tags with no bookmark | `DeleteTag` (刪除 tag…) |
 | `PrefixTag` | A tag kept on a bookmark beside a deeper tag under it | `RemoveTag` from those bookmarks (移除 …) |
 | `CaseVariant` | Paths equal after case folding | `Merge` |
+| `PlainOnly` | Bookmarks with plain tags only, which no place in the tree lists | `View` of the bookmarks |
+| `BothKinds` | A name that is a plain tag and also in the tree | `View` of the keyword |
+| `Unrooted` | A stored tag that holds `/` but does not start with one (`a/b`) | `View` of the bookmarks |
 | `BadName` | A tag whose own segment breaks `path.valid` (`-舊`, `*`, a control character), or is not normalized (not NFC, edge spaces) | `Rename` with the `problem` (重新命名…), or `Normalize` to the normalized name (轉成 NFC… / 去掉空白…), which runs `Rename` and so merges into a tag already spelled so |
 
 Tests: the reference health hand case (`tests/taganize_cases.rs` `health_by_hand`, limit 3) and
@@ -284,10 +290,11 @@ milliseconds) on the intents that need it.
 | `Run { op }` | Plans against the cache: a refusal is a toast; delete tag, delete bookmarks, a subtree-mode edit that touches more tags than bookmarks (design page 26: the tags inside the subtree as chips, `移動` or a danger `移除`), and batches over 20 requests are confirmed first; otherwise queued |
 | `Undo { record }`, `Redo { record }` | Runs the latest record as `Op::Restore` through `Run`; nothing to undo, a stale `record` or a running write is a toast (D46) |
 | `Confirmed`, `Dismissed` | Answers to a `Confirm`: run, retry the rest of a stopped batch, rebuild the catalog |
-| `ShowTree`, `ShowInbox`, `ShowHealth`, `ToggleOpen`, `OpenAll`, `SetQuery`, `SetCollection`, `Select`, `SetMaxDepth` | View state |
+| `ShowInbox`, `ShowHealth`, `ToggleOpen`, `OpenAll`, `SetQuery`, `SetCollection`, `Select`, `SetMaxDepth` | View state |
+| `ShowTree { tag, root }` | A place, or with no `tag` the row `root` (`root: true`), else no place, which lists every bookmark (`View::root`) |
 | `SetKeyword { name, mark }`, `DropTerm { term }` | Rewrite the query with `query::set_keyword` and `drop_term` |
 | `SetText { text, exact }`, `ClearFilters` | The text search; clearing it and the keywords |
-| `SetSubtree { on }` | The 只列這層 / 含子 tag switch; `list` is then the subtree of the shown tag, with each entry's relative paths in `under`, or every bookmark at the root |
+| `SetSubtree { on }` | The 只列這層 / 含子 tag switch; `list` is then the subtree of the shown tag, with each entry's relative paths in `under`, or every bookmark at the root. With no place it changes nothing in the list |
 | `Locale { languages }` | `navigator.languages`, for 跟瀏覽器; kept across sign-out |
 
 | Effect | Host does |
@@ -336,7 +343,7 @@ milliseconds) on the intents that need it.
   list).
 - `Session::duplicates(link)` lists the bookmarks whose link matches after `normalize_url` (spec
   §8.5: scheme and host case fold, a trailing slash drops, queries stay), for the add form.
-- `Session::complete(text, limit)` gives the tag picker its completions (`views::complete`): tags
+- `Session::complete(text, places, limit)`, path tags alone with `places`, gives the tag picker its completions (`views::complete`): tags
   whose escaped path contains the text, case folded; paths starting with it first, then a segment
   starting with it, then anywhere, each by count.
 - `Session::export(now)` is the backup file of spec §8.7: pretty JSON `{ version: 1, exported,
@@ -382,7 +389,7 @@ no intent, effect or snapshot key holds a token (only the `has_token` flag) and 
 ## wasm surface (`wenmarks-ffi`)
 
 `wenmarks-ffi` (with `wasm-bindgen` 0.2.130 and `serde-wasm-bindgen` 0.6.5, as named in ADR 0002) exports one class, `Session`: `new Session()`, `dispatch(intent)` (returns the
-snapshot with its effects), `snapshot()` (without effects), `complete(text, limit)` (tag-picker
+snapshot with its effects), `snapshot()` (without effects), `complete(text, places, limit)` (tag-picker
 completions, `[{ path, count }]`) `members(tag)` (ids, for pasting a copied tag), `duplicates(link)` (bookmarks, for the add form), `bookmarks(ids)`, `tag_refusal(text)` (`Session::tag_refusal`, `ops::path_refusal`: the refusal text for a typed tag path the op would refuse, by the same rules as `plan` (spec §8.9), checked before the picker or the new-tag dialog closes) and `export(now)` (the backup file's JSON text). Intents go in and snapshots come out
 as plain JS objects through `serde-wasm-bindgen` (JSON-compatible: maps as objects, ids and
 `now` as numbers). It holds no logic.

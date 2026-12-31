@@ -19,7 +19,7 @@ export default function DesktopDragMenu(): Markup {
         <Row columns={1}>
           <Figure
             title="拖曳 2 個書籤到 閱讀"
-            caption="移動 = 把 開發/rust 換成 閱讀；按住 ⇧ 改成加 tag，只加上 閱讀、保留 開發/rust。"
+            caption="移動 = 把 /開發/rust 換成 閱讀；按住 ⇧ 改成加 tag，只加上 閱讀、保留 /開發/rust。"
           >
             <DesktopShell
               query={<SearchBar />}
@@ -46,7 +46,7 @@ export default function DesktopDragMenu(): Markup {
       >
         <Row columns={1}>
           <Figure
-            title="右鍵 · 開發/rust"
+            title="右鍵 · /開發/rust"
             caption="重新命名、移動、合併都連子 tag 一起；目標已存在就合併（op.folder-merge）。新增的空 tag 記在 tag 目錄裡。刪除 tag 見下一頁。"
           >
             <DesktopShell
@@ -57,7 +57,7 @@ export default function DesktopDragMenu(): Markup {
               layer={
                 <div class="absolute left-52 top-64">
                   <Menu
-                    title="開發/rust · 128 個書籤"
+                    title="/開發/rust · 128 個書籤"
                     items={[
                       { label: "重新命名…", shortcut: "F2", state: "hover" },
                       { label: "移動到…" },

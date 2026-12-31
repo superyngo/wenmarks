@@ -21,7 +21,7 @@ function SettingsGroup(props: { title: string; children: Child }): Markup {
 }
 
 /// A tag spelled with a combining accent (not NFC), as a macOS file name often arrives.
-const DECOMPOSED = "生活/Cafe\u0301";
+const DECOMPOSED = "/生活/Cafe\u0301";
 
 /// The settings page body; `theme` is the active 主題 option.
 function SettingsBody(props: { theme: number }): Markup {
@@ -124,9 +124,9 @@ export default function DesktopHealthSettings(): Markup {
                   <span class="text-title font-semibold">成員相同</span>
                   <span class="text-body">這兩個 tag 標在同一組 9 個書籤上，可以合併成一個。</span>
                   <div class="flex flex-wrap items-center gap-1">
-                    <TagChip path="工具/書籤" />
+                    <TagChip path="/工具/書籤" />
                     <span class="text-muted">→</span>
-                    <TagChip path="開發/web/raindrop" />
+                    <TagChip path="/開發/web/raindrop" />
                   </div>
                   <div class="flex flex-col gap-1 text-caption text-muted">
                     <span>Raindrop.io REST API 文件</span>
@@ -145,7 +145,7 @@ export default function DesktopHealthSettings(): Markup {
         </Row>
         <Row columns={1}>
           <Figure
-            title="選取「名稱不合規 · 生活/Café」"
+            title="選取「名稱不合規 · /生活/Café」"
             caption="這個 tag 的 é 是 e 加上重音符號兩個字元（常見於 macOS），看起來一樣，比對時卻不同。轉成 NFC 就是重新命名成單一字元的寫法；那個寫法已經有 tag 時合併過去。按了先確認，不會自動改。"
           >
             <HealthView
@@ -157,7 +157,7 @@ export default function DesktopHealthSettings(): Markup {
                   <div class="flex flex-wrap items-center gap-1">
                     <TagChip path={DECOMPOSED} />
                     <span class="text-muted">→</span>
-                    <TagChip path="生活/Café" />
+                    <TagChip path="/生活/Café" />
                   </div>
                   <span class="text-caption text-muted">é 寫成 e＋重音符號（2 個字元）→ é（1 個字元）· 3 個書籤</span>
                   <CallNote>Raindrop 呼叫 3 次：重新命名 1 次＋tag 目錄 2 次</CallNote>

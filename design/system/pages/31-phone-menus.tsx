@@ -16,7 +16,7 @@ const BOOKMARK_ITEMS: MenuItem[] = [
   { label: "編輯…" },
   { label: "移動到…" },
   { label: "加 tag…" },
-  { label: "移除「開發/rust」" },
+  { label: "移除「/開發/rust」" },
   "separator",
   { label: "刪除書籤…", tone: "danger" },
 ];
@@ -109,7 +109,7 @@ export default function PhoneMenus(): Markup {
                     { label: "刪除 tag…", tone: "danger" },
                   ]}
                   size="phone"
-                  title="開發/rust/wasm"
+                  title="/開發/rust/wasm"
                   width="w-60"
                 />
               </div>
@@ -117,18 +117,18 @@ export default function PhoneMenus(): Markup {
           </Figure>
           <Figure
             title="移動到…"
-            caption="同一個 tag 選擇器，填滿底部面板。「移動」把 開發/rust 換成選的 tag；「加 tag…」則是加上它。"
+            caption="同一個 tag 選擇器，填滿底部面板。「移動」把 /開發/rust 換成選的 tag；「加 tag…」則是加上它。"
           >
             <RustScreen>
               <PhoneSheet title="移動到" confirm="移動">
                 <TagPicker
-                  target={`「${TARGET.title}」從 開發/rust 移到`}
+                  target={`「${TARGET.title}」從 /開發/rust 移到`}
                   selected={[]}
                   typed="閱讀/"
                   options={[
-                    { path: "閱讀/書", count: 44, highlighted: true },
-                    { path: "閱讀/待讀", count: 29 },
-                    { path: "閱讀/待讀/論文", count: 3 },
+                    { path: "/閱讀/書", count: 44, highlighted: true },
+                    { path: "/閱讀/待讀", count: 29 },
+                    { path: "/閱讀/待讀/論文", count: 3 },
                   ]}
                   size="phone"
                 />

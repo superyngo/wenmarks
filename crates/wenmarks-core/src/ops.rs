@@ -23,7 +23,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::backend::NewBookmark;
 use crate::catalog::{self, CATALOG_LIMIT, SavedFilter, Setting, Settings, TagEntry, Theme};
-use crate::path::{PathError, TagPath, UNTAGGED, fold, normalize_segment, segment_problem};
+use crate::path::{PathError, TagPath, fold, is_reserved, normalize_segment, segment_problem};
 use crate::pool::{Ix, NodeId, Pool};
 use crate::query::find_all;
 use crate::record::{BookmarkId, CollectionId};
@@ -76,6 +76,12 @@ pub enum Op {
     Rename {
         tag: TagPath,
         name: String,
+    },
+    /// Rename a keyword everywhere (`op.rename-keyword`): the plain tag and every segment of that name,
+    /// case folded. One undo step.
+    RenameKeyword {
+        name: String,
+        to: String,
     },
     /// Move a tag with its subtree under `parent` (`None`: the top level).
     Reparent {
@@ -229,7 +235,7 @@ impl Record {
                 .iter()
                 .map(|(n, q)| (n.clone(), pool.queries().get(n).cloned(), q.clone()))
                 .collect(),
-            moved: crate::backend::subtree_moves(op),
+            moved: crate::backend::rebases(pool, op),
         })
     }
 }
@@ -341,6 +347,15 @@ pub enum Refusal {
         tag: String,
         did_you_mean: Vec<String>,
     },
+    /// A plain tag has no place in the tree, which this operation needs.
+    NoPlace {
+        tag: String,
+    },
+    /// A plain tag and a path tag do not merge.
+    OtherKind {
+        from: String,
+        into: String,
+    },
     IntoItself {
         from: String,
         into: String,
@@ -368,6 +383,7 @@ pub enum PathErrorKind {
     EmptySegment,
     BadEscape,
     Reserved,
+    Unrooted,
     Control,
     Sign,
     Wildcard,
@@ -379,6 +395,7 @@ fn bad_path(e: PathError, segment: &str) -> Refusal {
         PathError::EmptySegment => PathErrorKind::EmptySegment,
         PathError::BadEscape => PathErrorKind::BadEscape,
         PathError::Reserved => PathErrorKind::Reserved,
+        PathError::Unrooted => PathErrorKind::Unrooted,
         PathError::Control => PathErrorKind::Control,
         PathError::Sign => PathErrorKind::Sign,
         PathError::Wildcard => PathErrorKind::Wildcard,
@@ -407,7 +424,7 @@ fn new_path(pool: &Pool, p: &TagPath) -> Result<TagPath, Refusal> {
         .rev()
         .find(|&k| k == 0 || pool.find(&p.prefix(k)).is_some())
         .unwrap_or(0);
-    let mut segs = p.prefix(kept).segments().to_vec();
+    let mut out = p.prefix(kept);
     for s in &p.segments()[kept..] {
         let n = normalize_segment(s);
         if let Some(e) = segment_problem(&n) {
@@ -418,12 +435,28 @@ fn new_path(pool: &Pool, p: &TagPath) -> Result<TagPath, Refusal> {
             };
             return Err(bad_path(e, &shown));
         }
-        segs.push(n);
+        out.push(n);
     }
-    if kept == 0 && segs[0] == UNTAGGED {
-        return Err(bad_path(PathError::Reserved, UNTAGGED));
+    if kept == 0 && is_reserved(&out.segments()[0]) {
+        return Err(bad_path(PathError::Reserved, &out.segments()[0]));
     }
-    Ok(TagPath::from_trusted(segs))
+    Ok(out)
+}
+
+/// `tag` at the top level; a reserved name, legal further down, is refused there.
+fn top(tag: &TagPath) -> Result<TagPath, Refusal> {
+    match tag.last() {
+        n if is_reserved(n) => Err(bad_path(PathError::Reserved, n)),
+        n => Ok(TagPath::from_trusted(vec![n.to_string()])),
+    }
+}
+
+/// A place in the tree: what a move goes from and to.
+fn place(p: &TagPath) -> Result<(), Refusal> {
+    match p.placed() {
+        true => Ok(()),
+        false => Err(Refusal::NoPlace { tag: p.format() }),
+    }
 }
 
 fn node(pool: &Pool, p: &TagPath) -> Result<NodeId, Refusal> {
@@ -452,7 +485,14 @@ fn carried(pool: &Pool, ix: Ix, p: &TagPath) -> Result<(), Refusal> {
     if pool.find(p).is_some_and(|n| mine.contains(&n)) {
         return Ok(());
     }
-    let did_you_mean = find_all(pool, p.segments())
+    let named = if p.placed() {
+        find_all(pool, p.segments())
+    } else {
+        let key = pool.names().key_of_folded(&fold(p.last()));
+        let nodes = key.into_iter().flat_map(|k| pool.key_nodes(k));
+        nodes.filter(|&n| pool.is_plain(n)).collect()
+    };
+    let did_you_mean = named
         .into_iter()
         .filter(|n| mine.contains(n))
         .map(|n| pool.path(n).format())
@@ -788,8 +828,10 @@ pub fn plan(pool: &Pool, op: &Op) -> Result<Edit, Refusal> {
         }
         Op::MoveTag { ids, from, to } => {
             let to = new_path(pool, to)?;
+            place(&to)?;
             let ixs = bookmarks(pool, ids)?;
             if let Some(from) = from {
+                place(from)?;
                 for &ix in &ixs {
                     carried(pool, ix, from)?;
                 }
@@ -827,6 +869,7 @@ pub fn plan(pool: &Pool, op: &Op) -> Result<Edit, Refusal> {
         }
         Op::MoveWithin { ids, root, to } => {
             let to = new_path(pool, to)?;
+            place(&to)?;
             let ixs = bookmarks(pool, ids)?;
             for &ix in &ixs {
                 within(pool, ix, root)?;
@@ -885,20 +928,53 @@ pub fn plan(pool: &Pool, op: &Op) -> Result<Edit, Refusal> {
         }
         Op::Rename { tag, name } => {
             node(pool, tag)?;
-            let to = match tag.parent() {
-                Some(p) => p.child(name),
-                None => TagPath::from_trusted(vec![name.clone()]),
-            };
-            let to = new_path(pool, &to)?;
+            let to = new_path(pool, &tag.renamed(name))?;
             if &to != tag {
                 d.move_subtree(tag, &to)?;
             }
         }
+        Op::RenameKeyword { name, to } => {
+            let to = normalize_segment(to);
+            if let Some(e) = segment_problem(&to) {
+                return Err(bad_path(e, &to));
+            }
+            if is_reserved(&to) {
+                return Err(bad_path(PathError::Reserved, &to));
+            }
+            let key = pool.names().key_of_folded(&fold(name));
+            let members = key
+                .and_then(|k| pool.keyword(k))
+                .ok_or_else(|| Refusal::NoSuchTag { tag: name.clone() })?;
+            for ix in members {
+                let v = d
+                    .current(ix)
+                    .iter()
+                    .map(|s| match TagPath::parse_stored(s) {
+                        Some(p) if p.rename_all(name, &to) != p => p.rename_all(name, &to).format(),
+                        _ => s.clone(),
+                    });
+                let v = v.collect();
+                d.set(ix, dedupe(v));
+            }
+            // An entry already at the new name keeps its own description.
+            let (stay, moved): (Vec<_>, Vec<_>) = std::mem::take(&mut d.after)
+                .into_iter()
+                .partition(|(p, _)| &p.rename_all(name, &to) == p);
+            d.after.extend(stay);
+            for (p, e) in moved {
+                let slot = d.after.entry(p.rename_all(name, &to)).or_default();
+                if slot.description.is_none() {
+                    slot.description = e.description;
+                }
+            }
+        }
         Op::Reparent { tag, parent } => {
             node(pool, tag)?;
+            place(tag)?;
             let to = match parent {
                 Some(p) => {
                     node(pool, p)?;
+                    place(p)?;
                     if p.starts_with(tag) {
                         return Err(Refusal::IntoItself {
                             from: tag.format(),
@@ -907,7 +983,7 @@ pub fn plan(pool: &Pool, op: &Op) -> Result<Edit, Refusal> {
                     }
                     p.child(tag.last())
                 }
-                None => TagPath::from_trusted(vec![tag.last().to_string()]),
+                None => top(tag)?,
             };
             if &to != tag {
                 d.move_subtree(tag, &to)?;
@@ -915,14 +991,19 @@ pub fn plan(pool: &Pool, op: &Op) -> Result<Edit, Refusal> {
         }
         Op::LinkFolder { tag, parent } => {
             node(pool, tag)?;
+            place(tag)?;
             if let Some(p) = parent {
                 node(pool, p)?;
+                place(p)?;
                 if p.starts_with(tag) {
                     return Err(Refusal::IntoItself {
                         from: tag.format(),
                         into: p.format(),
                     });
                 }
+            }
+            if parent.is_none() {
+                top(tag)?;
             }
             let to = link_target(tag, parent.as_ref());
             if &to == tag {
@@ -933,6 +1014,12 @@ pub fn plan(pool: &Pool, op: &Op) -> Result<Edit, Refusal> {
         Op::Merge { from, into } => {
             node(pool, from)?;
             node(pool, into)?;
+            if from.placed() != into.placed() {
+                return Err(Refusal::OtherKind {
+                    from: from.format(),
+                    into: into.format(),
+                });
+            }
             if into.starts_with(from) {
                 return Err(Refusal::IntoItself {
                     from: from.format(),
@@ -1234,28 +1321,28 @@ pub(crate) mod tests {
             description: Some(d.into()),
         };
         let mut pool = Pool::load(
-            [bm(1, &["a/b"])],
+            [bm(1, &["/a/b"])],
             [
-                (p("a"), described("kept")),
-                (p("a/gone"), TagEntry::default()),
-                (p("x/y/z"), described("d")),
+                (p("/a"), described("kept")),
+                (p("/a/gone"), TagEntry::default()),
+                (p("/x/y/z"), described("d")),
             ],
         );
         assert_eq!(
             empty_tags(&pool),
-            [p("a/gone"), p("x"), p("x/y"), p("x/y/z")]
+            [p("/a/gone"), p("/x"), p("/x/y"), p("/x/y/z")]
         );
         let e = run(&mut pool, Op::CleanupEmpty).unwrap();
         assert_eq!(e.tags_removed, 4);
         assert!(e.tags.is_empty());
-        assert_eq!(pool.entries(), [(p("a"), described("kept"))].into());
-        assert!(pool.find(&p("x")).is_none() && pool.find(&p("a/b")).is_some());
+        assert_eq!(pool.entries(), [(p("/a"), described("kept"))].into());
+        assert!(pool.find(&p("/x")).is_none() && pool.find(&p("/a/b")).is_some());
         assert_eq!(run(&mut pool, Op::CleanupEmpty), Err(Refusal::NothingEmpty));
     }
 
     #[test]
     fn edit_bookmark_sets_fields_only() {
-        let mut pool = Pool::load([bm(1, &["a/b"])], []);
+        let mut pool = Pool::load([bm(1, &["/a/b"])], []);
         let op = |title: &str, link: &str| Op::EditBookmark {
             id: 1,
             title: Some(title.into()),
@@ -1269,7 +1356,7 @@ pub(crate) mod tests {
             (b.title.as_str(), b.link.as_str(), b.note.as_str()),
             ("T", "https://x.test/a", "n")
         );
-        assert_eq!(b.tags, ["a/b"]);
+        assert_eq!(b.tags, ["/a/b"]);
         assert!(
             plan(&pool, &op("T", "https://x.test/a"))
                 .unwrap()
@@ -1277,7 +1364,7 @@ pub(crate) mod tests {
         );
         for bad in [
             "",
-            "ftp://x",
+            "/ftp://x",
             "javascript:alert(1)",
             "https://",
             "http://a b",
@@ -1303,73 +1390,73 @@ pub(crate) mod tests {
 
     #[test]
     fn move_keeps_other_tags_and_strings() {
-        let mut pool = Pool::load([bm(1, &["a//b", "x", "keep\\me"]), bm(2, &["a/b"])], []);
+        let mut pool = Pool::load([bm(1, &["/a//b", "/x", "/keep\\me"]), bm(2, &["/a/b"])], []);
         run(
             &mut pool,
             Op::MoveTag {
                 ids: vec![1],
-                from: Some(p("a/b")),
-                to: p("c"),
+                from: Some(p("/a/b")),
+                to: p("/c"),
             },
         )
         .unwrap();
         assert_eq!(
             tags(&pool, 1),
-            ["c", "x", "keep\\me"],
+            ["/c", "/x", "/keep\\me"],
             "untouched strings stay as stored"
         );
         let e = run(
             &mut pool,
             Op::MoveTag {
                 ids: vec![2],
-                from: Some(p("a/b")),
-                to: p("x"),
+                from: Some(p("/a/b")),
+                to: p("/x"),
             },
         )
         .unwrap();
         assert_eq!(
             e.entries,
-            BTreeMap::from([(p("a/b"), Some(TagEntry::default()))]),
+            BTreeMap::from([(p("/a/b"), Some(TagEntry::default()))]),
             "emptied tag kept"
         );
-        assert!(pool.find(&p("a/b")).is_some());
+        assert!(pool.find(&p("/a/b")).is_some());
         run(
             &mut pool,
             Op::MoveTag {
                 ids: vec![1],
-                from: Some(p("c")),
-                to: p("x"),
+                from: Some(p("/c")),
+                to: p("/x"),
             },
         )
         .unwrap();
         assert_eq!(
             tags(&pool, 1),
-            ["x", "keep\\me"],
+            ["/x", "/keep\\me"],
             "moving onto a carried tag drops the source"
         );
     }
 
     #[test]
     fn refusals_change_nothing() {
-        let mut pool = Pool::load([bm(1, &["x/Tools"]), bm(2, &[])], []);
+        let mut pool = Pool::load([bm(1, &["/x/Tools"]), bm(2, &[])], []);
         let before = pool.entries();
         let r = run(
             &mut pool,
             Op::RemoveTag {
                 ids: vec![1],
-                tag: p("x/tools"),
+                tag: p("/x/tools"),
             },
         )
         .unwrap_err();
         assert_eq!(
             r,
             Refusal::NotTagged {
-                tag: "x/tools".into(),
-                did_you_mean: vec!["x/Tools".into()]
+                tag: "/x/tools".into(),
+                did_you_mean: vec!["/x/Tools".into()]
             }
         );
-        assert!(r.message().contains("x/Tools"));
-        let ws = TagPath::parse_stored("a/ ").unwrap();
+        assert!(r.message().contains("/x/Tools"));
+        let ws = TagPath::parse_stored("/a/ ").unwrap();
         let r = plan(
             &pool,
             &Op::AddTag {
@@ -1382,7 +1469,7 @@ pub(crate) mod tests {
             r,
             Refusal::BadPath {
                 error: PathErrorKind::EmptySegment,
-                segment: "a/ ".into()
+                segment: "/a/ ".into()
             }
         );
         let bad = serde_json::from_str::<Op>(r#"{"op":"add_tag","ids":[2],"tag":"(untagged)"}"#);
@@ -1391,7 +1478,7 @@ pub(crate) mod tests {
             &pool,
             &Op::AddTag {
                 ids: vec![],
-                tag: p("z"),
+                tag: p("/z"),
             },
         )
         .unwrap_err();
@@ -1400,21 +1487,21 @@ pub(crate) mod tests {
             &pool,
             &Op::AddTag {
                 ids: vec![2, 9],
-                tag: p("z"),
+                tag: p("/z"),
             },
         )
         .unwrap_err();
         assert_eq!(r, Refusal::NoSuchBookmark { id: 9 });
         assert!(
-            pool.find(&p("z")).is_none(),
+            pool.find(&p("/z")).is_none(),
             "a refused copy leaves no half edit"
         );
         let r = plan(
             &pool,
             &Op::MoveTag {
                 ids: vec![2],
-                from: Some(p("nope")),
-                to: p("r"),
+                from: Some(p("/nope")),
+                to: p("/r"),
             },
         );
         assert!(matches!(r, Err(Refusal::NotTagged { .. })));
@@ -1422,7 +1509,7 @@ pub(crate) mod tests {
             plan(
                 &pool,
                 &Op::CreateTag {
-                    tag: p("x"),
+                    tag: p("/x"),
                     description: None
                 }
             ),
@@ -1437,27 +1524,27 @@ pub(crate) mod tests {
         let entries = |pool: &Pool| pool.entries();
         let mut pool = Pool::load(
             [
-                bm(1, &["dev/rust"]),
-                bm(2, &["dev/rust/wasm", "read"]),
-                bm(3, &["dev/web", "dev/rust/async"]),
-                bm(4, &["box/rust/old"]),
+                bm(1, &["/dev/rust"]),
+                bm(2, &["/dev/rust/wasm", "/read"]),
+                bm(3, &["/dev/web", "/dev/rust/async"]),
+                bm(4, &["/box/rust/old"]),
             ],
             [
                 (
-                    p("dev/rust/async"),
+                    p("/dev/rust/async"),
                     TagEntry {
                         description: Some("async".into()),
                     },
                 ),
-                (p("dev/rust/empty"), TagEntry { description: None }),
+                (p("/dev/rust/empty"), TagEntry { description: None }),
                 (
-                    p("box/rust/old"),
+                    p("/box/rust/old"),
                     TagEntry {
                         description: Some("kept".into()),
                     },
                 ),
                 (
-                    p("dev/rust/old"),
+                    p("/dev/rust/old"),
                     TagEntry {
                         description: Some("loses".into()),
                     },
@@ -1468,20 +1555,23 @@ pub(crate) mod tests {
         run(
             &mut pool,
             Op::LinkFolder {
-                tag: p("dev/rust"),
-                parent: Some(p("box")),
+                tag: p("/dev/rust"),
+                parent: Some(p("/box")),
             },
         )
         .unwrap();
-        assert_eq!(tags(&pool, 1), ["dev/rust", "box/rust"]);
-        assert_eq!(tags(&pool, 2), ["dev/rust/wasm", "read", "box/rust/wasm"]);
+        assert_eq!(tags(&pool, 1), ["/dev/rust", "/box/rust"]);
+        assert_eq!(
+            tags(&pool, 2),
+            ["/dev/rust/wasm", "/read", "/box/rust/wasm"]
+        );
         assert_eq!(
             tags(&pool, 3),
-            ["dev/web", "dev/rust/async", "box/rust/async"]
+            ["/dev/web", "/dev/rust/async", "/box/rust/async"]
         );
         assert_eq!(
             tags(&pool, 4),
-            ["box/rust/old"],
+            ["/box/rust/old"],
             "outside the source: untouched"
         );
         for (i, t) in source.iter().enumerate() {
@@ -1492,29 +1582,29 @@ pub(crate) mod tests {
         }
         let e = entries(&pool);
         assert!(
-            e.contains_key(&p("box/rust/empty")),
+            e.contains_key(&p("/box/rust/empty")),
             "empty tag comes along"
         );
         assert!(
-            e.contains_key(&p("dev/rust/empty")),
+            e.contains_key(&p("/dev/rust/empty")),
             "and stays at the source"
         );
         assert_eq!(
-            e[&p("box/rust/async")].description.as_deref(),
+            e[&p("/box/rust/async")].description.as_deref(),
             Some("async")
         );
         assert_eq!(
-            e[&p("box/rust/old")].description.as_deref(),
+            e[&p("/box/rust/old")].description.as_deref(),
             Some("kept"),
             "target wins"
         );
         // Into itself or below: refused; to the top level: `rust`.
-        for parent in [p("dev/rust"), p("dev/rust/wasm")] {
+        for parent in [p("/dev/rust"), p("/dev/rust/wasm")] {
             assert!(matches!(
                 plan(
                     &pool,
                     &Op::LinkFolder {
-                        tag: p("dev/rust"),
+                        tag: p("/dev/rust"),
                         parent: Some(parent)
                     }
                 ),
@@ -1522,8 +1612,8 @@ pub(crate) mod tests {
             ));
         }
         let same = Op::LinkFolder {
-            tag: p("dev/rust"),
-            parent: Some(p("dev")),
+            tag: p("/dev/rust"),
+            parent: Some(p("/dev")),
         };
         assert!(
             plan(&pool, &same).unwrap().is_empty(),
@@ -1532,13 +1622,13 @@ pub(crate) mod tests {
         run(
             &mut pool,
             Op::LinkFolder {
-                tag: p("dev/rust"),
+                tag: p("/dev/rust"),
                 parent: None,
             },
         )
         .unwrap();
         assert!(
-            pool.find(&p("rust/empty")).is_some() && tags(&pool, 2).contains(&"rust/wasm".into())
+            pool.find(&p("/rust/empty")).is_some() && tags(&pool, 2).contains(&"/rust/wasm".into())
         );
     }
 
@@ -1546,71 +1636,71 @@ pub(crate) mod tests {
     fn rename_move_merge_rewrite_entries() {
         let mut pool = Pool::load(
             [
-                bm(1, &["dev/rust/wasm"]),
-                bm(2, &["dev/web", "dev/rust"]),
-                bm(3, &["read/rust"]),
+                bm(1, &["/dev/rust/wasm"]),
+                bm(2, &["/dev/web", "/dev/rust"]),
+                bm(3, &["/read/rust"]),
             ],
             [
                 (
-                    p("dev/rust/async"),
+                    p("/dev/rust/async"),
                     TagEntry {
                         description: Some("async".into()),
                     },
                 ),
                 (
-                    p("dev/rust"),
+                    p("/dev/rust"),
                     TagEntry {
                         description: Some("old".into()),
                     },
                 ),
-                (p("read/rust"), TagEntry { description: None }),
+                (p("/read/rust"), TagEntry { description: None }),
             ],
         );
         run(
             &mut pool,
             Op::Rename {
-                tag: p("dev/rust"),
+                tag: p("/dev/rust"),
                 name: "Rust".into(),
             },
         )
         .unwrap();
-        assert_eq!(tags(&pool, 1), ["dev/Rust/wasm"]);
+        assert_eq!(tags(&pool, 1), ["/dev/Rust/wasm"]);
         assert!(
-            pool.find(&p("dev/Rust/async")).is_some(),
+            pool.find(&p("/dev/Rust/async")).is_some(),
             "entries follow a rename"
         );
         run(
             &mut pool,
             Op::Reparent {
-                tag: p("dev/Rust"),
-                parent: Some(p("read")),
+                tag: p("/dev/Rust"),
+                parent: Some(p("/read")),
             },
         )
         .unwrap();
         // read/rust existed with no description: exact-name clash? `Rust` != `rust`, so no merge.
-        assert!(pool.find(&p("read/Rust")).is_some() && pool.find(&p("read/rust")).is_some());
+        assert!(pool.find(&p("/read/Rust")).is_some() && pool.find(&p("/read/rust")).is_some());
         run(
             &mut pool,
             Op::Merge {
-                from: p("read/Rust"),
-                into: p("read/rust"),
+                from: p("/read/Rust"),
+                into: p("/read/rust"),
             },
         )
         .unwrap();
         let e = pool.entries();
         assert_eq!(
-            e[&p("read/rust")].description.as_deref(),
+            e[&p("/read/rust")].description.as_deref(),
             Some("old"),
             "target had none: source's wins"
         );
-        assert!(e.contains_key(&p("read/rust/async")));
-        assert_eq!(tags(&pool, 2), ["dev/web", "read/rust"]);
-        assert_eq!(query(&pool, "read/rust").unwrap().len(), 3);
+        assert!(e.contains_key(&p("/read/rust/async")));
+        assert_eq!(tags(&pool, 2), ["/dev/web", "/read/rust"]);
+        assert_eq!(query(&pool, "/read/rust").unwrap().len(), 3);
         let r = plan(
             &pool,
             &Op::Reparent {
-                tag: p("read"),
-                parent: Some(p("read/rust")),
+                tag: p("/read"),
+                parent: Some(p("/read/rust")),
             },
         )
         .unwrap_err();
@@ -1619,8 +1709,8 @@ pub(crate) mod tests {
             plan(
                 &pool,
                 &Op::Merge {
-                    from: p("read"),
-                    into: p("read")
+                    from: p("/read"),
+                    into: p("/read")
                 }
             ),
             Err(Refusal::IntoItself { .. })
@@ -1631,54 +1721,54 @@ pub(crate) mod tests {
     fn delete_tag_counts_and_inbox() {
         let mut pool = Pool::load(
             [
-                bm(1, &["a/b"]),
-                bm(2, &["a/b/c", "k"]),
-                bm(3, &["a"]),
-                bm(4, &["z/a"]),
+                bm(1, &["/a/b"]),
+                bm(2, &["/a/b/c", "/k"]),
+                bm(3, &["/a"]),
+                bm(4, &["/z/a"]),
             ],
-            [(p("a/e"), TagEntry::default())],
+            [(p("/a/e"), TagEntry::default())],
         );
-        let e = run(&mut pool, Op::DeleteTag { tag: p("a/b") }).unwrap();
+        let e = run(&mut pool, Op::DeleteTag { tag: p("/a/b") }).unwrap();
         assert_eq!((e.to_inbox, e.tags_removed), (1, 2));
-        assert_eq!(tags(&pool, 2), ["k"]);
+        assert_eq!(tags(&pool, 2), ["/k"]);
         assert_eq!(pool.len(), 4, "no bookmark leaves the pool");
-        let e = run(&mut pool, Op::DeleteTag { tag: p("a") }).unwrap();
+        let e = run(&mut pool, Op::DeleteTag { tag: p("/a") }).unwrap();
         assert_eq!(
             e.entries,
-            BTreeMap::from([(p("a/e"), None)]),
+            BTreeMap::from([(p("/a/e"), None)]),
             "entries under a deleted tag go"
         );
-        assert!(pool.find(&p("a")).is_none());
+        assert!(pool.find(&p("/a")).is_none());
         assert_eq!(query(&pool, "(untagged)").unwrap().len(), 2);
     }
 
     #[test]
     fn delete_bookmark_keeps_its_tags() {
-        let mut pool = Pool::load([bm(1, &["x/y"]), bm(2, &["x"])], []);
+        let mut pool = Pool::load([bm(1, &["/x/y"]), bm(2, &["/x"])], []);
         let e = run(&mut pool, Op::DeleteBookmarks { ids: vec![1] }).unwrap();
         assert_eq!(
             e.entries,
-            BTreeMap::from([(p("x/y"), Some(TagEntry::default()))])
+            BTreeMap::from([(p("/x/y"), Some(TagEntry::default()))])
         );
-        assert!(pool.get(1).is_none() && pool.find(&p("x/y")).is_some());
+        assert!(pool.get(1).is_none() && pool.find(&p("/x/y")).is_some());
     }
 
     #[test]
     fn describe_and_create() {
-        let mut pool = Pool::load([bm(1, &["a"])], []);
+        let mut pool = Pool::load([bm(1, &["/a"])], []);
         run(
             &mut pool,
             Op::CreateTag {
-                tag: p("plan/later"),
+                tag: p("/plan/later"),
                 description: Some("  ".into()),
             },
         )
         .unwrap();
-        assert_eq!(pool.entries()[&p("plan/later")], TagEntry::default());
+        assert_eq!(pool.entries()[&p("/plan/later")], TagEntry::default());
         run(
             &mut pool,
             Op::Describe {
-                tag: p("a"),
+                tag: p("/a"),
                 description: Some("A".into()),
             },
         )
@@ -1686,25 +1776,25 @@ pub(crate) mod tests {
         run(
             &mut pool,
             Op::Describe {
-                tag: p("a"),
+                tag: p("/a"),
                 description: None,
             },
         )
         .unwrap();
         assert!(
-            !pool.entries().contains_key(&p("a")),
+            !pool.entries().contains_key(&p("/a")),
             "a tag with members needs no entry"
         );
         run(
             &mut pool,
             Op::Describe {
-                tag: p("plan/later"),
+                tag: p("/plan/later"),
                 description: None,
             },
         )
         .unwrap();
         assert!(
-            pool.find(&p("plan/later")).is_some(),
+            pool.find(&p("/plan/later")).is_some(),
             "an empty tag keeps its entry"
         );
     }
@@ -1712,11 +1802,11 @@ pub(crate) mod tests {
     #[test]
     fn catalog_budget_refuses() {
         let long = "x".repeat(4_900);
-        let mut pool = Pool::load([bm(1, &["a"])], []);
+        let mut pool = Pool::load([bm(1, &["/a"])], []);
         run(
             &mut pool,
             Op::CreateTag {
-                tag: p("t1"),
+                tag: p("/t1"),
                 description: Some(long.clone()),
             },
         )
@@ -1724,7 +1814,7 @@ pub(crate) mod tests {
         run(
             &mut pool,
             Op::CreateTag {
-                tag: p("t2"),
+                tag: p("/t2"),
                 description: Some(long.clone()),
             },
         )
@@ -1733,7 +1823,7 @@ pub(crate) mod tests {
         let r = plan(
             &pool,
             &Op::CreateTag {
-                tag: p("t3"),
+                tag: p("/t3"),
                 description: Some(long),
             },
         )
@@ -1745,7 +1835,7 @@ pub(crate) mod tests {
                 &pool,
                 &Op::AddTag {
                     ids: vec![1],
-                    tag: p("b")
+                    tag: p("/b")
                 }
             )
             .is_ok(),
@@ -1759,14 +1849,14 @@ pub(crate) mod tests {
     fn move_and_remove_within() {
         let mut pool = Pool::load(
             [
-                bm(1, &["dev/rust/async", "dev/rust/wasm", "read/later"]),
-                bm(2, &["dev/rust"]),
-                bm(3, &["dev/rust/async", "dev/web"]),
-                bm(4, &["dev/web"]),
+                bm(1, &["/dev/rust/async", "/dev/rust/wasm", "/read/later"]),
+                bm(2, &["/dev/rust"]),
+                bm(3, &["/dev/rust/async", "/dev/web"]),
+                bm(4, &["/dev/web"]),
             ],
             [],
         );
-        let root = p("dev/rust");
+        let root = p("/dev/rust");
         let ix = |pool: &Pool, id| pool.ix_of(id).unwrap();
         assert_eq!(tags_within(&pool, ix(&pool, 1), &root).len(), 2);
         let e = run(
@@ -1774,14 +1864,14 @@ pub(crate) mod tests {
             Op::MoveWithin {
                 ids: vec![1],
                 root: root.clone(),
-                to: p("read/book"),
+                to: p("/read/book"),
             },
         )
         .unwrap();
-        assert_eq!(tags(&pool, 1), ["read/book", "read/later"]);
+        assert_eq!(tags(&pool, 1), ["/read/book", "/read/later"]);
         assert_eq!(e.tags.len(), 1);
         assert!(
-            pool.find(&p("dev/rust/wasm")).is_some(),
+            pool.find(&p("/dev/rust/wasm")).is_some(),
             "an emptied tag stays"
         );
         // A target inside the subtree is kept, the rest of the subtree goes.
@@ -1790,11 +1880,11 @@ pub(crate) mod tests {
             Op::MoveWithin {
                 ids: vec![3],
                 root: root.clone(),
-                to: p("dev/rust"),
+                to: p("/dev/rust"),
             },
         )
         .unwrap();
-        assert_eq!(tags(&pool, 3), ["dev/rust", "dev/web"]);
+        assert_eq!(tags(&pool, 3), ["/dev/rust", "/dev/web"]);
         // Not in the subtree: refused, nothing changes.
         let r = plan(
             &pool,
@@ -1814,9 +1904,114 @@ pub(crate) mod tests {
         )
         .unwrap();
         assert_eq!(tags(&pool, 2), Vec::<String>::new());
-        assert_eq!(tags(&pool, 3), ["dev/web"]);
+        assert_eq!(tags(&pool, 3), ["/dev/web"]);
         assert_eq!(e.to_inbox, 1);
         assert!(pool.find(&root).is_some(), "the root stays as an empty tag");
+    }
+
+    /// `path.kind`: moves need a place at both ends, and the kinds do not merge.
+    #[test]
+    fn plain_tags_have_no_place() {
+        let mut pool = Pool::load([bm(1, &["repo", "/dev/rust"]), bm(2, &["repo"])], []);
+        let bad = [
+            Op::MoveTag {
+                ids: vec![1],
+                from: Some(p("/dev/rust")),
+                to: p("x"),
+            },
+            Op::MoveTag {
+                ids: vec![1],
+                from: Some(p("repo")),
+                to: p("/x"),
+            },
+            Op::Reparent {
+                tag: p("repo"),
+                parent: Some(p("/dev")),
+            },
+            Op::Reparent {
+                tag: p("/dev/rust"),
+                parent: Some(p("repo")),
+            },
+            Op::LinkFolder {
+                tag: p("/dev"),
+                parent: Some(p("repo")),
+            },
+        ];
+        for op in bad {
+            assert!(
+                matches!(plan(&pool, &op), Err(Refusal::NoPlace { .. })),
+                "{op:?}"
+            );
+        }
+        let op = Op::Merge {
+            from: p("repo"),
+            into: p("/dev"),
+        };
+        assert!(matches!(plan(&pool, &op), Err(Refusal::OtherKind { .. })));
+        // A reserved name is legal below the first segment only.
+        let deep = Pool::load([bm(1, &["/a/(untagged)"])], []);
+        for op in [
+            Op::Reparent {
+                tag: p("/a/(untagged)"),
+                parent: None,
+            },
+            Op::LinkFolder {
+                tag: p("/a/(untagged)"),
+                parent: None,
+            },
+        ] {
+            assert!(matches!(plan(&deep, &op), Err(Refusal::BadPath { .. })));
+        }
+        // A bookmark at no place gains the tag and keeps the plain ones.
+        run(
+            &mut pool,
+            Op::MoveTag {
+                ids: vec![2],
+                from: None,
+                to: p("/dev"),
+            },
+        )
+        .unwrap();
+        assert_eq!(tags(&pool, 2), ["repo", "/dev"]);
+        run(
+            &mut pool,
+            Op::Rename {
+                tag: p("repo"),
+                name: "code".into(),
+            },
+        )
+        .unwrap();
+        run(
+            &mut pool,
+            Op::Describe {
+                tag: p("code"),
+                description: Some("d".into()),
+            },
+        )
+        .unwrap();
+        assert_eq!(pool.entries()[&p("code")].description.as_deref(), Some("d"));
+        run(&mut pool, Op::DeleteTag { tag: p("code") }).unwrap();
+        assert_eq!(
+            (tags(&pool, 1), tags(&pool, 2)),
+            (vec!["/dev/rust".into()], vec!["/dev".into()])
+        );
+    }
+
+    /// A stored `a/b` is one plain name; the string stays as stored until it is edited.
+    #[test]
+    fn stored_without_the_slash_is_one_name() {
+        let mut pool = Pool::load([bm(1, &["a/b", "/a/b"])], []);
+        let odd = TagPath::plain("a/b");
+        assert_eq!(pool.live_nodes().count(), 3);
+        run(
+            &mut pool,
+            Op::RemoveTag {
+                ids: vec![1],
+                tag: odd,
+            },
+        )
+        .unwrap();
+        assert_eq!(tags(&pool, 1), ["/a/b"]);
     }
 
     // ---------------------------------------------------------------- random sequences
@@ -1826,7 +2021,10 @@ pub(crate) mod tests {
         let roots = ["topic", "type", "status"];
         let ids: Vec<i64> = pool.records().map(|(_, b)| b.id).collect();
         let nodes: Vec<TagPath> = pool.live_nodes().map(|n| pool.path(n)).collect();
-        let new = TagPath::new([roots[r(3)], vocab[r(vocab.len())]]).unwrap();
+        let new = match r(4) {
+            0 => TagPath::plain(vocab[r(vocab.len())]),
+            _ => TagPath::new([roots[r(3)], vocab[r(vocab.len())]]).unwrap(),
+        };
         let id = ids[r(ids.len())];
         let other = ids[r(ids.len())];
         let ix = pool.ix_of(id).unwrap();
@@ -1837,7 +2035,11 @@ pub(crate) mod tests {
             .iter()
             .flat_map(|t| std::iter::once(t.clone()).chain(ancestors(t)))
             .collect();
-        match r(12) {
+        match r(13) {
+            12 if !nodes.is_empty() => Op::RenameKeyword {
+                name: pick(k1, &nodes).last().into(),
+                to: name.into(),
+            },
             10 if !prefixes.is_empty() => Op::MoveWithin {
                 ids: vec![id, other],
                 root: pick(k1, &prefixes),
@@ -1915,12 +2117,37 @@ pub(crate) mod tests {
                 let before: BTreeSet<TagPath> = pool.live_nodes().map(|n| pool.path(n)).collect();
                 let live = pool.len();
                 let Ok(e) = plan(&pool, &op) else { continue };
+                // The keyword renamed in every tag, written out by hand (`op.rename-keyword`).
+                let renamed = match &op {
+                    Op::RenameKeyword { name, to } => {
+                        let sub = |p: &TagPath| {
+                            let segs = p.segments().iter().map(|s| if fold(s) == fold(name) { to } else { s });
+                            let s = segs.map(|s| crate::path::escape_segment(s)).collect::<Vec<_>>().join("/");
+                            if p.placed() { format!("/{s}") } else { s }
+                        };
+                        let of = |b: &crate::record::Bookmark| -> BTreeSet<String> {
+                            b.tags.iter().map(|t| sub(&TagPath::parse_stored(t).unwrap())).collect()
+                        };
+                        let rows: BTreeMap<i64, _> = pool.records().map(|(_, b)| (b.id, of(b))).collect();
+                        let tags: BTreeSet<String> = before.iter().map(sub).collect();
+                        Some((rows, tags))
+                    }
+                    _ => None,
+                };
                 apply(&mut pool, &e);
+                if let Some((rows, tags)) = renamed {
+                    let have: BTreeMap<i64, BTreeSet<String>> =
+                        pool.records().map(|(_, b)| (b.id, b.tags.iter().cloned().collect())).collect();
+                    prop_assert_eq!(have, rows, "{:?}", op);
+                    let now: BTreeSet<String> = pool.live_nodes().map(|n| pool.path(n).format()).collect();
+                    prop_assert_eq!(now, tags, "{:?}", op);
+                }
                 prop_assert_eq!(pool.verify(), Ok(()), "after {:?}", op);
                 // No existing tag disappears unless the operation removes or moves it.
                 let gone_ok = |q: &TagPath| match &op {
                     Op::Rename { tag, .. } | Op::Reparent { tag, .. } | Op::DeleteTag { tag } => q.starts_with(tag),
                     Op::Merge { from, .. } => q.starts_with(from),
+                    Op::RenameKeyword { name, .. } => q.segments().iter().any(|s| fold(s) == fold(name)),
                     _ => false,
                 };
                 for q in &before {
@@ -1945,7 +2172,7 @@ pub(crate) mod tests {
                 }
                 if step % 20 == 0 {
                     let brute = Brute::new(&pool);
-                    for q in ["dev", "tools -web", "topic/dev", "*/type/x", "(untagged)", "ss|web", "I\\/O"] {
+                    for q in ["/dev", "tools -web", "/topic/dev", "*/type/x", "(untagged)", "ss|web", "I\\/O", "(unplaced)", "(unplaced) -(untagged)"] {
                         prop_assert_eq!(query(&pool, q).unwrap(), brute.query(q), "query {}", q);
                     }
                 }
@@ -1958,29 +2185,34 @@ pub(crate) mod tests {
     #[test]
     fn typed_paths_are_refused_before_dispatch() {
         let pool = Pool::load(
-            [bm(1, &["工具/-舊", "a/b", "生活/Cafe\u{301}"]), bm(2, &[])],
+            [
+                bm(1, &["/工具/-舊", "/a/b", "/生活/Cafe\u{301}"]),
+                bm(2, &[]),
+            ],
             [],
         );
         let cases = [
-            ("開發/rust", true),
+            ("/開發/rust", true),
             ("e-commerce", true),
-            ("C++/a,b", true),
-            ("工具/-舊", true),
-            ("工具/-舊/新", true),
-            ("生活/Cafe\u{301}", true),
-            ("a//b", true),
+            ("/C++/a,b", true),
+            ("/工具/-舊", true),
+            ("/工具/-舊/新", true),
+            ("/生活/Cafe\u{301}", true),
+            ("生活/書", false),
+            ("(unplaced)", false),
+            ("/a//b", true),
             ("a\\/b", true),
-            ("a//c", false),
+            ("/a//c", false),
             ("-x", false),
-            ("a/+1", false),
-            ("a/*", false),
-            ("a/b\nc", false),
+            ("/a/+1", false),
+            ("/a/*", false),
+            ("/a/b\nc", false),
             ("(untagged)", false),
-            ("(untagged)/x", false),
+            ("/(untagged)/x", false),
             ("/", false),
             ("", false),
             ("a\\x", false),
-            ("工具/-新", false),
+            ("/工具/-新", false),
         ];
         for (text, ok) in cases {
             let why = path_refusal(&pool, text);
@@ -1996,12 +2228,15 @@ pub(crate) mod tests {
             }
         }
         assert_eq!(
-            path_refusal(&pool, "工具/-新").unwrap(),
+            path_refusal(&pool, "/工具/-新").unwrap(),
             "「-新」不能用 - 或 + 開頭：查詢會把它當成排除或必含。"
         );
-        assert_eq!(path_refusal(&pool, "a//c").unwrap(), "「a//c」有空的一段。");
         assert_eq!(
-            path_refusal(&pool, "x/a\nb").unwrap(),
+            path_refusal(&pool, "/a//c").unwrap(),
+            "「/a//c」有空的一段。"
+        );
+        assert_eq!(
+            path_refusal(&pool, "/x/a\nb").unwrap(),
             "「a\\nb」含有控制字元或換行。",
             "a control character is shown escaped"
         );
@@ -2012,9 +2247,9 @@ pub(crate) mod tests {
     fn new_names_are_normalized() {
         let mut pool = Pool::load(
             [
-                bm(1, &["b"]),
-                bm(2, &["生活/Caf\u{e9}"]),
-                bm(3, &["生活/Cafe\u{301}"]),
+                bm(1, &["/b"]),
+                bm(2, &["/生活/Caf\u{e9}"]),
+                bm(3, &["/生活/Cafe\u{301}"]),
             ],
             [],
         );
@@ -2022,25 +2257,25 @@ pub(crate) mod tests {
             &mut pool,
             Op::AddTag {
                 ids: vec![1],
-                tag: TagPath::parse_stored(" x / c\u{301} ").unwrap(),
+                tag: TagPath::parse_stored("/ x / c\u{301} ").unwrap(),
             },
         )
         .unwrap();
-        assert_eq!(tags(&pool, 1), ["b", "x/\u{107}"]);
+        assert_eq!(tags(&pool, 1), ["/b", "/x/\u{107}"]);
         run(
             &mut pool,
             Op::Rename {
-                tag: p("b"),
+                tag: p("/b"),
                 name: " B2 ".into(),
             },
         )
         .unwrap();
-        assert_eq!(tags(&pool, 1), ["B2", "x/\u{107}"]);
+        assert_eq!(tags(&pool, 1), ["/B2", "/x/\u{107}"]);
         assert!(
             plan(
                 &pool,
                 &Op::Rename {
-                    tag: p("B2"),
+                    tag: p("/B2"),
                     name: "+a".into()
                 }
             )
@@ -2050,12 +2285,12 @@ pub(crate) mod tests {
         run(
             &mut pool,
             Op::Rename {
-                tag: p("生活/Cafe\u{301}"),
+                tag: p("/生活/Cafe\u{301}"),
                 name: "Caf\u{e9}".into(),
             },
         )
         .unwrap();
-        assert_eq!(tags(&pool, 3), ["生活/Caf\u{e9}"]);
-        assert!(pool.find(&p("生活/Cafe\u{301}")).is_none());
+        assert_eq!(tags(&pool, 3), ["/生活/Caf\u{e9}"]);
+        assert!(pool.find(&p("/生活/Cafe\u{301}")).is_none());
     }
 }
