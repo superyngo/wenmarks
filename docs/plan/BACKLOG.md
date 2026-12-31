@@ -5,6 +5,7 @@ Status: In progress
 ## Open
 | ID | Opened | Verified | Pri | Finding | Evidence | Effort | Acceptance |
 |---|---|---|---|---|---|---|---|
+| D146 | 2026-12-31 | 2026-12-31 | P2 | `taganize-design` 4.0.0 splits tags: a path tag starts with `/` and has a place in the tree, a plain tag has none. The app reads `/a/b` as `a/b`, writes tags without the `/`, and cannot rename a keyword everywhere | Skill `references/migrations/v3-to-v4.md`; rules `path.kind`, `pool.unplaced`, `op.rename-keyword`, `op.convert`, `view.primary` (no place, no place filter); `TagPath::parse_stored` | L | Plan approved by the owner; the app handles both kinds before any stored tag changes; Raindrop's bulk rename checked to keep a leading `/` (saving one tag does, owner 2026-12-31) |
 
 
 ## Pending verification
