@@ -6,6 +6,7 @@
 - docs: D146 opened: follow `taganize-design` 4.0.0, plain tags and path tags
 - docs: D146 has a plan, waiting for the owner: both kinds of tag, the account converted by a script first, a second click that clears the place, and rename everywhere
 - docs: Raindrop's bulk rename keeps a leading `/`, checked on one throwaway bookmark
+- feat: `scripts/slash-tags.py` puts `/` before every stored path tag; not run on the account yet (D146)
 
 ### 2026-12-30
 - docs: update to repo-guides 5.13.0 (instructions v10: the pins name the pace the owner may set, `conduct.pace`; no new MUST; new SHOULD `docs.working-preferences`, `conduct.pace`)

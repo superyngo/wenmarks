@@ -1,7 +1,7 @@
 # Plain tags and path tags (D146)
 
-Status: Proposed 2026-12-31, revised after the owner's answers the same day, waiting for his go-ahead. Only the probe
-has run; nothing is built.
+Status: Approved 2026-12-31. The probe has run and the script is written; the account is not changed. Step 2 waits for
+the owner's word on the one-word tags and the run.
 From: BACKLOG D146; `taganize-design` 4.0.0, `references/migrations/v3-to-v4.md`.
 
 After this, a **path tag** starts with `/` (`/dev/rust`) and has a place in the tree; a **plain tag**
